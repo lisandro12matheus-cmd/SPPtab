@@ -24,7 +24,8 @@
     bases: [['ellipse', { cx:'12', cy:'5', rx:'8', ry:'3' }], ['path', { d:'M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7' }]],
     tabular: [['rect', { x:'3', y:'4', width:'18', height:'16', rx:'2' }], ['path', { d:'M3 9h18M9 9v11M15 9v11M3 14h18' }]],
     sigtap: [['path', { d:'M12 6c-2.3-1.6-5-2-9-1.5v15c4-.5 6.7-.1 9 1.5 2.3-1.6 5-2 9-1.5v-15C17 4 14.3 4.4 12 6zM12 6v15' }], ['path', { d:'M16.5 9v5M14 11.5h5' }]],
-    saved: [['path', { d:'M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z' }], ['path', { d:'M9 8h6M9 11h6' }]]
+    saved: [['path', { d:'M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z' }], ['path', { d:'M9 8h6M9 11h6' }]],
+    studio: [['rect', { x:'3', y:'3', width:'8', height:'8', rx:'2' }], ['rect', { x:'13', y:'3', width:'8', height:'5', rx:'2' }], ['rect', { x:'13', y:'10', width:'8', height:'11', rx:'2' }], ['rect', { x:'3', y:'13', width:'8', height:'8', rx:'2' }]]
   };
 
   function drawIcon(holder, shapes) {

@@ -20,6 +20,7 @@
         <a class="nav-item" data-nav="tabular" href="tabular.php"><span class="nav-icon">▤</span>Tabular dados</a>
         <a class="nav-item" data-nav="sigtap" href="sigtap.php"><span class="nav-icon">▦</span>Explorar SIGTAP</a>
         <a class="nav-item active" data-nav="saved" href="minhas-tabulacoes.php" aria-current="page" id="savedTabulationsNav" hidden><span class="nav-icon">▧</span>Minhas Tabulações</a>
+        <?php if (is_file(__DIR__ . '/studio.php')): ?><a class="nav-item" data-nav="studio" href="studio.php"><span class="nav-icon">◫</span>TabulaStudio</a><?php endif; ?>
       </nav>
       <div class="sidebar-foot"><span class="source-dot"></span><div><strong>Combinações salvas</strong><small>Neste computador</small></div><span class="sidebar-version">v<?= htmlspecialchars(tabwin2_app_version(), ENT_QUOTES, 'UTF-8') ?></span></div>
     </aside>

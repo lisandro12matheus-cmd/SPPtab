@@ -1,0 +1,1096 @@
+{
+  "id": "sinasc-nascidos",
+  "versao": 1,
+  "nome": "SINASC · Nascidos vivos de mães residentes",
+  "nome_curto": "SINASC · nascidos vivos",
+  "categoria": "Vigilância",
+  "fonte": "SINASC (arquivo anual do Ministério da Saúde)",
+  "descricao": "Nascidos vivos de mães moradoras do município, por mês de nascimento, sexo, tipo de parto, pré-natal, duração da gestação, peso ao nascer, idade, raça/cor e escolaridade da mãe.",
+  "carregador": "sinasc",
+  "primeiro_ano": 2018,
+  "unidade_contagem": "nascidos",
+  "cor": "#c2477a",
+  "campos": [
+    "mes",
+    "sexo",
+    "parto",
+    "consultas",
+    "gestacao",
+    "peso",
+    "idade_mae",
+    "racacor",
+    "escmae",
+    "locnasc",
+    "gravidez",
+    "anomalia",
+    "local_ocorrencia",
+    "adequacao_prenatal"
+  ],
+  "notas": [
+    "Fonte: Declarações de Nascido Vivo do SINASC, arquivo anual do Ministério da Saúde ({ano}), por município de residência da mãe e mês do nascimento. O arquivo do ano corrente é preliminar.",
+    "Proporções (%) desconsideram os registros com a informação ignorada ou em branco."
+  ],
+  "dimensoes": {
+    "mes": {
+      "rotulo": "Mês do nascimento",
+      "agrupa": true,
+      "tipo": "mes",
+      "apelidos": [
+        "mes"
+      ]
+    },
+    "sexo": {
+      "rotulo": "Sexo do recém-nascido",
+      "agrupa": true,
+      "valores": {
+        "1": "Masculino",
+        "2": "Feminino",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "sexo"
+      ],
+      "poucos_valores": true,
+      "frases_agrupar": [
+        "por sexo",
+        "meninos e meninas"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "meninos",
+            "masculino",
+            "sexo masculino"
+          ],
+          "valores": [
+            "1"
+          ]
+        },
+        {
+          "frases": [
+            "meninas",
+            "feminino",
+            "sexo feminino"
+          ],
+          "valores": [
+            "2"
+          ]
+        }
+      ],
+      "cores": {
+        "1": "#2f78dc",
+        "2": "#c2477a",
+        "9": "#a3adb5"
+      }
+    },
+    "parto": {
+      "rotulo": "Tipo de parto",
+      "agrupa": true,
+      "valores": {
+        "1": "Vaginal",
+        "2": "Cesáreo",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "tipo de parto",
+        "parto"
+      ],
+      "poucos_valores": true,
+      "frases_agrupar": [
+        "por tipo de parto",
+        "por parto",
+        "vaginal e cesareo",
+        "normal e cesarea"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "partos cesareos",
+            "cesareas",
+            "cesarea",
+            "cesareos",
+            "cesareo"
+          ],
+          "valores": [
+            "2"
+          ],
+          "rotulo": "Cesáreos"
+        },
+        {
+          "frases": [
+            "partos normais",
+            "parto normal",
+            "vaginais",
+            "vaginal",
+            "normais"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Vaginais"
+        }
+      ],
+      "cores": {
+        "1": "#14a391",
+        "2": "#7753a6",
+        "9": "#a3adb5"
+      }
+    },
+    "consultas": {
+      "rotulo": "Consultas de pré-natal",
+      "agrupa": true,
+      "valores": {
+        "1": "Nenhuma",
+        "2": "1 a 3",
+        "3": "4 a 6",
+        "4": "7 ou mais",
+        "9": "Ignorado"
+      },
+      "sequencial": true,
+      "apelidos": [
+        "consultas",
+        "pre-natal"
+      ],
+      "frases_agrupar": [
+        "por consultas",
+        "por numero de consultas",
+        "por consultas de pre-natal",
+        "por pre-natal"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "sem pre-natal",
+            "nenhuma consulta",
+            "sem consultas"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Sem consultas de pré-natal"
+        },
+        {
+          "frases": [
+            "7 ou mais consultas",
+            "sete ou mais consultas",
+            "7 consultas ou mais"
+          ],
+          "valores": [
+            "4"
+          ],
+          "rotulo": "7 ou mais consultas"
+        }
+      ]
+    },
+    "gestacao": {
+      "rotulo": "Duração da gestação",
+      "agrupa": true,
+      "valores": {
+        "1": "Menos de 22 semanas",
+        "2": "22 a 27 semanas",
+        "3": "28 a 31 semanas",
+        "4": "32 a 36 semanas",
+        "5": "37 a 41 semanas",
+        "6": "42 semanas ou mais",
+        "9": "Ignorado"
+      },
+      "sequencial": true,
+      "apelidos": [
+        "gestacao",
+        "semanas"
+      ],
+      "frases_agrupar": [
+        "por duracao da gestacao",
+        "por semanas de gestacao",
+        "por gestacao",
+        "por idade gestacional"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "prematuros",
+            "pre-termo",
+            "pre termo",
+            "prematuro"
+          ],
+          "valores": [
+            "1",
+            "2",
+            "3",
+            "4"
+          ],
+          "rotulo": "Prematuros (< 37 semanas)"
+        },
+        {
+          "frases": [
+            "a termo"
+          ],
+          "valores": [
+            "5"
+          ],
+          "rotulo": "A termo (37 a 41 semanas)"
+        },
+        {
+          "frases": [
+            "pos-termo",
+            "pos termo"
+          ],
+          "valores": [
+            "6"
+          ],
+          "rotulo": "Pós-termo (42+ semanas)"
+        }
+      ]
+    },
+    "peso": {
+      "rotulo": "Peso ao nascer",
+      "agrupa": true,
+      "valores": {
+        "mbp": "Menos de 1.500 g",
+        "bp": "1.500 a 2.499 g",
+        "adequado": "2.500 a 3.999 g",
+        "ge4000": "4.000 g ou mais",
+        "ign": "Ignorado"
+      },
+      "sequencial": true,
+      "apelidos": [
+        "peso"
+      ],
+      "frases_agrupar": [
+        "por peso",
+        "por peso ao nascer",
+        "por faixa de peso"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "muito baixo peso"
+          ],
+          "valores": [
+            "mbp"
+          ],
+          "rotulo": "Muito baixo peso (< 1.500 g)"
+        },
+        {
+          "frases": [
+            "baixo peso"
+          ],
+          "valores": [
+            "mbp",
+            "bp"
+          ],
+          "rotulo": "Baixo peso (< 2.500 g)"
+        },
+        {
+          "frases": [
+            "macrossomicos",
+            "macrossomia"
+          ],
+          "valores": [
+            "ge4000"
+          ],
+          "rotulo": "4.000 g ou mais"
+        }
+      ]
+    },
+    "idade_mae": {
+      "rotulo": "Idade da mãe",
+      "agrupa": true,
+      "valores": {
+        "10_14": "10 a 14 anos",
+        "15_19": "15 a 19 anos",
+        "20_24": "20 a 24 anos",
+        "25_29": "25 a 29 anos",
+        "30_34": "30 a 34 anos",
+        "35_39": "35 a 39 anos",
+        "40": "40 anos ou mais",
+        "ign": "Ignorada"
+      },
+      "sequencial": true,
+      "apelidos": [
+        "idade da mae",
+        "idade"
+      ],
+      "frases_agrupar": [
+        "por idade da mae",
+        "por faixa etaria da mae",
+        "por idade",
+        "por faixa etaria"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "maes adolescentes",
+            "adolescentes",
+            "gravidez na adolescencia"
+          ],
+          "valores": [
+            "10_14",
+            "15_19"
+          ],
+          "rotulo": "Mães de 10 a 19 anos",
+          "nota": "Mães adolescentes = 10 a 19 anos (critério da OMS)."
+        },
+        {
+          "frases": [
+            "maes com menos de 15 anos",
+            "menores de 15 anos"
+          ],
+          "valores": [
+            "10_14"
+          ],
+          "rotulo": "Mães de 10 a 14 anos"
+        },
+        {
+          "frases": [
+            "maes com 35 anos ou mais",
+            "35 anos ou mais",
+            "idade materna avancada"
+          ],
+          "valores": [
+            "35_39",
+            "40"
+          ],
+          "rotulo": "Mães de 35 anos ou mais"
+        }
+      ]
+    },
+    "racacor": {
+      "rotulo": "Raça/cor",
+      "agrupa": true,
+      "valores": {
+        "1": "Branca",
+        "2": "Preta",
+        "3": "Amarela",
+        "4": "Parda",
+        "5": "Indígena",
+        "9": "Ignorada"
+      },
+      "apelidos": [
+        "raca",
+        "cor",
+        "raca/cor"
+      ],
+      "frases_agrupar": [
+        "por raca/cor",
+        "por raca cor",
+        "por raca",
+        "por cor"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "indigenas",
+            "indigena"
+          ],
+          "valores": [
+            "5"
+          ]
+        },
+        {
+          "frases": [
+            "pretos",
+            "pretas"
+          ],
+          "valores": [
+            "2"
+          ]
+        },
+        {
+          "frases": [
+            "pardos",
+            "pardas"
+          ],
+          "valores": [
+            "4"
+          ]
+        },
+        {
+          "frases": [
+            "brancos",
+            "brancas"
+          ],
+          "valores": [
+            "1"
+          ]
+        },
+        {
+          "frases": [
+            "negros",
+            "negras",
+            "populacao negra"
+          ],
+          "valores": [
+            "2",
+            "4"
+          ],
+          "rotulo": "Pretos e pardos"
+        }
+      ]
+    },
+    "escmae": {
+      "rotulo": "Escolaridade da mãe",
+      "agrupa": true,
+      "valores": {
+        "1": "Nenhuma",
+        "2": "1 a 3 anos",
+        "3": "4 a 7 anos",
+        "4": "8 a 11 anos",
+        "5": "12 anos ou mais",
+        "9": "Ignorada"
+      },
+      "sequencial": true,
+      "apelidos": [
+        "escolaridade"
+      ],
+      "frases_agrupar": [
+        "por escolaridade",
+        "por escolaridade da mae",
+        "por anos de estudo"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "sem escolaridade",
+            "maes sem estudo"
+          ],
+          "valores": [
+            "1"
+          ]
+        },
+        {
+          "frases": [
+            "ensino superior",
+            "12 anos ou mais de estudo"
+          ],
+          "valores": [
+            "5"
+          ]
+        }
+      ]
+    },
+    "locnasc": {
+      "rotulo": "Local do nascimento",
+      "agrupa": true,
+      "valores": {
+        "1": "Hospital",
+        "2": "Outro estabelecimento de saúde",
+        "3": "Domicílio",
+        "4": "Outros",
+        "5": "Aldeia indígena",
+        "9": "Ignorado"
+      },
+      "poucos_valores": true,
+      "apelidos": [
+        "local"
+      ],
+      "frases_agrupar": [
+        "por local do nascimento",
+        "por local de nascimento",
+        "onde nasceram"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "partos domiciliares",
+            "domiciliares",
+            "em domicilio",
+            "em casa",
+            "domicilio"
+          ],
+          "valores": [
+            "3"
+          ],
+          "rotulo": "Nascidos em domicílio"
+        },
+        {
+          "frases": [
+            "em hospital",
+            "hospitalares"
+          ],
+          "valores": [
+            "1"
+          ]
+        }
+      ]
+    },
+    "gravidez": {
+      "rotulo": "Tipo de gravidez",
+      "agrupa": true,
+      "valores": {
+        "1": "Única",
+        "2": "Dupla",
+        "3": "Tripla ou mais",
+        "9": "Ignorada"
+      },
+      "poucos_valores": true,
+      "apelidos": [
+        "gravidez"
+      ],
+      "frases_agrupar": [
+        "por tipo de gravidez",
+        "por gravidez"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "gemeos",
+            "gemelares",
+            "gemelar",
+            "gravidez multipla"
+          ],
+          "valores": [
+            "2",
+            "3"
+          ],
+          "rotulo": "Gravidez múltipla"
+        }
+      ]
+    },
+    "anomalia": {
+      "rotulo": "Anomalia congênita",
+      "agrupa": true,
+      "valores": {
+        "1": "Com anomalia",
+        "2": "Sem anomalia",
+        "9": "Ignorado"
+      },
+      "poucos_valores": true,
+      "frases_agrupar": [
+        "por anomalia"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "com anomalia",
+            "com anomalias",
+            "anomalias congenitas",
+            "anomalia congenita",
+            "malformacao",
+            "malformacoes"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Com anomalia congênita"
+        }
+      ]
+    },
+    "local_ocorrencia": {
+      "rotulo": "Município do nascimento",
+      "agrupa": true,
+      "valores": {
+        "0": "No município de residência",
+        "1": "Em outro município"
+      },
+      "poucos_valores": true,
+      "frases_agrupar": [
+        "dentro e fora do municipio",
+        "por municipio do nascimento",
+        "por municipio de nascimento"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "nasceram fora",
+            "nascidos fora do municipio",
+            "nasceram em outro municipio"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Nascidos em outro município"
+        }
+      ],
+      "cores": {
+        "0": "#14a391",
+        "1": "#e08a2c"
+      }
+    },
+    "adequacao_prenatal": {
+      "rotulo": "Adequação do pré-natal (Kotelchuck)",
+      "agrupa": true,
+      "valores": {
+        "1": "Não realizou",
+        "2": "Inadequado",
+        "3": "Intermediário",
+        "4": "Adequado",
+        "5": "Mais que adequado",
+        "9": "Não classificado"
+      },
+      "sequencial": true,
+      "apelidos": [
+        "adequacao"
+      ],
+      "frases_agrupar": [
+        "por adequacao do pre-natal",
+        "por kotelchuck",
+        "por adequacao"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "pre-natal adequado",
+            "prenatal adequado"
+          ],
+          "valores": [
+            "4",
+            "5"
+          ],
+          "rotulo": "Pré-natal adequado ou mais"
+        },
+        {
+          "frases": [
+            "pre-natal inadequado",
+            "prenatal inadequado"
+          ],
+          "valores": [
+            "1",
+            "2"
+          ],
+          "rotulo": "Pré-natal inadequado ou não realizado"
+        }
+      ]
+    }
+  },
+  "medidas": {
+    "nascidos": {
+      "rotulo": "Nascidos vivos",
+      "tipo": "soma",
+      "casas": 0,
+      "padrao": true,
+      "frases": [
+        "nascidos vivos",
+        "nascimentos",
+        "nascidos",
+        "partos",
+        "bebes",
+        "quantos nasceram"
+      ]
+    },
+    "pct_cesarea": {
+      "rotulo": "% de cesáreas",
+      "tipo": "proporcao",
+      "numerador": {
+        "campo": "parto",
+        "valores": [
+          "2"
+        ]
+      },
+      "exclui": {
+        "campo": "parto",
+        "valores": [
+          "9"
+        ]
+      },
+      "unidade": "%",
+      "casas": 1,
+      "rotulo_num": "cesáreas",
+      "rotulo_den": "partos com tipo informado",
+      "frases": [
+        "taxa de cesarea",
+        "taxa de cesareas",
+        "% de cesarea",
+        "% de cesareas",
+        "percentual de cesarea",
+        "percentual de cesareas",
+        "proporcao de cesarea",
+        "proporcao de cesareas",
+        "indice de cesarea"
+      ]
+    },
+    "pct_baixo_peso": {
+      "rotulo": "% de baixo peso ao nascer",
+      "tipo": "proporcao",
+      "numerador": {
+        "campo": "peso",
+        "valores": [
+          "mbp",
+          "bp"
+        ]
+      },
+      "exclui": {
+        "campo": "peso",
+        "valores": [
+          "ign"
+        ]
+      },
+      "unidade": "%",
+      "casas": 1,
+      "rotulo_num": "com menos de 2.500 g",
+      "rotulo_den": "com peso informado",
+      "frases": [
+        "% de baixo peso",
+        "percentual de baixo peso",
+        "proporcao de baixo peso",
+        "taxa de baixo peso"
+      ]
+    },
+    "pct_prematuro": {
+      "rotulo": "% de prematuros",
+      "tipo": "proporcao",
+      "numerador": {
+        "campo": "gestacao",
+        "valores": [
+          "1",
+          "2",
+          "3",
+          "4"
+        ]
+      },
+      "exclui": {
+        "campo": "gestacao",
+        "valores": [
+          "9"
+        ]
+      },
+      "unidade": "%",
+      "casas": 1,
+      "rotulo_num": "com menos de 37 semanas",
+      "rotulo_den": "com gestação informada",
+      "frases": [
+        "taxa de prematuridade",
+        "% de prematuros",
+        "percentual de prematuros",
+        "proporcao de prematuros",
+        "prematuridade"
+      ]
+    },
+    "pct_7_consultas": {
+      "rotulo": "% com 7 ou mais consultas de pré-natal",
+      "tipo": "proporcao",
+      "numerador": {
+        "campo": "consultas",
+        "valores": [
+          "4"
+        ]
+      },
+      "exclui": {
+        "campo": "consultas",
+        "valores": [
+          "9"
+        ]
+      },
+      "unidade": "%",
+      "casas": 1,
+      "rotulo_num": "com 7+ consultas",
+      "rotulo_den": "com consultas informadas",
+      "frases": [
+        "% com 7 ou mais consultas",
+        "% de 7 ou mais consultas",
+        "percentual com 7 ou mais consultas",
+        "cobertura de pre-natal",
+        "proporcao de 7 consultas"
+      ]
+    },
+    "pct_prenatal_adequado": {
+      "rotulo": "% de pré-natal adequado",
+      "tipo": "proporcao",
+      "numerador": {
+        "campo": "adequacao_prenatal",
+        "valores": [
+          "4",
+          "5"
+        ]
+      },
+      "exclui": {
+        "campo": "adequacao_prenatal",
+        "valores": [
+          "9"
+        ]
+      },
+      "unidade": "%",
+      "casas": 1,
+      "rotulo_num": "adequado ou mais",
+      "rotulo_den": "classificados",
+      "frases": [
+        "% de pre-natal adequado",
+        "% pre-natal adequado",
+        "percentual de pre-natal adequado",
+        "adequacao do pre-natal"
+      ]
+    },
+    "pct_maes_adolescentes": {
+      "rotulo": "% de mães adolescentes (10 a 19 anos)",
+      "tipo": "proporcao",
+      "numerador": {
+        "campo": "idade_mae",
+        "valores": [
+          "10_14",
+          "15_19"
+        ]
+      },
+      "exclui": {
+        "campo": "idade_mae",
+        "valores": [
+          "ign"
+        ]
+      },
+      "unidade": "%",
+      "casas": 1,
+      "rotulo_num": "mães de 10 a 19 anos",
+      "rotulo_den": "com idade informada",
+      "frases": [
+        "% de maes adolescentes",
+        "percentual de maes adolescentes",
+        "proporcao de maes adolescentes",
+        "taxa de gravidez na adolescencia"
+      ]
+    },
+    "pct_fora": {
+      "rotulo": "% nascidos em outro município",
+      "tipo": "proporcao",
+      "numerador": {
+        "campo": "local_ocorrencia",
+        "valores": [
+          "1"
+        ]
+      },
+      "unidade": "%",
+      "casas": 1,
+      "rotulo_num": "nascidos fora",
+      "rotulo_den": "nascidos vivos",
+      "frases": [
+        "% nascidos fora",
+        "% que nasceram fora",
+        "percentual nascidos em outro municipio",
+        "% nascidos em outro municipio"
+      ]
+    },
+    "pct_anomalia": {
+      "rotulo": "% com anomalia congênita",
+      "tipo": "proporcao",
+      "numerador": {
+        "campo": "anomalia",
+        "valores": [
+          "1"
+        ]
+      },
+      "exclui": {
+        "campo": "anomalia",
+        "valores": [
+          "9"
+        ]
+      },
+      "unidade": "%",
+      "casas": 2,
+      "rotulo_num": "com anomalia",
+      "rotulo_den": "com informação",
+      "frases": [
+        "% com anomalia",
+        "percentual de anomalias",
+        "prevalencia de anomalias",
+        "proporcao de anomalias"
+      ]
+    },
+    "taxa_natalidade": {
+      "rotulo": "Nascidos por mil habitantes",
+      "tipo": "taxa_populacao",
+      "fator": 1000,
+      "casas": 2,
+      "frases": [
+        "taxa de natalidade",
+        "natalidade",
+        "nascidos por mil habitantes",
+        "por mil habitantes",
+        "por 1000 habitantes"
+      ],
+      "nota": "Nascidos vivos do período ÷ população residente × 1.000. Com menos de 12 meses, o valor não é a taxa anual de natalidade."
+    }
+  },
+  "sugestoes": [
+    "taxa de cesárea por mês",
+    "% de baixo peso por idade da mãe",
+    "nascidos vivos por tipo de parto",
+    "prematuros por mês",
+    "% de mães adolescentes por raça/cor",
+    "nascidos por consultas de pré-natal"
+  ],
+  "modelos": [
+    {
+      "id": "saude-materno-infantil",
+      "nome": "Saúde materno-infantil",
+      "descricao": "Indicadores do SINASC para o município: cesáreas, baixo peso, prematuridade, pré-natal e mães adolescentes.",
+      "blocos": [
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "nascidos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "pct_cesarea"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "pct_baixo_peso"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "pct_7_consultas"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [
+            "mes"
+          ],
+          "colunas": [],
+          "medidas": [
+            "nascidos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras"
+          },
+          "largura": 8
+        },
+        {
+          "linhas": [
+            "parto"
+          ],
+          "colunas": [],
+          "medidas": [
+            "nascidos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "rosca"
+          },
+          "largura": 4
+        },
+        {
+          "linhas": [
+            "idade_mae"
+          ],
+          "colunas": [],
+          "medidas": [
+            "pct_cesarea",
+            "pct_baixo_peso"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "tabela"
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "consultas"
+          ],
+          "colunas": [],
+          "medidas": [
+            "nascidos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras"
+          },
+          "transformacao": "pct_total",
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "mes"
+          ],
+          "colunas": [],
+          "medidas": [
+            "pct_prematuro"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "linha"
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "racacor"
+          ],
+          "colunas": [],
+          "medidas": [
+            "pct_maes_adolescentes"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras_horizontais",
+            "ordenar": "desc"
+          },
+          "largura": 6
+        }
+      ]
+    }
+  ],
+  "atalhos": [
+    {
+      "frases": [
+        "pre-natal",
+        "prenatal",
+        "pre natal",
+        "acompanhamento pre-natal"
+      ],
+      "fraco": true,
+      "medidas": [
+        "nascidos"
+      ],
+      "linhas": [
+        "consultas"
+      ],
+      "transformacao": "pct_total",
+      "texto": "Pré-natal: distribuição dos nascidos por consultas de pré-natal",
+      "nota": "“Pré-natal” sem medida: mostrei a distribuição por número de consultas. Peça “% com 7 ou mais consultas” ou “adequação do pré-natal” para os indicadores."
+    },
+    {
+      "frases": [
+        "como estao os partos",
+        "partos"
+      ],
+      "fraco": true,
+      "medidas": [
+        "nascidos"
+      ],
+      "linhas": [
+        "parto"
+      ],
+      "texto": "Partos: nascidos por tipo de parto"
+    }
+  ],
+  "palavras_neutras": [
+    "gestantes",
+    "gravidas",
+    "gestacoes",
+    "bebes",
+    "criancas",
+    "mulheres",
+    "nascidas"
+  ]
+}

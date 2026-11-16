@@ -52,7 +52,11 @@ $tabulationActions = ['catalog', 'delete_file', 'schema', 'preset_list', 'preset
 $dataActions = ['competencies', 'files', 'download', 'municipalities', 'municipalities_all'];
 $preferenceActions = ['report_defaults_get', 'report_defaults_save', 'report_defaults_delete'];
 $sigtapActions = ['sigtap_catalog', 'sigtap_zip_prepare', 'sigtap_search', 'sigtap_column_values', 'sigtap_options', 'sigtap_detail', 'sigtap_aggregates', 'sigtap_compare'];
-if (!in_array($action, [...$dataActions, ...$tabulationActions, ...$preferenceActions, ...$sigtapActions], true)) {
+// TabulaStudio (protótipo): só existe quando engine/studio.py está presente, como um pacote opcional.
+$studioActions = is_file(__DIR__ . DIRECTORY_SEPARATOR . 'engine' . DIRECTORY_SEPARATOR . 'studio.py')
+    ? ['studio_bases', 'studio_catalog', 'studio_interpret', 'studio_run_start', 'studio_run_status', 'studio_panel_list', 'studio_panel_get', 'studio_panel_save', 'studio_panel_delete']
+    : [];
+if (!in_array($action, [...$dataActions, ...$tabulationActions, ...$preferenceActions, ...$sigtapActions, ...$studioActions], true)) {
     respond(['ok' => false, 'error' => 'Ação não reconhecida.'], 400);
 }
 
@@ -124,7 +128,7 @@ if (in_array($action, $preferenceActions, true)) {
     }
 }
 
-if (in_array($action, $sigtapActions, true)) {
+if (in_array($action, $sigtapActions, true) || in_array($action, $studioActions, true)) {
     $payload['action'] = $action;
 } elseif (in_array($action, $tabulationActions, true)) {
     $payload['action'] = $action;
@@ -177,7 +181,7 @@ if ($binary === '') {
 if ($binary === '' || !is_file($binary)) {
     respond(['ok' => false, 'error' => 'O Python do TabulaSUS não foi configurado. Informe o caminho confiável em TABWIN2_PYTHON ou no arquivo local uploads/.config/python-path.txt.'], 503);
 }
-$engine = in_array($action, $sigtapActions, true) ? 'sigtap.py' : (in_array($action, $tabulationActions, true) ? 'tabulation.py' : 'datasus.py');
+$engine = in_array($action, $studioActions, true) ? 'studio.py' : (in_array($action, $sigtapActions, true) ? 'sigtap.py' : (in_array($action, $tabulationActions, true) ? 'tabulation.py' : 'datasus.py'));
 $script = __DIR__ . DIRECTORY_SEPARATOR . 'engine' . DIRECTORY_SEPARATOR . $engine;
 $stdoutPath = tempnam(sys_get_temp_dir(), 'spptab-out-');
 $stderrPath = tempnam(sys_get_temp_dir(), 'spptab-err-');
@@ -199,7 +203,7 @@ if (!is_resource($process)) {
 }
 fwrite($pipes[0], json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE));
 fclose($pipes[0]);
-$timeout = $action === 'download' ? 1800 : (in_array($action, ['schema', 'category_values', 'column_values', 'tabulate'], true) ? 600 : 180);
+$timeout = $action === 'download' ? 1800 : (in_array($action, ['schema', 'category_values', 'column_values', 'tabulate', 'studio_catalog', 'studio_interpret'], true) ? 600 : 180);
 $startedAt = microtime(true);
 $status = proc_get_status($process);
 $tooMuchOutput = false;

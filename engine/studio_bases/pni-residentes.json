@@ -1,0 +1,1202 @@
+{
+  "id": "pni-residentes",
+  "versao": 1,
+  "nome": "PNI · Doses aplicadas em moradores",
+  "nome_curto": "PNI · doses",
+  "categoria": "Vigilância",
+  "fonte": "PNI (RNDS) + SINASC",
+  "descricao": "Doses de vacina aplicadas em moradores do município, por mês, vacina, dose, idade, sexo e local de aplicação. Nascidos vivos do SINASC são o denominador da cobertura.",
+  "carregador": "pni",
+  "primeiro_ano": 2026,
+  "unidade_contagem": "doses",
+  "cor": "#7753a6",
+  "campos": [
+    "mes",
+    "vacina",
+    "dose",
+    "idade",
+    "sexo",
+    "condicao",
+    "local_aplicacao"
+  ],
+  "notas": [
+    "Fonte: doses aplicadas do PNI (RNDS) resumidas por município na release pni-dados-{ano} do TabulaSUS. Dados do ano corrente são preliminares."
+  ],
+  "dimensoes": {
+    "mes": {
+      "rotulo": "Mês",
+      "agrupa": true,
+      "tipo": "mes",
+      "apelidos": [
+        "mes"
+      ]
+    },
+    "vacina": {
+      "rotulo": "Vacina",
+      "agrupa": true,
+      "valores": "dicionario:vacina",
+      "muitos_valores": true,
+      "apelidos": [
+        "vacina"
+      ],
+      "frases_agrupar": [
+        "por vacina",
+        "cada vacina",
+        "por imunobiologico",
+        "por tipo de vacina",
+        "quais vacinas",
+        "ranking de vacinas",
+        "vacinas mais aplicadas"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "triplice viral",
+            "sarampo caxumba e rubeola",
+            "sarampo caxumba rubeola",
+            "scr"
+          ],
+          "valores": [
+            "24"
+          ],
+          "rotulo": "Tríplice viral (SCR)",
+          "indicador": "scr"
+        },
+        {
+          "frases": [
+            "tetra viral",
+            "tetraviral",
+            "scrv"
+          ],
+          "valores": [
+            "56",
+            "73"
+          ],
+          "rotulo": "Tetra viral (SCRV)"
+        },
+        {
+          "frases": [
+            "sarampo"
+          ],
+          "valores": [
+            "24",
+            "56",
+            "73",
+            "36",
+            "70"
+          ],
+          "rotulo": "Vacinas com sarampo"
+        },
+        {
+          "frases": [
+            "hexavalente",
+            "hexa"
+          ],
+          "valores": [
+            "43"
+          ],
+          "rotulo": "Hexavalente acelular"
+        },
+        {
+          "frases": [
+            "pentavalente",
+            "penta"
+          ],
+          "valores": [
+            "42",
+            "29",
+            "43"
+          ],
+          "rotulo": "Pentavalente (inclui acelular e hexa)",
+          "indicador": "penta"
+        },
+        {
+          "frases": [
+            "poliomielite",
+            "polio",
+            "vip",
+            "paralisia infantil"
+          ],
+          "valores": [
+            "22",
+            "43",
+            "28"
+          ],
+          "rotulo": "Poliomielite (VIP, VOPb, hexa)",
+          "indicador": "polio"
+        },
+        {
+          "frases": [
+            "pneumococica 10",
+            "pneumo 10",
+            "pneumo10",
+            "vpc10",
+            "10 valente",
+            "10-valente"
+          ],
+          "valores": [
+            "26"
+          ],
+          "rotulo": "Pneumocócica 10-valente",
+          "indicador": "pneumo"
+        },
+        {
+          "frases": [
+            "pneumococica 20",
+            "pneumo 20",
+            "vpc20",
+            "20-valente"
+          ],
+          "valores": [
+            "107"
+          ],
+          "rotulo": "Pneumocócica 20-valente"
+        },
+        {
+          "frases": [
+            "pneumococica",
+            "pneumo"
+          ],
+          "valores": [
+            "26",
+            "59",
+            "106",
+            "107",
+            "21",
+            "40"
+          ],
+          "rotulo": "Pneumocócicas (todas)"
+        },
+        {
+          "frases": [
+            "bcg",
+            "tuberculose"
+          ],
+          "valores": [
+            "15"
+          ],
+          "rotulo": "BCG"
+        },
+        {
+          "frases": [
+            "hepatite b"
+          ],
+          "valores": [
+            "9"
+          ],
+          "rotulo": "Hepatite B"
+        },
+        {
+          "frases": [
+            "hepatite a"
+          ],
+          "valores": [
+            "55",
+            "83",
+            "35"
+          ],
+          "rotulo": "Hepatite A"
+        },
+        {
+          "frases": [
+            "febre amarela"
+          ],
+          "valores": [
+            "14",
+            "84"
+          ],
+          "rotulo": "Febre amarela"
+        },
+        {
+          "frases": [
+            "influenza",
+            "gripe"
+          ],
+          "valores": [
+            "33",
+            "77",
+            "110",
+            "117",
+            "64",
+            "72",
+            "44"
+          ],
+          "rotulo": "Influenza (gripe)"
+        },
+        {
+          "frases": [
+            "covid",
+            "covid 19",
+            "coronavirus"
+          ],
+          "nome_contem": "covid",
+          "rotulo": "Covid-19"
+        },
+        {
+          "frases": [
+            "hpv",
+            "papilomavirus"
+          ],
+          "valores": [
+            "67",
+            "93",
+            "60",
+            "68"
+          ],
+          "rotulo": "HPV"
+        },
+        {
+          "frases": [
+            "rotavirus",
+            "rota"
+          ],
+          "valores": [
+            "45",
+            "65"
+          ],
+          "rotulo": "Rotavírus"
+        },
+        {
+          "frases": [
+            "meningococica acwy",
+            "meningo acwy",
+            "acwy"
+          ],
+          "valores": [
+            "74"
+          ],
+          "rotulo": "Meningocócica ACWY"
+        },
+        {
+          "frases": [
+            "meningococica b",
+            "meningo b"
+          ],
+          "valores": [
+            "78"
+          ],
+          "rotulo": "Meningocócica B"
+        },
+        {
+          "frases": [
+            "meningococica c",
+            "meningo c",
+            "menc"
+          ],
+          "valores": [
+            "41"
+          ],
+          "rotulo": "Meningocócica C"
+        },
+        {
+          "frases": [
+            "meningococica",
+            "meningite",
+            "meningo"
+          ],
+          "valores": [
+            "41",
+            "74",
+            "78",
+            "13",
+            "66"
+          ],
+          "rotulo": "Meningocócicas (todas)"
+        },
+        {
+          "frases": [
+            "varicela",
+            "catapora"
+          ],
+          "valores": [
+            "34"
+          ],
+          "rotulo": "Varicela"
+        },
+        {
+          "frases": [
+            "dtpa"
+          ],
+          "valores": [
+            "57"
+          ],
+          "rotulo": "dTpa (adulto)"
+        },
+        {
+          "frases": [
+            "dtp",
+            "triplice bacteriana"
+          ],
+          "valores": [
+            "46"
+          ],
+          "rotulo": "DTP (tríplice bacteriana)"
+        },
+        {
+          "frases": [
+            "dupla adulto",
+            "dt adulto",
+            "dt"
+          ],
+          "valores": [
+            "25"
+          ],
+          "rotulo": "dT (dupla adulto)"
+        },
+        {
+          "frases": [
+            "dengue",
+            "qdenga"
+          ],
+          "valores": [
+            "104",
+            "82"
+          ],
+          "rotulo": "Dengue"
+        },
+        {
+          "frases": [
+            "raiva",
+            "antirrabica"
+          ],
+          "valores": [
+            "37",
+            "18",
+            "92"
+          ],
+          "rotulo": "Raiva"
+        },
+        {
+          "frases": [
+            "herpes zoster",
+            "zoster"
+          ],
+          "valores": [
+            "101",
+            "76"
+          ],
+          "rotulo": "Herpes-zóster"
+        },
+        {
+          "frases": [
+            "virus sincicial",
+            "vsr"
+          ],
+          "valores": [
+            "108",
+            "109"
+          ],
+          "rotulo": "Vírus sincicial respiratório"
+        },
+        {
+          "frases": [
+            "nirsevimabe"
+          ],
+          "valores": [
+            "115",
+            "116"
+          ],
+          "rotulo": "Nirsevimabe"
+        },
+        {
+          "frases": [
+            "chikungunya"
+          ],
+          "valores": [
+            "113"
+          ],
+          "rotulo": "Chikungunya"
+        },
+        {
+          "frases": [
+            "variola simia",
+            "mpox"
+          ],
+          "valores": [
+            "100"
+          ],
+          "rotulo": "Varíola símia (mpox)"
+        },
+        {
+          "frases": [
+            "haemophilus",
+            "hib"
+          ],
+          "valores": [
+            "17"
+          ],
+          "rotulo": "Haemophilus influenzae B"
+        }
+      ]
+    },
+    "vacina_indicador": {
+      "rotulo": "Vacina do indicador 4 (PQA-VS)",
+      "agrupa": true,
+      "derivada": "plugin:pni_indicador",
+      "valores": {
+        "penta": "Pentavalente · 3ª dose",
+        "polio": "Poliomielite · 3ª dose",
+        "pneumo": "Pneumocócica 10-valente · 2ª dose",
+        "scr": "Tríplice viral · 1ª dose"
+      },
+      "frases_agrupar": [
+        "por vacina do indicador",
+        "por vacina indicador",
+        "vacinas do indicador"
+      ],
+      "cores": {
+        "penta": "#7753a6",
+        "polio": "#2f78dc",
+        "pneumo": "#14a391",
+        "scr": "#e08a2c"
+      }
+    },
+    "dose": {
+      "rotulo": "Dose",
+      "agrupa": true,
+      "valores": "dicionario:dose",
+      "apelidos": [
+        "dose"
+      ],
+      "frases_agrupar": [
+        "por dose",
+        "por tipo de dose",
+        "cada dose"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "primeira dose",
+            "1a dose",
+            "1 dose",
+            "d1"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "1ª dose"
+        },
+        {
+          "frases": [
+            "segunda dose",
+            "2a dose",
+            "2 dose",
+            "d2"
+          ],
+          "valores": [
+            "2"
+          ],
+          "rotulo": "2ª dose"
+        },
+        {
+          "frases": [
+            "terceira dose",
+            "3a dose",
+            "3 dose",
+            "d3"
+          ],
+          "valores": [
+            "3"
+          ],
+          "rotulo": "3ª dose"
+        },
+        {
+          "frases": [
+            "quarta dose",
+            "4a dose",
+            "4 dose"
+          ],
+          "valores": [
+            "4"
+          ],
+          "rotulo": "4ª dose"
+        },
+        {
+          "frases": [
+            "dose unica",
+            "unica"
+          ],
+          "valores": [
+            "9"
+          ],
+          "rotulo": "Dose única"
+        },
+        {
+          "frases": [
+            "primeiro reforco",
+            "1o reforco"
+          ],
+          "valores": [
+            "6"
+          ],
+          "rotulo": "1º reforço"
+        },
+        {
+          "frases": [
+            "segundo reforco",
+            "2o reforco"
+          ],
+          "valores": [
+            "7"
+          ],
+          "rotulo": "2º reforço"
+        },
+        {
+          "frases": [
+            "reforcos",
+            "reforco"
+          ],
+          "valores": [
+            "38",
+            "6",
+            "7",
+            "39",
+            "40",
+            "41",
+            "42"
+          ],
+          "rotulo": "Reforços"
+        }
+      ]
+    },
+    "faixa_etaria": {
+      "rotulo": "Faixa etária",
+      "agrupa": true,
+      "derivada": "faixas",
+      "origem": "idade",
+      "sequencial": true,
+      "apelidos": [
+        "faixa etaria",
+        "idade"
+      ],
+      "frases_agrupar": [
+        "por faixa etaria",
+        "por idade",
+        "faixas etarias",
+        "por faixa de idade",
+        "cada idade"
+      ],
+      "faixas": [
+        [
+          "lt1",
+          "Menor de 1 ano",
+          0,
+          0
+        ],
+        [
+          "a1",
+          "1 ano",
+          1,
+          1
+        ],
+        [
+          "a2_4",
+          "2 a 4 anos",
+          2,
+          4
+        ],
+        [
+          "a5_9",
+          "5 a 9 anos",
+          5,
+          9
+        ],
+        [
+          "a10_19",
+          "10 a 19 anos",
+          10,
+          19
+        ],
+        [
+          "a20_59",
+          "20 a 59 anos",
+          20,
+          59
+        ],
+        [
+          "a60",
+          "60 anos ou mais",
+          60,
+          200
+        ]
+      ],
+      "sem_valor": [
+        "ign",
+        "Idade ignorada"
+      ]
+    },
+    "idade": {
+      "rotulo": "Idade em anos",
+      "agrupa": false,
+      "tipo": "intervalo",
+      "idade": true,
+      "agrupada_a_partir_de": 20,
+      "termos_idade": [
+        {
+          "frases": [
+            "recem nascidos",
+            "recem-nascidos",
+            "bebes",
+            "menores de 1 ano",
+            "menores de um ano",
+            "menor de 1 ano",
+            "menor de um ano",
+            "abaixo de 1 ano"
+          ],
+          "de": 0,
+          "ate": 0
+        },
+        {
+          "frases": [
+            "criancas ate 1 ano",
+            "ate 1 ano",
+            "ate um ano",
+            "criancas de ate 1 ano"
+          ],
+          "de": 0,
+          "ate": 1,
+          "nota": "Até 1 ano = idades 0 e 1 na data da vacinação, como no indicador 4."
+        },
+        {
+          "frases": [
+            "criancas pequenas",
+            "primeira infancia"
+          ],
+          "de": 0,
+          "ate": 4,
+          "nota": "Crianças pequenas = 0 a 4 anos."
+        },
+        {
+          "frases": [
+            "criancas"
+          ],
+          "de": 0,
+          "ate": 9,
+          "nota": "Crianças = 0 a 9 anos (ajuste se precisar de outra faixa)."
+        },
+        {
+          "frases": [
+            "adolescentes",
+            "jovens"
+          ],
+          "de": 10,
+          "ate": 19,
+          "nota": "Adolescentes = 10 a 19 anos (critério da OMS)."
+        },
+        {
+          "frases": [
+            "adultos"
+          ],
+          "de": 20,
+          "ate": 59,
+          "nota": "Adultos = 20 a 59 anos."
+        },
+        {
+          "frases": [
+            "idosos",
+            "terceira idade",
+            "pessoas idosas"
+          ],
+          "de": 60,
+          "ate": 200,
+          "nota": "Idosos = 60 anos ou mais (Estatuto da Pessoa Idosa)."
+        }
+      ]
+    },
+    "sexo": {
+      "rotulo": "Sexo",
+      "agrupa": true,
+      "valores": {
+        "F": "Feminino",
+        "M": "Masculino",
+        "I": "Ignorado"
+      },
+      "apelidos": [
+        "sexo"
+      ],
+      "frases_agrupar": [
+        "por sexo",
+        "por genero",
+        "homens e mulheres",
+        "meninos e meninas"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "mulheres",
+            "feminino",
+            "meninas",
+            "sexo feminino"
+          ],
+          "valores": [
+            "F"
+          ]
+        },
+        {
+          "frases": [
+            "homens",
+            "masculino",
+            "meninos",
+            "sexo masculino"
+          ],
+          "valores": [
+            "M"
+          ]
+        }
+      ],
+      "cores": {
+        "F": "#c2477a",
+        "M": "#2f78dc",
+        "I": "#a3adb5"
+      }
+    },
+    "condicao": {
+      "rotulo": "Condição maternal",
+      "agrupa": true,
+      "valores": {
+        "1": "Nenhuma",
+        "2": "Gestante",
+        "3": "Puérpera",
+        "": "Não informada"
+      },
+      "frases_agrupar": [
+        "por condicao",
+        "por condicao maternal"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "gestantes",
+            "gravidas"
+          ],
+          "valores": [
+            "2"
+          ],
+          "nota": "Condição maternal segue o campo co_condicao_maternal do PNI (1 nenhuma, 2 gestante, 3 puérpera)."
+        },
+        {
+          "frases": [
+            "puerperas"
+          ],
+          "valores": [
+            "3"
+          ]
+        }
+      ],
+      "cores": {
+        "1": "#8a98a6",
+        "2": "#c2477a",
+        "3": "#7753a6",
+        "": "#c9d1d7"
+      }
+    },
+    "local_aplicacao": {
+      "rotulo": "Local de aplicação",
+      "agrupa": true,
+      "valores": {
+        "0": "No município de residência",
+        "1": "Em outro município"
+      },
+      "poucos_valores": true,
+      "frases_agrupar": [
+        "por local de aplicacao",
+        "por local",
+        "dentro e fora",
+        "onde foram aplicadas",
+        "por municipio de aplicacao"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "no proprio municipio",
+            "no municipio de residencia",
+            "aplicadas no municipio"
+          ],
+          "valores": [
+            "0"
+          ]
+        }
+      ],
+      "cores": {
+        "0": "#14a391",
+        "1": "#e08a2c"
+      }
+    }
+  },
+  "medidas": {
+    "doses": {
+      "rotulo": "Doses aplicadas",
+      "tipo": "soma",
+      "casas": 0,
+      "padrao": true,
+      "frases": [
+        "doses aplicadas",
+        "quantidade de doses",
+        "numero de doses",
+        "doses",
+        "aplicacoes",
+        "quantas vacinas",
+        "quantos vacinados",
+        "vacinados"
+      ]
+    },
+    "cobertura": {
+      "rotulo": "Cobertura vacinal (%)",
+      "tipo": "especial",
+      "calculo": "pni_cobertura",
+      "unidade": "%",
+      "casas": 1,
+      "meta": 95,
+      "frases": [
+        "cobertura vacinal",
+        "cobertura",
+        "coberturas",
+        "taxa de vacinacao",
+        "percentual de vacinados"
+      ],
+      "nota": "Cobertura = doses da última dose do esquema em crianças de até 1 ano (idade 0 ou 1 na data da vacinação), moradoras do município ÷ nascidos vivos de mães residentes × 100. Meta: 95%. Mesma regra do relatório pronto do indicador 4.",
+      "converte_termos": {
+        "de": "vacina",
+        "para": "vacina_indicador",
+        "chave": "indicador",
+        "descarta": [
+          "dose"
+        ],
+        "nota_descarte": "Na cobertura do indicador 4 a dose é fixa (última dose do esquema); a dose citada foi ignorada.",
+        "erro": "A cobertura só é calculada para as 4 vacinas do indicador 4 (tríplice viral, pentavalente, poliomielite e pneumocócica 10), porque o denominador é o número de nascidos vivos. Para {outros}, peça as doses aplicadas."
+      },
+      "ignora_intervalo": "Na cobertura do indicador 4 a idade é fixa (até 1 ano); a idade citada foi ignorada.",
+      "exige_dimensao": {
+        "dimensao": "vacina_indicador",
+        "nota": "Cobertura só existe para as 4 vacinas do indicador 4 (denominador: nascidos vivos); mostrei as quatro."
+      }
+    },
+    "nascidos_vivos": {
+      "rotulo": "Nascidos vivos (SINASC)",
+      "tipo": "especial",
+      "calculo": "pni_nascidos",
+      "casas": 0,
+      "frases": [
+        "nascidos vivos",
+        "nascimentos",
+        "nascidos"
+      ],
+      "ignora_filtros": true
+    },
+    "pct_fora": {
+      "rotulo": "% aplicadas em outro município",
+      "tipo": "proporcao",
+      "numerador": {
+        "campo": "local_aplicacao",
+        "valores": [
+          "1"
+        ]
+      },
+      "unidade": "%",
+      "casas": 1,
+      "rotulo_num": "aplicadas fora",
+      "rotulo_den": "doses",
+      "frases": [
+        "aplicadas em outro municipio",
+        "aplicadas fora",
+        "vacinados fora",
+        "percentual fora",
+        "% fora",
+        "fora do municipio",
+        "em outro municipio"
+      ]
+    },
+    "doses_por_mil": {
+      "rotulo": "Doses por mil habitantes",
+      "tipo": "taxa_populacao",
+      "fator": 1000,
+      "casas": 1,
+      "frases": [
+        "doses por mil habitantes",
+        "doses por 1000 habitantes",
+        "por mil habitantes",
+        "por 1000 habitantes"
+      ]
+    }
+  },
+  "sugestoes": [
+    "cobertura da tríplice viral por mês",
+    "indicador 4 do PQA-VS",
+    "doses de influenza em idosos por mês",
+    "doses por faixa etária e sexo",
+    "top 10 vacinas mais aplicadas",
+    "doses por mês acumulado"
+  ],
+  "modelos": [
+    {
+      "id": "indicador4",
+      "nome": "Indicador 4 · PQA-VS",
+      "descricao": "O relatório pronto de cobertura vacinal refeito como painel: cada bloco é uma especificação que você pode editar.",
+      "blocos": [
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "cobertura"
+          ],
+          "filtros": [
+            {
+              "campo": "vacina_indicador",
+              "valores": [
+                "penta"
+              ]
+            }
+          ],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "cobertura"
+          ],
+          "filtros": [
+            {
+              "campo": "vacina_indicador",
+              "valores": [
+                "polio"
+              ]
+            }
+          ],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "cobertura"
+          ],
+          "filtros": [
+            {
+              "campo": "vacina_indicador",
+              "valores": [
+                "pneumo"
+              ]
+            }
+          ],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "cobertura"
+          ],
+          "filtros": [
+            {
+              "campo": "vacina_indicador",
+              "valores": [
+                "scr"
+              ]
+            }
+          ],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [
+            "mes"
+          ],
+          "colunas": [
+            "vacina_indicador"
+          ],
+          "medidas": [
+            "cobertura"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "linha"
+          },
+          "largura": 8
+        },
+        {
+          "linhas": [
+            "vacina_indicador"
+          ],
+          "colunas": [],
+          "medidas": [
+            "cobertura"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras_horizontais"
+          },
+          "largura": 4
+        },
+        {
+          "linhas": [
+            "mes"
+          ],
+          "colunas": [
+            "vacina_indicador"
+          ],
+          "medidas": [
+            "doses"
+          ],
+          "filtros": [
+            {
+              "campo": "idade",
+              "min": 0,
+              "max": 1
+            }
+          ],
+          "visual": {
+            "tipo": "barras"
+          },
+          "largura": 8
+        },
+        {
+          "linhas": [
+            "mes"
+          ],
+          "colunas": [],
+          "medidas": [
+            "nascidos_vivos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "tabela"
+          },
+          "largura": 4
+        }
+      ]
+    },
+    {
+      "id": "panorama",
+      "nome": "Panorama da vacinação",
+      "descricao": "Doses por mês, vacinas mais aplicadas, faixa etária, sexo e local de aplicação.",
+      "blocos": [
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "doses"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 4
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "doses_por_mil"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 4
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "pct_fora"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 4
+        },
+        {
+          "linhas": [
+            "mes"
+          ],
+          "colunas": [],
+          "medidas": [
+            "doses"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "linha"
+          },
+          "largura": 8
+        },
+        {
+          "linhas": [
+            "local_aplicacao"
+          ],
+          "colunas": [],
+          "medidas": [
+            "doses"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "rosca"
+          },
+          "largura": 4
+        },
+        {
+          "linhas": [
+            "vacina"
+          ],
+          "colunas": [],
+          "medidas": [
+            "doses"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras_horizontais",
+            "ordenar": "desc",
+            "limite": 12
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "faixa_etaria"
+          ],
+          "colunas": [
+            "sexo"
+          ],
+          "medidas": [
+            "doses"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras"
+          },
+          "largura": 6
+        }
+      ]
+    }
+  ],
+  "atalhos": [
+    {
+      "frases": [
+        "indicador 4",
+        "pqa-vs",
+        "pqa vs",
+        "pqavs",
+        "indicador de vacina"
+      ],
+      "medidas": [
+        "cobertura"
+      ],
+      "linhas": [
+        "vacina_indicador"
+      ],
+      "texto": "Medida: cobertura das 4 vacinas do indicador 4"
+    }
+  ]
+}

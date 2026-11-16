@@ -8,6 +8,7 @@
         <a class="nav-item" data-nav="tabular" href="tabular.php"><span class="nav-icon">▤</span>Tabular dados</a>
         <a class="nav-item active" data-nav="sigtap" href="sigtap.php" aria-current="page"><span class="nav-icon">▦</span>Explorar SIGTAP</a>
         <a class="nav-item" data-nav="saved" href="minhas-tabulacoes.php" id="savedTabulationsNav" hidden><span class="nav-icon">▧</span>Minhas Tabulações</a>
+        <?php if (is_file(__DIR__ . '/studio.php')): ?><a class="nav-item" data-nav="studio" href="studio.php"><span class="nav-icon">◫</span>TabulaStudio</a><?php endif; ?>
       </nav><div class="sidebar-foot"><span class="source-dot"></span><div><strong>Fonte oficial</strong><small>SIGTAP · DATASUS</small></div><span class="sidebar-version">v<?= htmlspecialchars(tabwin2_app_version(), ENT_QUOTES, 'UTF-8') ?></span></div></aside>
 <main class="main-content sg-main"><header class="topbar"><div class="breadcrumb">Dados públicos <span>/</span> <strong>SIGTAP</strong></div><div class="top-tag"><span></span><b>Tabela de procedimentos</b></div></header>
   <div class="sg-heading"><div><h1>Explorar SIGTAP</h1><p>Pesquise procedimentos, atributos e relacionamentos da Tabela Unificada do SUS.</p></div><a class="sg-source-link" href="https://wiki.datasus.gov.br/sigtap/index.php/P%C3%A1gina_principal" target="_blank" rel="noreferrer">Documentação oficial ↗</a></div>

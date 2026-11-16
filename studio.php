@@ -1,0 +1,118 @@
+<?php declare(strict_types=1); require_once __DIR__ . '/security.php'; tabwin2_page_security(); ?><!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f4f7f8"><meta name="csrf-token" content="<?= htmlspecialchars(tabwin2_csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
+  <title>TabulaStudio · TabulaSUS</title>
+  <link rel="stylesheet" href="assets/app.css?v=22"><link rel="stylesheet" href="assets/brand.css?v=1"><link rel="stylesheet" href="assets/compact-headings.css?v=1"><link rel="stylesheet" href="assets/studio.css?v=3">
+  <script src="assets/sidebar.js?v=4" defer></script><script src="assets/studio.js?v=7" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="spptabSidebar">
+      <button class="sidebar-toggle" type="button" aria-controls="spptabSidebar" aria-expanded="true" aria-label="Recolher menu" title="Recolher menu"><span class="sidebar-toggle-icon" aria-hidden="true">‹</span></button>
+      <a class="brand" href="./" aria-label="TabulaSUS, início"><span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></span><span><strong>TabulaSUS</strong><small>saúde em dados</small></span></a>
+      <div class="nav-label">ESPAÇO DE TRABALHO</div>
+      <nav aria-label="Navegação principal">
+        <a class="nav-item" data-nav="home" href="index.php"><span class="nav-icon">⌂</span>Início · mapa</a>
+        <a class="nav-item" data-nav="ready" href="tabulacoes-prontas.php"><span class="nav-icon">▧</span>Tabulações prontas</a>
+        <a class="nav-item" data-nav="files" href="index.php?etapa=arquivos"><span class="nav-icon">⌕</span>Buscar arquivos</a>
+        <a class="nav-item" data-nav="bases" href="bases.php"><span class="nav-icon">▦</span>Minhas bases</a>
+        <a class="nav-item" data-nav="tabular" href="tabular.php"><span class="nav-icon">▤</span>Tabular dados</a>
+        <a class="nav-item" data-nav="sigtap" href="sigtap.php"><span class="nav-icon">▦</span>Explorar SIGTAP</a>
+        <a class="nav-item" data-nav="saved" href="minhas-tabulacoes.php" id="savedTabulationsNav" hidden><span class="nav-icon">▧</span>Minhas Tabulações</a>
+      </nav>
+      <div class="nav-label studio-nav-label">PACOTE OPCIONAL</div>
+      <nav aria-label="TabulaStudio">
+        <a class="nav-item active studio-nav" data-nav="studio" href="studio.php" aria-current="page"><span class="nav-icon">◫</span>TabulaStudio<small class="studio-beta">protótipo</small></a>
+      </nav>
+      <div class="sidebar-foot"><div><strong>TabulaStudio</strong><small>Painéis e assistente</small></div><span class="sidebar-version">v<?= htmlspecialchars(tabwin2_app_version(), ENT_QUOTES, 'UTF-8') ?></span></div>
+    </aside>
+
+    <main class="main-content studio-main" id="studioMain">
+      <header class="topbar"><div class="breadcrumb">Análise aprofundada <span>/</span> <strong>TabulaStudio</strong></div><div class="top-tag studio-tag"><span></span><b>Protótipo · assistente por regras, sem IA</b></div></header>
+
+      <section class="studio-head">
+        <div class="studio-title">
+          <div class="eyebrow"><span class="eyebrow-line"></span> PAINEL</div>
+          <input id="panelName" class="panel-name" type="text" maxlength="80" value="Novo painel" aria-label="Nome do painel">
+          <label class="base-select" title="Base usada pelo assistente e pelos novos blocos. Cada bloco guarda a própria base.">
+            <span class="base-dot" aria-hidden="true"></span>
+            <span class="base-label">Base</span>
+            <select id="baseSelect" aria-label="Base de dados"></select>
+          </label>
+          <span class="panel-meta" id="panelMeta"></span>
+        </div>
+        <div class="studio-actions">
+          <button class="s-btn ghost" id="newPanel" type="button">Novo</button>
+          <button class="s-btn ghost" id="openTemplates" type="button">Modelos prontos</button>
+          <button class="s-btn ghost" id="openPanels" type="button">Abrir</button>
+          <button class="s-btn ghost" id="printPanel" type="button" title="Imprimir ou salvar o painel em PDF">Imprimir / PDF</button>
+          <button class="s-btn primary" id="savePanel" type="button">Salvar painel</button>
+        </div>
+      </section>
+
+      <section class="recorte-bar" aria-label="Recorte do painel">
+        <label class="r-field"><span>UF</span><select id="recUf"></select></label>
+        <label class="r-field wide"><span>Município de residência</span><select id="recMun"><option>Carregando…</option></select></label>
+        <label class="r-field"><span>Ano</span><select id="recAno"></select></label>
+        <div class="r-field months"><span>Meses</span>
+          <button class="month-toggle" id="monthToggle" type="button" aria-expanded="false">jan–set</button>
+          <div class="month-pop" id="monthPop" hidden></div>
+        </div>
+        <p class="recorte-note" id="recorteNote">Os blocos seguem este recorte, a menos que o pedido cite outro município ou período.</p>
+      </section>
+
+      <section class="composer" aria-label="Assistente">
+        <div class="composer-head">
+          <strong>Descreva o que você quer ver</strong>
+          <span class="mode-pill" title="Nesta versão um interpretador por regras procura termos do dicionário da base. Nenhum dado sai do computador e nada precisa ser baixado.">Assistente: modo básico · regras</span>
+        </div>
+        <form class="composer-form" id="askForm" autocomplete="off">
+          <input id="askInput" type="text" maxlength="400" placeholder="Ex.: cobertura da tríplice viral por mês" aria-label="Pedido em português">
+          <button class="s-btn primary" type="submit" id="askButton">Interpretar</button>
+          <button class="s-btn ghost" type="button" id="manualButton" title="Montar o bloco pelos menus, sem escrever">Montar com cliques</button>
+        </form>
+        <p class="base-hint" id="baseHint"></p>
+        <div class="suggestions" id="suggestions"></div>
+        <div class="interp" id="interp" hidden></div>
+      </section>
+
+      <section class="canvas" id="canvas" aria-label="Painel">
+        <div class="panel-filters" id="panelFilters" aria-live="polite"></div>
+        <div class="canvas-empty" id="canvasEmpty">
+          <div class="empty-art" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <h2>Painel vazio</h2>
+          <p>Escreva um pedido acima, monte um bloco com cliques ou comece por um modelo pronto. Cada bloco guarda uma <b>especificação</b>, não a frase: reabrir o painel recalcula sem passar pelo assistente.</p>
+          <div class="template-cards" id="emptyTemplates"></div>
+        </div>
+        <div class="blocks" id="blocks"></div>
+      </section>
+
+      <footer class="studio-foot">Protótipo do TabulaStudio · base PNI (RNDS) + SINASC · os números saem do mesmo cálculo do relatório pronto do indicador 4.</footer>
+    </main>
+  </div>
+
+  <dialog class="s-dialog" id="editorDialog" aria-labelledby="editorTitle">
+    <form method="dialog" class="editor" id="editorForm">
+      <header><div><div class="eyebrow"><span class="eyebrow-line"></span> MONTAR COM CLIQUES</div><h2 id="editorTitle">Editor do bloco</h2><p>Mesma especificação que o assistente monta, agora pelos menus.</p></div><button class="x" value="cancel" aria-label="Fechar">×</button></header>
+      <div class="editor-body" id="editorBody"></div>
+      <footer><span class="editor-error" id="editorError" role="alert"></span><button class="s-btn ghost" value="cancel">Cancelar</button><button class="s-btn primary" id="editorApply" value="apply">Aplicar</button></footer>
+    </form>
+  </dialog>
+
+  <dialog class="s-dialog small" id="listDialog" aria-labelledby="listTitle">
+    <form method="dialog" class="editor">
+      <header><div><h2 id="listTitle">Painéis</h2><p id="listSubtitle"></p></div><button class="x" value="cancel" aria-label="Fechar">×</button></header>
+      <div class="editor-body" id="listBody"></div>
+    </form>
+  </dialog>
+
+  <dialog class="s-dialog" id="specDialog" aria-labelledby="specTitle">
+    <form method="dialog" class="editor">
+      <header><div><div class="eyebrow"><span class="eyebrow-line"></span> CONTRATO DO BLOCO</div><h2 id="specTitle">Especificação</h2><p>É isto que fica salvo e que o motor executa. A linguagem simplificada é a mesma especificação escrita em português.</p></div><button class="x" value="cancel" aria-label="Fechar">×</button></header>
+      <div class="editor-body spec-body"><div><h3>Linguagem simplificada</h3><pre id="specDsl"></pre></div><div><h3>JSON validado</h3><pre id="specJson"></pre></div></div>
+    </form>
+  </dialog>
+  <div class="toast" id="toast" role="status" hidden></div>
+</body>
+</html>
