@@ -8,9 +8,13 @@ faixa de bytes), conferindo o CRC32 de cada arquivo lido.
 """
 from __future__ import annotations
 
+import http.client
 import json
+import queue
 import re
+import socket
 import struct
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -21,6 +25,8 @@ GITHUB_HOST = "github.com"
 ASSET_HOSTS = {"release-assets.githubusercontent.com", "objects.githubusercontent.com"}
 USER_AGENT = "TabulaSUS-PNI/1.0"
 TIMEOUT = 60
+CONNECT_TIMEOUT = 8
+CONNECT_STAGGER = 0.25
 MAX_MANIFEST_BYTES = 4 * 1024 * 1024
 MAX_MEMBER_BYTES = 64 * 1024 * 1024
 MAX_DIRECTORY_BYTES = 4 * 1024 * 1024
@@ -35,6 +41,85 @@ class PniSourceError(Exception):
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, request, response, code, message, headers, new_url):
         return None
+
+
+def _connect_fast(address, timeout=socket._GLOBAL_DEFAULT_TIMEOUT, source_address=None, *_args, **_kwargs):
+    """Abre a conexão TCP tentando os endereços do host em paralelo, com início escalonado.
+
+    Alguns IPs do CDN do GitHub não respondem em certas redes; o socket.create_connection
+    tenta um por vez e, no Windows, cada IP mudo custa cerca de 21 s. Aqui cada endereço
+    começa CONNECT_STAGGER segundos depois do anterior, tem até CONNECT_TIMEOUT segundos
+    para conectar, e vale a primeira conexão que der certo (as demais são fechadas).
+    """
+    host, port = address[0], address[1]
+    infos = socket.getaddrinfo(host, port, 0, socket.SOCK_STREAM)
+    if not infos:
+        raise OSError(f"Nenhum endereço encontrado para {host}.")
+    read_timeout = None if timeout is socket._GLOBAL_DEFAULT_TIMEOUT else timeout
+    connect_timeout = CONNECT_TIMEOUT if read_timeout is None else min(CONNECT_TIMEOUT, read_timeout)
+    results: queue.Queue = queue.Queue()
+    done = threading.Event()
+
+    def attempt(info, delay: float) -> None:
+        if done.wait(delay):
+            results.put((None, None))
+            return
+        family, kind, proto, _name, sockaddr = info
+        sock = None
+        try:
+            sock = socket.socket(family, kind, proto)
+            sock.settimeout(connect_timeout)
+            if source_address:
+                sock.bind(source_address)
+            sock.connect(sockaddr)
+        except OSError as exc:
+            if sock is not None:
+                sock.close()
+            results.put((None, exc))
+            return
+        results.put((sock, None))
+
+    for index, info in enumerate(infos):
+        threading.Thread(target=attempt, args=(info, index * CONNECT_STAGGER), daemon=True).start()
+    winner = None
+    errors: list[OSError] = []
+    pending = len(infos)
+    while pending and winner is None:
+        sock, exc = results.get()
+        pending -= 1
+        if sock is not None:
+            winner = sock
+        elif exc is not None:
+            errors.append(exc)
+    done.set()
+
+    def close_late(count: int) -> None:
+        for _ in range(count):
+            sock, _exc = results.get()
+            if sock is not None:
+                sock.close()
+
+    if pending:
+        threading.Thread(target=close_late, args=(pending,), daemon=True).start()
+    if winner is None:
+        raise errors[-1] if errors else OSError(f"Não foi possível conectar a {host}.")
+    winner.settimeout(read_timeout)
+    return winner
+
+
+class _FastHTTPSConnection(http.client.HTTPSConnection):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._create_connection = _connect_fast
+
+
+class _FastHTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(_FastHTTPSConnection, req, context=self._context)
+
+
+def _opener() -> urllib.request.OpenerDirector:
+    return urllib.request.build_opener(_NoRedirect(), _FastHTTPSHandler())
 
 
 def _checked(url: str, hosts: set[str]) -> str:
@@ -56,7 +141,7 @@ def _asset_url(year: int, name: str) -> str:
 
 def _resolve(year: int, name: str) -> str | None:
     """URL assinada do arquivo na release (None quando o arquivo não existe)."""
-    opener = urllib.request.build_opener(_NoRedirect())
+    opener = _opener()
     request = urllib.request.Request(_asset_url(year, name), method="HEAD", headers={"User-Agent": USER_AGENT})
     try:
         with opener.open(request, timeout=TIMEOUT):
@@ -77,7 +162,7 @@ def _get(url: str, start: int | None = None, end: int | None = None, limit: int 
     headers = {"User-Agent": USER_AGENT}
     if start is not None:
         headers["Range"] = f"bytes={start}-{end}"
-    opener = urllib.request.build_opener(_NoRedirect())
+    opener = _opener()
     try:
         with opener.open(urllib.request.Request(_checked(url, ASSET_HOSTS), headers=headers), timeout=TIMEOUT) as response:
             total = None
