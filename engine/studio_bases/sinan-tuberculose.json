@@ -1,0 +1,1303 @@
+{
+  "id": "sinan-tuberculose",
+  "versao": 1,
+  "nome": "SINAN · Tuberculose",
+  "nome_curto": "SINAN · tuberculose",
+  "categoria": "Vigilância",
+  "fonte": "SINAN (arquivos nacionais TUBE do DATASUS)",
+  "descricao": "Casos de tuberculose de moradores do município, por mês de diagnóstico, tipo de entrada, forma clínica, confirmação laboratorial, encerramento, HIV, populações especiais, sexo, idade e raça/cor. Inclui os contatos identificados e examinados (PQA-VS indicador 10).",
+  "carregador": "sinan_dbc",
+  "primeiro_ano": 2015,
+  "uf_inteira": true,
+  "unidade_contagem": "notificações",
+  "cor": "#b3433b",
+  "campos": [
+    "mes",
+    "tipo_entrada",
+    "forma",
+    "encerramento",
+    "laboratorio",
+    "indicador10",
+    "hiv",
+    "pop_rua",
+    "pop_liberdade",
+    "alcool",
+    "diabetes",
+    "tabagismo",
+    "drogas",
+    "sexo",
+    "faixa_etaria",
+    "racacor"
+  ],
+  "valores": [
+    "contatos_identificados",
+    "contatos_examinados"
+  ],
+  "extracao": {
+    "arquivos": [
+      {
+        "prefixo": "TUBE"
+      }
+    ],
+    "anos_arquivo": [
+      0,
+      1
+    ],
+    "data": [
+      "DT_DIAG"
+    ],
+    "municipio": [
+      "ID_MN_RESI"
+    ],
+    "campos": {
+      "sexo": {
+        "de": "CS_SEXO",
+        "tipo": "sexo"
+      },
+      "faixa_etaria": {
+        "de": "NU_IDADE_N",
+        "tipo": "idade_sinan"
+      },
+      "racacor": {
+        "de": "CS_RACA",
+        "validos": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "tipo_entrada": {
+        "de": "TRATAMENTO",
+        "validos": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6"
+        ]
+      },
+      "forma": {
+        "de": "FORMA",
+        "validos": [
+          "1",
+          "2",
+          "3"
+        ]
+      },
+      "encerramento": {
+        "de": "SITUA_ENCE",
+        "mapa": {
+          "": "0"
+        },
+        "validos": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10"
+        ],
+        "padrao": "0"
+      },
+      "laboratorio": {
+        "tipo": "regra",
+        "regra": "tb_laboratorio"
+      },
+      "indicador10": {
+        "tipo": "regra",
+        "regra": "tb_indicador10"
+      },
+      "hiv": {
+        "de": "HIV",
+        "validos": [
+          "1",
+          "2",
+          "3",
+          "4"
+        ]
+      },
+      "pop_rua": {
+        "de": "POP_RUA",
+        "validos": [
+          "1",
+          "2"
+        ]
+      },
+      "pop_liberdade": {
+        "de": "POP_LIBER",
+        "validos": [
+          "1",
+          "2"
+        ]
+      },
+      "alcool": {
+        "de": "AGRAVALCOO",
+        "validos": [
+          "1",
+          "2"
+        ]
+      },
+      "diabetes": {
+        "de": "AGRAVDIABE",
+        "validos": [
+          "1",
+          "2"
+        ]
+      },
+      "tabagismo": {
+        "de": "AGRAVTABAC",
+        "validos": [
+          "1",
+          "2"
+        ]
+      },
+      "drogas": {
+        "de": "AGRAVDROGA",
+        "validos": [
+          "1",
+          "2"
+        ]
+      }
+    },
+    "valores": {
+      "contatos_identificados": {
+        "de": "NU_CONTATO"
+      },
+      "contatos_examinados": {
+        "de": "NU_COMU_EX"
+      }
+    }
+  },
+  "notas": [
+    "Fonte: SINAN, arquivos nacionais TUBE do DATASUS, por município de residência na notificação e mês de diagnóstico. São somados os arquivos de {ano} e do ano seguinte, porque casos diagnosticados no fim do ano podem ser notificados depois. Bases preliminares mudam a cada atualização.",
+    "Contatos identificados e examinados seguem o PQA-VS indicador 10: casos novos (caso novo, não sabe ou pós-óbito), forma pulmonar ou pulmonar + extrapulmonar, sem mudança de diagnóstico, com confirmação laboratorial. Os números são os do último acompanhamento enviado à base nacional.",
+    "Cada linha do SINAN é uma notificação, não uma pessoa única: transferências e reingressos podem gerar mais de uma ficha."
+  ],
+  "palavras_neutras": [
+    "casos",
+    "notificados",
+    "notificadas",
+    "pessoas",
+    "fichas",
+    "tuberculose",
+    "tb"
+  ],
+  "dimensoes": {
+    "mes": {
+      "rotulo": "Mês do diagnóstico",
+      "agrupa": true,
+      "tipo": "mes",
+      "apelidos": [
+        "mes"
+      ]
+    },
+    "tipo_entrada": {
+      "rotulo": "Tipo de entrada",
+      "agrupa": true,
+      "valores": {
+        "1": "Caso novo",
+        "2": "Recidiva",
+        "3": "Reingresso após abandono",
+        "4": "Não sabe",
+        "5": "Transferência",
+        "6": "Pós-óbito",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "tipo de entrada",
+        "entrada"
+      ],
+      "frases_agrupar": [
+        "por tipo de entrada",
+        "por entrada"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "casos novos",
+            "caso novo"
+          ],
+          "valores": [
+            "1",
+            "4",
+            "6"
+          ],
+          "rotulo": "Casos novos",
+          "nota": "Caso novo = tipo de entrada caso novo, não sabe ou pós-óbito (regra do PQA-VS)."
+        },
+        {
+          "frases": [
+            "recidiva",
+            "recidivas"
+          ],
+          "valores": [
+            "2"
+          ],
+          "rotulo": "Recidiva"
+        },
+        {
+          "frases": [
+            "reingresso",
+            "reingressos"
+          ],
+          "valores": [
+            "3"
+          ],
+          "rotulo": "Reingresso após abandono"
+        }
+      ]
+    },
+    "forma": {
+      "rotulo": "Forma clínica",
+      "agrupa": true,
+      "valores": {
+        "1": "Pulmonar",
+        "2": "Extrapulmonar",
+        "3": "Pulmonar + extrapulmonar",
+        "9": "Ignorada"
+      },
+      "apelidos": [
+        "forma",
+        "forma clinica"
+      ],
+      "frases_agrupar": [
+        "por forma",
+        "por forma clinica"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "pulmonar",
+            "pulmonares"
+          ],
+          "valores": [
+            "1",
+            "3"
+          ],
+          "rotulo": "Pulmonar (inclui pulmonar + extrapulmonar)"
+        },
+        {
+          "frases": [
+            "extrapulmonar"
+          ],
+          "valores": [
+            "2"
+          ],
+          "rotulo": "Extrapulmonar"
+        }
+      ],
+      "cores": {
+        "1": "#b3433b",
+        "2": "#e08a2c",
+        "3": "#7753a6",
+        "9": "#a3adb5"
+      }
+    },
+    "encerramento": {
+      "rotulo": "Situação de encerramento",
+      "agrupa": true,
+      "valores": {
+        "0": "Em aberto",
+        "1": "Cura",
+        "2": "Abandono",
+        "3": "Óbito por TB",
+        "4": "Óbito por outras causas",
+        "5": "Transferência",
+        "6": "Mudança de diagnóstico",
+        "7": "TB drogarresistente",
+        "8": "Mudança de esquema",
+        "9": "Falência",
+        "10": "Abandono primário"
+      },
+      "apelidos": [
+        "encerramento",
+        "desfecho"
+      ],
+      "frases_agrupar": [
+        "por encerramento",
+        "por desfecho",
+        "por situacao de encerramento"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "curados",
+            "cura"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Cura"
+        },
+        {
+          "frases": [
+            "abandono"
+          ],
+          "valores": [
+            "2",
+            "10"
+          ],
+          "rotulo": "Abandono (inclui primário)"
+        },
+        {
+          "frases": [
+            "em aberto",
+            "em tratamento"
+          ],
+          "valores": [
+            "0"
+          ],
+          "rotulo": "Em aberto"
+        }
+      ],
+      "cores": {
+        "0": "#5b6b8c",
+        "1": "#14a391",
+        "2": "#e08a2c",
+        "3": "#a8431e",
+        "4": "#7a4b3a",
+        "5": "#9fb1c4",
+        "6": "#c9d1d7",
+        "7": "#7753a6",
+        "8": "#b79ad6",
+        "9": "#d0782a",
+        "10": "#f0b56b"
+      }
+    },
+    "laboratorio": {
+      "rotulo": "Confirmação laboratorial",
+      "agrupa": true,
+      "valores": {
+        "1": "Com confirmação laboratorial",
+        "0": "Sem confirmação laboratorial"
+      },
+      "apelidos": [
+        "confirmacao laboratorial",
+        "laboratorio"
+      ],
+      "frases_agrupar": [
+        "por confirmacao laboratorial"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "confirmacao laboratorial",
+            "confirmados laboratorialmente",
+            "com confirmacao laboratorial"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Com confirmação laboratorial",
+          "nota": "Confirmação laboratorial = baciloscopia, cultura ou teste rápido molecular positivo."
+        }
+      ],
+      "cores": {
+        "1": "#b3433b",
+        "0": "#c9d1d7"
+      }
+    },
+    "indicador10": {
+      "rotulo": "Entra no indicador 10 (PQA-VS)",
+      "agrupa": true,
+      "valores": {
+        "1": "Sim: caso novo pulmonar confirmado",
+        "0": "Não"
+      },
+      "apelidos": [
+        "indicador 10"
+      ],
+      "frases_agrupar": [
+        "por indicador 10"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "indicador 10",
+            "do indicador",
+            "pqa-vs",
+            "pqavs"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Casos do indicador 10"
+        }
+      ],
+      "cores": {
+        "1": "#b3433b",
+        "0": "#c9d1d7"
+      }
+    },
+    "hiv": {
+      "rotulo": "Teste de HIV",
+      "agrupa": true,
+      "valores": {
+        "1": "Positivo",
+        "2": "Negativo",
+        "3": "Em andamento",
+        "4": "Não realizado",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "hiv",
+        "teste de hiv"
+      ],
+      "frases_agrupar": [
+        "por hiv",
+        "por teste de hiv"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "coinfeccao",
+            "tb-hiv",
+            "tb hiv",
+            "hiv positivo"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "HIV positivo"
+        }
+      ],
+      "cores": {
+        "1": "#a8431e",
+        "2": "#14a391",
+        "3": "#e08a2c",
+        "4": "#5b6b8c",
+        "9": "#c9d1d7"
+      }
+    },
+    "pop_rua": {
+      "rotulo": "População em situação de rua",
+      "agrupa": true,
+      "valores": {
+        "1": "Sim",
+        "2": "Não",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "situacao de rua"
+      ],
+      "frases_agrupar": [
+        "por situacao de rua"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "situacao de rua",
+            "populacao de rua"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Em situação de rua"
+        }
+      ],
+      "cores": {
+        "1": "#a8431e",
+        "2": "#14a391",
+        "9": "#a3adb5"
+      }
+    },
+    "pop_liberdade": {
+      "rotulo": "Privada de liberdade",
+      "agrupa": true,
+      "valores": {
+        "1": "Sim",
+        "2": "Não",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "privada de liberdade"
+      ],
+      "frases_agrupar": [
+        "por privacao de liberdade"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "privados de liberdade",
+            "privadas de liberdade",
+            "presos",
+            "sistema prisional"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Privados de liberdade"
+        }
+      ],
+      "cores": {
+        "1": "#a8431e",
+        "2": "#14a391",
+        "9": "#a3adb5"
+      }
+    },
+    "alcool": {
+      "rotulo": "Alcoolismo",
+      "agrupa": true,
+      "valores": {
+        "1": "Sim",
+        "2": "Não",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "alcoolismo",
+        "alcool"
+      ],
+      "frases_agrupar": [
+        "por alcoolismo"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "alcoolismo",
+            "uso de alcool"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Com alcoolismo"
+        }
+      ],
+      "cores": {
+        "1": "#a8431e",
+        "2": "#14a391",
+        "9": "#a3adb5"
+      }
+    },
+    "diabetes": {
+      "rotulo": "Diabetes",
+      "agrupa": true,
+      "valores": {
+        "1": "Sim",
+        "2": "Não",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "diabetes"
+      ],
+      "frases_agrupar": [
+        "por diabetes"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "diabeticos",
+            "com diabetes"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Com diabetes"
+        }
+      ],
+      "cores": {
+        "1": "#a8431e",
+        "2": "#14a391",
+        "9": "#a3adb5"
+      }
+    },
+    "tabagismo": {
+      "rotulo": "Tabagismo",
+      "agrupa": true,
+      "valores": {
+        "1": "Sim",
+        "2": "Não",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "tabagismo"
+      ],
+      "frases_agrupar": [
+        "por tabagismo"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "tabagistas",
+            "fumantes",
+            "tabagismo"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Tabagistas"
+        }
+      ],
+      "cores": {
+        "1": "#a8431e",
+        "2": "#14a391",
+        "9": "#a3adb5"
+      }
+    },
+    "drogas": {
+      "rotulo": "Uso de drogas ilícitas",
+      "agrupa": true,
+      "valores": {
+        "1": "Sim",
+        "2": "Não",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "drogas"
+      ],
+      "frases_agrupar": [
+        "por uso de drogas"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "uso de drogas",
+            "drogas ilicitas"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Uso de drogas ilícitas"
+        }
+      ],
+      "cores": {
+        "1": "#a8431e",
+        "2": "#14a391",
+        "9": "#a3adb5"
+      }
+    },
+    "sexo": {
+      "rotulo": "Sexo",
+      "agrupa": true,
+      "valores": {
+        "1": "Masculino",
+        "2": "Feminino",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "sexo"
+      ],
+      "frases_agrupar": [
+        "por sexo",
+        "homens e mulheres"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "homens",
+            "masculino",
+            "meninos"
+          ],
+          "valores": [
+            "1"
+          ]
+        },
+        {
+          "frases": [
+            "mulheres",
+            "feminino",
+            "meninas"
+          ],
+          "valores": [
+            "2"
+          ]
+        }
+      ],
+      "cores": {
+        "1": "#2f78dc",
+        "2": "#c2477a",
+        "9": "#a3adb5"
+      }
+    },
+    "faixa_etaria": {
+      "rotulo": "Faixa etária",
+      "agrupa": true,
+      "sequencial": true,
+      "apelidos": [
+        "faixa etaria",
+        "idade"
+      ],
+      "valores": {
+        "lt1": "Menor de 1 ano",
+        "a1_4": "1 a 4 anos",
+        "a5_9": "5 a 9 anos",
+        "a10_19": "10 a 19 anos",
+        "a20_39": "20 a 39 anos",
+        "a40_59": "40 a 59 anos",
+        "a60": "60 anos ou mais",
+        "ign": "Ignorada"
+      },
+      "frases_agrupar": [
+        "por faixa etaria",
+        "por idade",
+        "faixas etarias"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "criancas",
+            "menores de 10 anos"
+          ],
+          "valores": [
+            "lt1",
+            "a1_4",
+            "a5_9"
+          ],
+          "rotulo": "Crianças (0 a 9 anos)",
+          "nota": "Crianças = 0 a 9 anos."
+        },
+        {
+          "frases": [
+            "menores de 15 anos"
+          ],
+          "valores": [
+            "lt1",
+            "a1_4",
+            "a5_9"
+          ],
+          "rotulo": "Menores de 10 anos",
+          "nota": "As faixas do Studio vão de 5 a 9 e de 10 a 19 anos; “menores de 15” foi aproximado para menores de 10."
+        },
+        {
+          "frases": [
+            "adolescentes",
+            "jovens"
+          ],
+          "valores": [
+            "a10_19"
+          ],
+          "rotulo": "10 a 19 anos"
+        },
+        {
+          "frases": [
+            "idosos",
+            "60 anos ou mais"
+          ],
+          "valores": [
+            "a60"
+          ],
+          "rotulo": "60 anos ou mais",
+          "nota": "Idosos = 60 anos ou mais (Estatuto da Pessoa Idosa)."
+        }
+      ]
+    },
+    "racacor": {
+      "rotulo": "Raça/cor",
+      "agrupa": true,
+      "valores": {
+        "1": "Branca",
+        "2": "Preta",
+        "3": "Amarela",
+        "4": "Parda",
+        "5": "Indígena",
+        "9": "Ignorada"
+      },
+      "apelidos": [
+        "raca",
+        "cor"
+      ],
+      "frases_agrupar": [
+        "por raca/cor",
+        "por raca cor",
+        "por raca",
+        "por cor"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "indigenas",
+            "indigena"
+          ],
+          "valores": [
+            "5"
+          ]
+        },
+        {
+          "frases": [
+            "negros",
+            "negras",
+            "populacao negra"
+          ],
+          "valores": [
+            "2",
+            "4"
+          ],
+          "rotulo": "Pretos e pardos"
+        }
+      ]
+    }
+  },
+  "medidas": {
+    "notificacoes": {
+      "rotulo": "Notificações",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "notificacoes",
+        "notificados",
+        "quantos casos",
+        "registros",
+        "fichas"
+      ],
+      "padrao": true
+    },
+    "casos_novos": {
+      "rotulo": "Casos novos",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "casos novos de tuberculose"
+      ],
+      "onde": [
+        {
+          "campo": "tipo_entrada",
+          "valores": [
+            "1",
+            "4",
+            "6"
+          ]
+        }
+      ],
+      "nota": "Caso novo = tipo de entrada caso novo, não sabe ou pós-óbito."
+    },
+    "casos_indicador10": {
+      "rotulo": "Casos novos pulmonares confirmados (indicador 10)",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "casos do indicador 10",
+        "casos novos pulmonares confirmados"
+      ],
+      "onde": [
+        {
+          "campo": "indicador10",
+          "valores": [
+            "1"
+          ]
+        }
+      ]
+    },
+    "contatos_identificados": {
+      "rotulo": "Contatos identificados",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "contatos identificados",
+        "contatos registrados"
+      ],
+      "onde": [
+        {
+          "campo": "indicador10",
+          "valores": [
+            "1"
+          ]
+        }
+      ],
+      "valor": "contatos_identificados",
+      "nota": "Contatos dos casos do indicador 10 (casos novos pulmonares com confirmação laboratorial)."
+    },
+    "contatos_examinados": {
+      "rotulo": "Contatos examinados",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "contatos examinados"
+      ],
+      "onde": [
+        {
+          "campo": "indicador10",
+          "valores": [
+            "1"
+          ]
+        }
+      ],
+      "valor": "contatos_examinados",
+      "nota": "Contatos dos casos do indicador 10 (casos novos pulmonares com confirmação laboratorial)."
+    },
+    "pct_contatos_examinados": {
+      "rotulo": "% de contatos examinados (indicador 10)",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 1,
+      "meta": 70,
+      "denominador": [
+        {
+          "campo": "indicador10",
+          "valores": [
+            "1"
+          ]
+        }
+      ],
+      "valor_numerador": "contatos_examinados",
+      "valor_denominador": "contatos_identificados",
+      "rotulo_num": "contatos examinados",
+      "rotulo_den": "contatos identificados",
+      "frases": [
+        "% de contatos examinados",
+        "contatos examinados %",
+        "proporcao de contatos examinados",
+        "percentual de contatos examinados",
+        "indicador 10"
+      ],
+      "nota": "PQA-VS indicador 10: contatos examinados ÷ contatos identificados × 100 dos casos novos pulmonares com confirmação laboratorial. Meta 70%."
+    },
+    "obitos": {
+      "rotulo": "Óbitos por tuberculose",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "obitos",
+        "obitos por tuberculose",
+        "mortes"
+      ],
+      "onde": [
+        {
+          "campo": "encerramento",
+          "valores": [
+            "3"
+          ]
+        }
+      ]
+    },
+    "pct_cura": {
+      "rotulo": "% de cura dos casos novos encerrados",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 1,
+      "numerador": {
+        "campo": "encerramento",
+        "valores": [
+          "1"
+        ]
+      },
+      "denominador": [
+        {
+          "campo": "tipo_entrada",
+          "valores": [
+            "1",
+            "4",
+            "6"
+          ]
+        }
+      ],
+      "exclui": {
+        "campo": "encerramento",
+        "valores": [
+          "0",
+          "6"
+        ]
+      },
+      "rotulo_num": "curados",
+      "rotulo_den": "casos novos encerrados (sem em aberto e mudança de diagnóstico)",
+      "frases": [
+        "% de cura",
+        "percentual de cura",
+        "taxa de cura",
+        "proporcao de cura"
+      ]
+    },
+    "pct_abandono": {
+      "rotulo": "% de abandono dos casos novos encerrados",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 1,
+      "numerador": {
+        "campo": "encerramento",
+        "valores": [
+          "2",
+          "10"
+        ]
+      },
+      "denominador": [
+        {
+          "campo": "tipo_entrada",
+          "valores": [
+            "1",
+            "4",
+            "6"
+          ]
+        }
+      ],
+      "exclui": {
+        "campo": "encerramento",
+        "valores": [
+          "0",
+          "6"
+        ]
+      },
+      "rotulo_num": "abandonos (inclui primário)",
+      "rotulo_den": "casos novos encerrados (sem em aberto e mudança de diagnóstico)",
+      "frases": [
+        "% de abandono",
+        "percentual de abandono",
+        "taxa de abandono"
+      ]
+    },
+    "pct_hiv_testado": {
+      "rotulo": "% de casos novos com teste de HIV",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 1,
+      "numerador": {
+        "campo": "hiv",
+        "valores": [
+          "1",
+          "2"
+        ]
+      },
+      "denominador": [
+        {
+          "campo": "tipo_entrada",
+          "valores": [
+            "1",
+            "4",
+            "6"
+          ]
+        }
+      ],
+      "rotulo_num": "com resultado positivo ou negativo",
+      "rotulo_den": "casos novos",
+      "frases": [
+        "% com teste de hiv",
+        "testagem para hiv",
+        "percentual testado para hiv",
+        "testagem de hiv"
+      ]
+    },
+    "pct_laboratorio": {
+      "rotulo": "% de casos novos pulmonares com confirmação laboratorial",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 1,
+      "numerador": {
+        "campo": "laboratorio",
+        "valores": [
+          "1"
+        ]
+      },
+      "denominador": [
+        {
+          "campo": "tipo_entrada",
+          "valores": [
+            "1",
+            "4",
+            "6"
+          ]
+        },
+        {
+          "campo": "forma",
+          "valores": [
+            "1",
+            "3"
+          ]
+        }
+      ],
+      "rotulo_num": "com confirmação laboratorial",
+      "rotulo_den": "casos novos pulmonares",
+      "frases": [
+        "% de confirmacao laboratorial",
+        "percentual com confirmacao laboratorial"
+      ]
+    },
+    "incidencia": {
+      "rotulo": "Incidência de casos novos (por 100 mil hab.)",
+      "tipo": "taxa_populacao",
+      "fator": 100000,
+      "casas": 1,
+      "onde": [
+        {
+          "campo": "tipo_entrada",
+          "valores": [
+            "1",
+            "4",
+            "6"
+          ]
+        }
+      ],
+      "frases": [
+        "incidencia",
+        "taxa de incidencia",
+        "coeficiente de incidencia",
+        "por 100 mil habitantes"
+      ],
+      "rotulo_num": "casos novos",
+      "nota": "Incidência = casos novos ÷ população residente × 100 mil, no período escolhido (não é anualizada)."
+    }
+  },
+  "atalhos": [
+    {
+      "frases": [
+        "indicador 10",
+        "contatos de tuberculose",
+        "contatos examinados de tuberculose"
+      ],
+      "medidas": [
+        "pct_contatos_examinados"
+      ],
+      "fraco": true
+    }
+  ],
+  "sugestoes": [
+    "% de contatos examinados por mês",
+    "casos novos por forma clínica",
+    "encerramento dos casos novos",
+    "incidência por município no mapa",
+    "casos novos por faixa etária e sexo",
+    "coinfecção tb-hiv por mês"
+  ],
+  "modelos": [
+    {
+      "id": "tuberculose",
+      "nome": "Tuberculose · casos e contatos (PQA-VS 10)",
+      "descricao": "Casos novos, indicador 10 de contatos examinados, curva mensal, encerramento, forma clínica e perfil.",
+      "blocos": [
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "casos_novos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "pct_contatos_examinados"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "incidencia"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "obitos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [
+            "mes"
+          ],
+          "colunas": [],
+          "medidas": [
+            "contatos_identificados",
+            "contatos_examinados",
+            "pct_contatos_examinados"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "combinado"
+          },
+          "largura": 8
+        },
+        {
+          "linhas": [
+            "forma"
+          ],
+          "colunas": [],
+          "medidas": [
+            "casos_novos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "rosca"
+          },
+          "largura": 4
+        },
+        {
+          "linhas": [
+            "encerramento"
+          ],
+          "colunas": [],
+          "medidas": [
+            "casos_novos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras_horizontais",
+            "ordenar": "desc"
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "faixa_etaria"
+          ],
+          "colunas": [
+            "sexo"
+          ],
+          "medidas": [
+            "casos_novos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras_empilhadas"
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "mes"
+          ],
+          "colunas": [],
+          "medidas": [
+            "casos_novos",
+            "casos_indicador10",
+            "contatos_identificados",
+            "contatos_examinados",
+            "pct_contatos_examinados",
+            "pct_cura"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "tabela"
+          },
+          "largura": 12
+        }
+      ]
+    }
+  ]
+}

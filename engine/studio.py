@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any
 
 import tabulation as tb
-from studio_sources import SOURCES, age_bounds, population
+from studio_sources import SOURCES, SinanDbcSource, age_bounds, population
 
 SPEC_VERSION = 1
 BASES_DIR = Path(__file__).resolve().with_name("studio_bases")
@@ -88,7 +88,11 @@ class Base:
         self.index = {name: i for i, name in enumerate(self.fields)}
         self.dims.setdefault("municipio", dict(MUNICIPALITY_DIM))
         self.index["municipio"] = len(self.fields)
-        self.source = SOURCES[data["carregador"]]
+        # Números somados por ficha (ex.: contatos examinados) vêm depois do município no fato.
+        self.values: list[str] = list(data.get("valores") or [])
+        for i, name in enumerate(self.values):
+            self.index[name] = len(self.fields) + 1 + i
+        self.source = SinanDbcSource(data) if data["carregador"] == "sinan_dbc" else SOURCES[data["carregador"]]
         for dim_id, dim in self.dims.items():
             if dim.get("tipo") == "municipio":
                 continue
@@ -886,8 +890,8 @@ def describe(spec: dict[str, Any], dictionaries: dict[str, Any]) -> list[dict[st
         info = base.measures[measure]
         if info.get("meta"):
             lines.append({"rotulo": "Regra", "valor": (info.get("nota") or "")[:160] or f"meta {info['meta']}"})
-        elif info["tipo"] == "proporcao":
-            lines.append({"rotulo": "Regra", "valor": f"{info['rotulo']}: {info.get('rotulo_num', 'numerador')} ÷ {info.get('rotulo_den', 'total')} × 100"})
+        elif info["tipo"] in {"proporcao", "razao"}:
+            lines.append({"rotulo": "Regra", "valor": f"{info['rotulo']}: {info.get('rotulo_num', 'numerador')} ÷ {info.get('rotulo_den', 'total')} × {info.get('fator', 100):,}".replace(",", ".")})
         elif info["tipo"] == "taxa_populacao":
             lines.append({"rotulo": "Regra", "valor": f"{base.data['unidade_contagem']} ÷ população residente (IBGE) × {info['fator']:,}".replace(",", ".")})
     visual = spec["visual"]
@@ -1262,9 +1266,21 @@ def _compute(base: Base, spec: dict[str, Any], ctx: dict[str, Any], notes: list[
     rows_dim, cols_dim = calc.rows_dim, calc.cols_dim
     measures = spec["medidas"]
     infos = {m: base.measures[m] for m in measures}
-    proportions = {m: info for m, info in infos.items() if info["tipo"] == "proporcao"}
+    proportions = {m: info for m, info in infos.items() if info["tipo"] in {"proporcao", "razao"}}
     # Contagens com condição ("onde"): ex. confirmados = classificação confirmada; óbitos = evolução óbito.
-    conditional = {m: info["onde"] for m, info in infos.items() if info.get("onde")}
+    # Com "valor", soma um número da ficha (ex.: contatos examinados) em vez de contar fichas.
+    conditional = {m: info.get("onde") for m, info in infos.items() if info.get("onde") or info.get("valor")}
+    index = base.index
+
+    def amount(fact, name, weight):
+        return fact[index[name]] if name else weight
+
+    def proportion_flags(fact, info):
+        if info["tipo"] == "razao":  # numerador e denominador independentes (ex.: sífilis congênita ÷ em gestantes)
+            return base.matches_all(fact, info.get("denominador")), base.matches_all(fact, info.get("numerador")), True
+        in_den = not base.matches(fact, info.get("exclui")) and base.matches_all(fact, info.get("denominador"))
+        in_num = base.matches_all(fact, info.get("numerador")) if info.get("numerador") or not info.get("valor_numerador") else True
+        return in_den, in_num, False
     restrict = base.source.fact_filter(spec, base)
     allowed = {f["campo"]: set(f["valores"]) for f in calc.filters if "valores" in f}
     pop = ctx.get("populacao")
@@ -1280,20 +1296,20 @@ def _compute(base: Base, spec: dict[str, Any], ctx: dict[str, Any], notes: list[
             row_keys = [k for k in row_keys if k in allowed[rows_dim]]
         if cols_dim in allowed:
             col_keys = [k for k in col_keys if k in allowed[cols_dim]]
-        flags = {m: (not base.matches(fact, info.get("exclui")) and base.matches_all(fact, info.get("denominador")), base.matches_all(fact, info["numerador"]))
-                 for m, info in proportions.items()}
+        flags = {m: proportion_flags(fact, info) for m, info in proportions.items()}
         hits = [m for m, conds in conditional.items() if base.matches_all(fact, conds)]
         for row_key in row_keys:
             for col_key in col_keys:
                 bucket = groups.setdefault((row_key, col_key), {"w": 0})
                 bucket["w"] += weight
                 for m in hits:
-                    bucket[m + ":s"] = bucket.get(m + ":s", 0) + weight
-                for m, (in_den, in_num) in flags.items():
+                    bucket[m + ":s"] = bucket.get(m + ":s", 0) + amount(fact, infos[m].get("valor"), weight)
+                for m, (in_den, in_num, independent) in flags.items():
+                    info = proportions[m]
                     if in_den:
-                        bucket[m + ":d"] = bucket.get(m + ":d", 0) + weight
-                        if in_num:
-                            bucket[m + ":n"] = bucket.get(m + ":n", 0) + weight
+                        bucket[m + ":d"] = bucket.get(m + ":d", 0) + amount(fact, info.get("valor_denominador"), weight)
+                    if in_num and (in_den or independent):
+                        bucket[m + ":n"] = bucket.get(m + ":n", 0) + amount(fact, info.get("valor_numerador"), weight)
     if len(groups) > MAX_GROUPS:
         raise ValueError("O resultado tem categorias demais. Use um filtro ou um agrupamento menor.")
 
@@ -1314,12 +1330,12 @@ def _compute(base: Base, spec: dict[str, Any], ctx: dict[str, Any], notes: list[
 
     def from_buckets(measure: str, buckets: list[dict], towns: list[str] | None = None) -> Any:
         info = infos[measure]
-        total = sum(b.get(measure + ":s", 0) for b in buckets) if info.get("onde") else sum(b.get("w", 0) for b in buckets)
+        total = sum(b.get(measure + ":s", 0) for b in buckets) if info.get("onde") or info.get("valor") else sum(b.get("w", 0) for b in buckets)
         if info["tipo"] == "soma":
             return total
-        if info["tipo"] == "proporcao":
+        if info["tipo"] in {"proporcao", "razao"}:
             den = sum(b.get(measure + ":d", 0) for b in buckets); num = sum(b.get(measure + ":n", 0) for b in buckets)
-            return rnd(100 * num / den, measure) if den else None
+            return rnd(info.get("fator", 100) * num / den, measure) if den else None
         if info["tipo"] == "taxa_populacao":
             people = pop_for(towns)
             return rnd(total / people * info["fator"], measure) if people else None
@@ -1335,6 +1351,23 @@ def _compute(base: Base, spec: dict[str, Any], ctx: dict[str, Any], notes: list[
         return from_buckets(measure, [groups.get((row_code, col_code), {})], calc.municipalities_for(row_code, col_code))
 
     cells = [{"linha": r, "coluna": c, "valores": {m: value(m, r, c) for m in measures}} for r in row_keys for c in col_keys]
+
+    # Contagens com condição criam categorias vazias (ex.: "menor de 1 ano" entre gestantes, que só
+    # existe na ficha da criança). Some com linhas/colunas zeradas, exceto em tempo e listas fixas.
+    def droppable(dim_id):
+        if not dim_id or not all(infos[m]["tipo"] == "soma" for m in measures):
+            return False
+        dim = base.dims[dim_id]
+        return dim.get("tipo") != "mes" and not dim.get("temporal") and not str(dim.get("derivada", "")).startswith("plugin:")
+    for axis, dim_id in (("linha", rows_dim), ("coluna", cols_dim)):
+        if droppable(dim_id):
+            keep = {c[axis] for c in cells if any(c["valores"][m] for m in measures)}
+            if keep:
+                cells = [c for c in cells if c[axis] in keep]
+                if axis == "linha":
+                    row_keys = [r for r in row_keys if r in keep]
+                else:
+                    col_keys = [k for k in col_keys if k in keep]
 
     row_totals: dict[str, dict] = {}
     if cols_dim:
@@ -1356,7 +1389,7 @@ def _compute(base: Base, spec: dict[str, Any], ctx: dict[str, Any], notes: list[
             grand[m] = None if multi and info["tipo"] == "soma" and rows_dim else from_buckets(m, all_buckets)
             if not rows_dim and not cols_dim:
                 bucket = groups.get(("", ""), {})
-                if info["tipo"] == "proporcao":
+                if info["tipo"] in {"proporcao", "razao"}:
                     components[m] = {"num": bucket.get(m + ":n", 0), "den": bucket.get(m + ":d", 0), "rotulo_num": info.get("rotulo_num", ""), "rotulo_den": info.get("rotulo_den", "")}
                 elif info["tipo"] == "taxa_populacao" and pop_for(None):
                     components[m] = {"num": bucket.get(m + ":s", 0) if info.get("onde") else bucket.get("w", 0), "den": pop_for(None), "rotulo_num": info.get("rotulo_num") or base.data["unidade_contagem"], "rotulo_den": "habitantes"}
@@ -1427,6 +1460,10 @@ def _compute(base: Base, spec: dict[str, Any], ctx: dict[str, Any], notes: list[
         notes.append(line.replace("{ano}", str(spec["recorte"]["ano"])))
     goal = next((infos[m]["meta"] for m in measures if infos[m].get("meta")), None)
     unit = base.data.get("unidade_contagem", "")
+    if len(measures) == 1 and infos[measures[0]]["tipo"] == "soma" and (infos[measures[0]].get("onde") or infos[measures[0]].get("valor")):
+        # Contagem com condição (casos novos, óbitos): o rótulo da medida descreve melhor que "notificações".
+        label = infos[measures[0]]["rotulo"].lower()
+        unit = label if len(label) <= 18 else "total"
 
     return {
         "ok": True,
@@ -1605,7 +1642,7 @@ def panel_delete(payload: dict[str, Any]) -> dict[str, Any]:
 
 JOBS = STUDIO_ROOT / "jobs"
 RESULT_LIFETIME = 30 * 60
-RESULT_FORMAT = 3  # muda quando o formato do resultado muda, para não reaproveitar cálculos antigos
+RESULT_FORMAT = 4  # muda quando o formato do resultado muda, para não reaproveitar cálculos antigos
 STALE_AFTER = 20 * 60
 
 

@@ -278,6 +278,7 @@
       el.baseHint.textContent = state.catalog.base.descricao;
       document.documentElement.style.setProperty('--base-color', state.catalog.base.cor || BASE_COLOR);
       renderSuggestions(state.catalog.sugestoes);
+      if (!state.refining) el.askInput.placeholder = `Ex.: ${state.catalog.sugestoes?.[0] || 'cobertura da tríplice viral por mês'}`;
       renderTemplates();
     } catch (error) {
       el.recorteNote.textContent = `Não foi possível ler a base: ${error.message}`;
@@ -363,7 +364,7 @@
     const block = state.panel.blocos.find((b) => b.id === blockId);
     el.askForm.classList.toggle('refining', Boolean(block));
     el.askButton.textContent = block ? 'Ajustar' : 'Interpretar';
-    el.askInput.placeholder = block ? 'Ex.: agora só mulheres · troca para faixa etária · em barras' : 'Ex.: cobertura da tríplice viral por mês';
+    el.askInput.placeholder = block ? 'Ex.: agora só mulheres · troca para faixa etária · em barras' : `Ex.: ${state.catalog?.sugestoes?.[0] || 'cobertura da tríplice viral por mês'}`;
     document.querySelectorAll('.block.is-refining').forEach((n) => n.classList.remove('is-refining'));
     let banner = el.askForm.querySelector('.refine-banner');
     if (block) {
@@ -762,11 +763,12 @@
       body._observer.observe(body);
     }
   }
+  const COMBO_BAR_COLORS = (i) => (i === 0 ? baseColor() : ['#5b6b8c', '#9fb1c4', '#14a391'][(i - 1) % 3]);
   function legendHtml(result, kind, block) {
     if (kind === 'rosca') return '';
     if (kind === 'combinado') {
-      const [m0, m1] = result.medidas;
-      return `<div class="legend"><span class="lg"><i style="background:${baseColor()}"></i>${escapeHtml(m0.label)} (barras, eixo esquerdo)</span><span class="lg line"><i style="background:#e08a2c"></i>${escapeHtml(m1.label)} (linha, eixo direito)</span>${result.meta?.valor ? `<span class="lg goal"><i></i>Meta ${result.meta.valor}%</span>` : ''}</div>`;
+      const bars = result.medidas.slice(0, -1); const m1 = result.medidas[result.medidas.length - 1];
+      return `<div class="legend">${bars.map((m, k) => `<span class="lg"><i style="background:${COMBO_BAR_COLORS(k)}"></i>${escapeHtml(m.label)} (barras, eixo esquerdo)</span>`).join('')}<span class="lg line"><i style="background:#e08a2c"></i>${escapeHtml(m1.label)} (linha, eixo direito)</span>${result.meta?.valor ? `<span class="lg goal"><i></i>Meta ${result.meta.valor}%</span>` : ''}</div>`;
     }
     const series = seriesOf(result); const colDim = result.dimensoes.colunas;
     const selected = colDim ? selectedCode(block, colDim) : null;
@@ -920,20 +922,27 @@
     return svg + '</svg>';
   }
   function comboSvg(result, width, H, block) {
-    const map = cellMap(result); const [m0, m1] = result.medidas; const labels = result.linhas.map((r) => result.rotulos.linhas[r]);
-    const v0 = result.linhas.map((r) => (map.get(`${r}|`) || {})[m0.id] ?? null); const v1 = result.linhas.map((r) => (map.get(`${r}|`) || {})[m1.id] ?? null);
+    // Várias medidas: as primeiras em barras lado a lado (eixo esquerdo), a última em linha (eixo direito).
+    const map = cellMap(result); const bars = result.medidas.slice(0, -1); const m0 = bars[0]; const m1 = result.medidas[result.medidas.length - 1];
+    const labels = result.linhas.map((r) => result.rotulos.linhas[r]);
+    const vb = bars.map((m) => result.linhas.map((r) => (map.get(`${r}|`) || {})[m.id] ?? null)); const v0 = vb.flat();
+    const v1 = result.linhas.map((r) => (map.get(`${r}|`) || {})[m1.id] ?? null);
     const top = 18, left = 48, right = 48, bottom = 34; const h = H - top - bottom; const w = width - left - right;
     const max0 = niceMax(Math.max(1, ...v0.filter((v) => v !== null)) * 1.08);
     let max1 = Math.max(1, ...v1.filter((v) => v !== null)); if (result.meta?.valor && m1.unit === '%') max1 = Math.max(max1, result.meta.valor * 1.08); max1 = niceMax(max1 * 1.05);
-    const n = labels.length; const band = w / n; const bw = Math.min(46, band * 0.55);
+    const n = labels.length; const band = w / n; const bw = Math.min(46, band * 0.55) / bars.length;
     const x = (i) => left + band * i + band / 2; const y1 = (v) => top + h - (h * v) / max1;
     const rowDim = result.dimensoes.linhas; const sel = selectedCode(block, rowDim);
     let svg = `<svg class="chart" viewBox="0 0 ${width} ${H}" role="img" aria-label="Barras e linha">${gridLines(left, width - right, top, h, max0, m0.unit)}`;
     for (let i = 0; i <= 4; i += 1) svg += `<text x="${width - right + 7}" y="${top + h - (h * i) / 4 + 3}" class="tick" text-anchor="start">${compact((max1 * i) / 4, m1.unit)}</text>`;
     if (result.meta?.valor && m1.unit === '%') { const gy = y1(result.meta.valor); svg += `<line x1="${left}" x2="${width - right}" y1="${gy}" y2="${gy}" class="goal-line"/>`; }
     labels.forEach((label, i) => {
-      const v = v0[i]; const code = result.linhas[i]; const dim = sel && sel !== code;
-      if (v !== null) { const bh = (h * v) / max0; svg += `<rect x="${x(i) - bw / 2}" y="${top + h - bh}" width="${bw}" height="${bh}" rx="3" fill="${baseColor()}" opacity=".85" class="hit ${dim ? 'dim' : ''}" data-dim="${escapeHtml(rowDim)}" data-code="${escapeHtml(code)}" data-label="${escapeHtml(label)}"><title>${escapeHtml(label)} · ${escapeHtml(m0.label)}: ${fmt(v, m0.decimals, m0.unit)}</title></rect>`; }
+      const code = result.linhas[i]; const dim = sel && sel !== code;
+      bars.forEach((m, k) => {
+        const v = vb[k][i]; if (v === null) return;
+        const bh = (h * v) / max0; const bx = x(i) - (bw * bars.length) / 2 + bw * k;
+        svg += `<rect x="${bx}" y="${top + h - bh}" width="${Math.max(1, bw - (bars.length > 1 ? 2 : 0))}" height="${bh}" rx="3" fill="${COMBO_BAR_COLORS(k)}" opacity=".85" class="hit ${dim ? 'dim' : ''}" data-dim="${escapeHtml(rowDim)}" data-code="${escapeHtml(code)}" data-label="${escapeHtml(label)}"><title>${escapeHtml(label)} · ${escapeHtml(m.label)}: ${fmt(v, m.decimals, m.unit)}</title></rect>`;
+      });
       const maxChars = Math.max(4, Math.floor(band / 6.4));
       svg += `<text x="${x(i)}" y="${H - 14}" class="tick ${dim ? 'dim' : ''}" text-anchor="middle">${escapeHtml(String(label).length > maxChars ? String(label).slice(0, maxChars - 1) + '…' : label)}</text>`;
     });

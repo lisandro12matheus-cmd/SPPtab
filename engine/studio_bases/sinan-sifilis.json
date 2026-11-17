@@ -1,0 +1,595 @@
+{
+  "id": "sinan-sifilis",
+  "versao": 1,
+  "nome": "SINAN · Sífilis em gestantes e congênita",
+  "nome_curto": "SINAN · sífilis",
+  "categoria": "Vigilância",
+  "fonte": "SINAN (arquivos nacionais SIFG e SIFC do DATASUS)",
+  "descricao": "Casos de sífilis em gestantes e de sífilis congênita de moradores do município, por mês de diagnóstico, diagnóstico final da criança, sexo, idade e raça/cor. Inclui a razão do PQA-VS indicador 11.",
+  "carregador": "sinan_dbc",
+  "primeiro_ano": 2015,
+  "uf_inteira": true,
+  "unidade_contagem": "casos",
+  "cor": "#c2477a",
+  "campos": [
+    "mes",
+    "agravo",
+    "diagnostico_final",
+    "sexo",
+    "faixa_etaria",
+    "racacor"
+  ],
+  "extracao": {
+    "arquivos": [
+      {
+        "prefixo": "SIFG",
+        "constantes": {
+          "agravo": "gestante",
+          "diagnostico_final": "na"
+        }
+      },
+      {
+        "prefixo": "SIFC",
+        "constantes": {
+          "agravo": "congenita"
+        },
+        "campos": {
+          "diagnostico_final": {
+            "de": "EVO_DIAG_N",
+            "validos": [
+              "1",
+              "2",
+              "3",
+              "4",
+              "5"
+            ]
+          }
+        }
+      }
+    ],
+    "anos_arquivo": [
+      0,
+      1
+    ],
+    "data": [
+      "DT_DIAG",
+      "DT_NOTIFIC"
+    ],
+    "municipio": [
+      "ID_MN_RESI"
+    ],
+    "campos": {
+      "sexo": {
+        "de": "CS_SEXO",
+        "tipo": "sexo"
+      },
+      "faixa_etaria": {
+        "de": "NU_IDADE_N",
+        "tipo": "idade_sinan"
+      },
+      "racacor": {
+        "de": "CS_RACA",
+        "validos": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      }
+    }
+  },
+  "notas": [
+    "Fonte: SINAN, arquivos nacionais SIFG (gestantes) e SIFC (congênita) do DATASUS, por município de residência e mês de diagnóstico (ou de notificação, quando não houver). São somados os arquivos de {ano} e do ano seguinte. Bases preliminares mudam a cada atualização.",
+    "Sífilis congênita, como no painel do DATHI usado pelo PQA-VS: recente, aborto e natimorto por sífilis; ficam fora a tardia e os descartados. Na ficha da congênita, sexo, idade e raça/cor são os da criança.",
+    "No PQA-VS o Ministério usa o dado consolidado pelo DATHI no penúltimo ano completo; este cálculo com a base do SINAN serve para acompanhamento e pode diferir do painel."
+  ],
+  "palavras_neutras": [
+    "casos",
+    "notificados",
+    "notificadas",
+    "pessoas",
+    "fichas",
+    "sifilis"
+  ],
+  "dimensoes": {
+    "mes": {
+      "rotulo": "Mês do diagnóstico",
+      "agrupa": true,
+      "tipo": "mes",
+      "apelidos": [
+        "mes"
+      ]
+    },
+    "agravo": {
+      "rotulo": "Agravo",
+      "agrupa": true,
+      "valores": {
+        "gestante": "Sífilis em gestante",
+        "congenita": "Sífilis congênita"
+      },
+      "apelidos": [
+        "agravo"
+      ],
+      "frases_agrupar": [
+        "por agravo",
+        "gestante e congenita"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "em gestantes",
+            "gestantes",
+            "gestante"
+          ],
+          "valores": [
+            "gestante"
+          ],
+          "rotulo": "Sífilis em gestantes"
+        },
+        {
+          "frases": [
+            "congenita",
+            "congenitas"
+          ],
+          "valores": [
+            "congenita"
+          ],
+          "rotulo": "Sífilis congênita"
+        }
+      ],
+      "cores": {
+        "gestante": "#c2477a",
+        "congenita": "#7753a6"
+      }
+    },
+    "diagnostico_final": {
+      "rotulo": "Diagnóstico final (congênita)",
+      "agrupa": true,
+      "valores": {
+        "1": "Recente",
+        "2": "Tardia",
+        "3": "Aborto por sífilis",
+        "4": "Natimorto por sífilis",
+        "5": "Descartado",
+        "9": "Ignorado",
+        "na": "Não se aplica (gestante)"
+      },
+      "apelidos": [
+        "diagnostico final",
+        "evolucao"
+      ],
+      "frases_agrupar": [
+        "por diagnostico final"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "natimortos",
+            "natimorto"
+          ],
+          "valores": [
+            "4"
+          ],
+          "rotulo": "Natimorto por sífilis"
+        },
+        {
+          "frases": [
+            "abortos",
+            "aborto"
+          ],
+          "valores": [
+            "3"
+          ],
+          "rotulo": "Aborto por sífilis"
+        }
+      ]
+    },
+    "sexo": {
+      "rotulo": "Sexo",
+      "agrupa": true,
+      "valores": {
+        "1": "Masculino",
+        "2": "Feminino",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "sexo"
+      ],
+      "frases_agrupar": [
+        "por sexo",
+        "homens e mulheres"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "homens",
+            "masculino",
+            "meninos"
+          ],
+          "valores": [
+            "1"
+          ]
+        },
+        {
+          "frases": [
+            "mulheres",
+            "feminino",
+            "meninas"
+          ],
+          "valores": [
+            "2"
+          ]
+        }
+      ],
+      "cores": {
+        "1": "#2f78dc",
+        "2": "#c2477a",
+        "9": "#a3adb5"
+      }
+    },
+    "faixa_etaria": {
+      "rotulo": "Faixa etária",
+      "agrupa": true,
+      "sequencial": true,
+      "apelidos": [
+        "faixa etaria",
+        "idade"
+      ],
+      "valores": {
+        "lt1": "Menor de 1 ano",
+        "a1_4": "1 a 4 anos",
+        "a5_9": "5 a 9 anos",
+        "a10_19": "10 a 19 anos",
+        "a20_39": "20 a 39 anos",
+        "a40_59": "40 a 59 anos",
+        "a60": "60 anos ou mais",
+        "ign": "Ignorada"
+      },
+      "frases_agrupar": [
+        "por faixa etaria",
+        "por idade",
+        "faixas etarias"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "criancas",
+            "menores de 10 anos"
+          ],
+          "valores": [
+            "lt1",
+            "a1_4",
+            "a5_9"
+          ],
+          "rotulo": "Crianças (0 a 9 anos)",
+          "nota": "Crianças = 0 a 9 anos."
+        },
+        {
+          "frases": [
+            "menores de 15 anos"
+          ],
+          "valores": [
+            "lt1",
+            "a1_4",
+            "a5_9"
+          ],
+          "rotulo": "Menores de 10 anos",
+          "nota": "As faixas do Studio vão de 5 a 9 e de 10 a 19 anos; “menores de 15” foi aproximado para menores de 10."
+        },
+        {
+          "frases": [
+            "adolescentes",
+            "jovens"
+          ],
+          "valores": [
+            "a10_19"
+          ],
+          "rotulo": "10 a 19 anos"
+        },
+        {
+          "frases": [
+            "idosos",
+            "60 anos ou mais"
+          ],
+          "valores": [
+            "a60"
+          ],
+          "rotulo": "60 anos ou mais",
+          "nota": "Idosos = 60 anos ou mais (Estatuto da Pessoa Idosa)."
+        }
+      ]
+    },
+    "racacor": {
+      "rotulo": "Raça/cor",
+      "agrupa": true,
+      "valores": {
+        "1": "Branca",
+        "2": "Preta",
+        "3": "Amarela",
+        "4": "Parda",
+        "5": "Indígena",
+        "9": "Ignorada"
+      },
+      "apelidos": [
+        "raca",
+        "cor"
+      ],
+      "frases_agrupar": [
+        "por raca/cor",
+        "por raca cor",
+        "por raca",
+        "por cor"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "indigenas",
+            "indigena"
+          ],
+          "valores": [
+            "5"
+          ]
+        },
+        {
+          "frases": [
+            "negros",
+            "negras",
+            "populacao negra"
+          ],
+          "valores": [
+            "2",
+            "4"
+          ],
+          "rotulo": "Pretos e pardos"
+        }
+      ]
+    }
+  },
+  "medidas": {
+    "casos": {
+      "rotulo": "Casos notificados",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "casos notificados",
+        "notificacoes",
+        "quantos casos",
+        "registros"
+      ],
+      "padrao": true
+    },
+    "gestantes": {
+      "rotulo": "Sífilis em gestantes",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "sifilis em gestantes",
+        "casos em gestantes",
+        "gestantes com sifilis"
+      ],
+      "onde": [
+        {
+          "campo": "agravo",
+          "valores": [
+            "gestante"
+          ]
+        }
+      ]
+    },
+    "congenita": {
+      "rotulo": "Sífilis congênita (recente, aborto e natimorto)",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "sifilis congenita",
+        "casos de congenita",
+        "congenita"
+      ],
+      "onde": [
+        {
+          "campo": "agravo",
+          "valores": [
+            "congenita"
+          ]
+        },
+        {
+          "campo": "diagnostico_final",
+          "valores": [
+            "1",
+            "3",
+            "4"
+          ]
+        }
+      ]
+    },
+    "razao_congenita": {
+      "rotulo": "Sífilis congênita por 100 casos em gestantes (indicador 11)",
+      "tipo": "razao",
+      "casas": 1,
+      "fator": 100,
+      "numerador": [
+        {
+          "campo": "agravo",
+          "valores": [
+            "congenita"
+          ]
+        },
+        {
+          "campo": "diagnostico_final",
+          "valores": [
+            "1",
+            "3",
+            "4"
+          ]
+        }
+      ],
+      "denominador": [
+        {
+          "campo": "agravo",
+          "valores": [
+            "gestante"
+          ]
+        }
+      ],
+      "rotulo_num": "sífilis congênita (recente, aborto, natimorto)",
+      "rotulo_den": "sífilis em gestantes",
+      "frases": [
+        "razao",
+        "indicador 11",
+        "congenita por gestante",
+        "congenita sobre gestantes",
+        "proporcao de congenita"
+      ],
+      "nota": "PQA-VS indicador 11: casos de sífilis congênita ÷ casos de sífilis em gestantes × 100, por residência e ano de diagnóstico."
+    }
+  },
+  "atalhos": [
+    {
+      "frases": [
+        "indicador 11"
+      ],
+      "medidas": [
+        "razao_congenita"
+      ],
+      "fraco": true
+    }
+  ],
+  "sugestoes": [
+    "sífilis em gestantes e congênita por mês",
+    "razão congênita por gestante por mês",
+    "sífilis em gestantes por faixa etária",
+    "congênita por diagnóstico final",
+    "sífilis em gestantes por município no mapa"
+  ],
+  "modelos": [
+    {
+      "id": "sifilis",
+      "nome": "Sífilis · gestantes e congênita (PQA-VS 11)",
+      "descricao": "Casos em gestantes, congênita, razão do indicador 11, série mensal, diagnóstico final e perfil das gestantes.",
+      "blocos": [
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "gestantes"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 4
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "congenita"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 4
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "razao_congenita"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 4
+        },
+        {
+          "linhas": [
+            "mes"
+          ],
+          "colunas": [],
+          "medidas": [
+            "gestantes",
+            "congenita",
+            "razao_congenita"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "combinado"
+          },
+          "largura": 12
+        },
+        {
+          "linhas": [
+            "diagnostico_final"
+          ],
+          "colunas": [],
+          "medidas": [
+            "casos"
+          ],
+          "filtros": [
+            {
+              "campo": "agravo",
+              "valores": [
+                "congenita"
+              ],
+              "rotulo": "Sífilis congênita"
+            }
+          ],
+          "visual": {
+            "tipo": "barras_horizontais",
+            "ordenar": "desc"
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "faixa_etaria"
+          ],
+          "colunas": [],
+          "medidas": [
+            "gestantes"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras"
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "racacor"
+          ],
+          "colunas": [],
+          "medidas": [
+            "gestantes"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "rosca"
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "mes"
+          ],
+          "colunas": [],
+          "medidas": [
+            "gestantes",
+            "congenita",
+            "razao_congenita"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "tabela"
+          },
+          "largura": 6
+        }
+      ]
+    }
+  ]
+}

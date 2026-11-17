@@ -594,3 +594,226 @@ class SinanArboSource(SinascSource):
 
 
 SOURCES["sinan_arbo"] = SinanArboSource()
+
+
+# ---------------------------------------------------------------------------
+# SINAN em DBC (arquivos nacionais do DATASUS): fonte configurada pelo JSON da base
+# ---------------------------------------------------------------------------
+# A seção "extracao" do JSON diz quais arquivos ler (prefixo, como TUBE ou HANS), que campo é
+# a data de referência e o município, como cada dimensão é tirada da ficha e que números
+# somar (por exemplo, contatos examinados). Regras que não cabem num de-para (quem entra no
+# indicador do PQA-VS) são funções nomeadas aqui embaixo, as mesmas do relatório pronto.
+
+SINAN_DBC_FORMAT = 1
+
+
+def _tb_lab(row) -> bool:
+    return row["BACILOSC_E"] == "1" or row["BACILOS_E2"] == "1" or row["CULTURA_ES"] == "1" or tb._sinan_code(row["TEST_MOLEC"]) in {"1", "2"}
+
+
+DBC_RULES = {
+    # Confirmação laboratorial da tuberculose: baciloscopia, cultura ou teste rápido molecular positivo.
+    "tb_laboratorio": (("BACILOSC_E", "BACILOS_E2", "CULTURA_ES", "TEST_MOLEC"), lambda row: "1" if _tb_lab(row) else "0"),
+    # PQA-VS indicador 10: caso novo (1, 4 ou 6), forma pulmonar (1 ou 3), sem mudança de diagnóstico, com confirmação laboratorial.
+    "tb_indicador10": (("TRATAMENTO", "FORMA", "SITUA_ENCE", "BACILOSC_E", "BACILOS_E2", "CULTURA_ES", "TEST_MOLEC"),
+                       lambda row: "1" if (tb._sinan_code(row["TRATAMENTO"]) in {"1", "4", "6"} and tb._sinan_code(row["FORMA"]) in {"1", "3"}
+                                           and tb._sinan_code(row["SITUA_ENCE"]) != "6" and _tb_lab(row)) else "0"),
+    # PQA-VS indicador 9: caso novo, sem erro diagnóstico nem transferência; PB com PQT/PB ou MB com PQT/MB.
+    "hans_indicador9": (("MODOENTR", "TPALTA_N", "CLASSATUAL", "ESQ_ATU_N"),
+                        lambda row: ("pb" if tb._sinan_code(row["CLASSATUAL"]) == "1" and tb._sinan_code(row["ESQ_ATU_N"]) == "1"
+                                     else "mb" if tb._sinan_code(row["CLASSATUAL"]) == "2" and tb._sinan_code(row["ESQ_ATU_N"]) == "2" else "nao")
+                        if tb._sinan_code(row["MODOENTR"]) == "1" and tb._sinan_code(row["TPALTA_N"]) not in {"3", "4", "5", "8", "9"} else "nao"),
+    # Sífilis congênita que entra no painel do DATHI: recente (1), aborto (3) e natimorto (4).
+    "sifc_conta": (("EVO_DIAG_N",), lambda row: "1" if tb._sinan_code(row["EVO_DIAG_N"]) in {"1", "3", "4"} else "0"),
+}
+
+
+class SinanDbcSource(SinascSource):
+    """Cubos por arquivo nacional (prefixo + ano do arquivo); a base soma os anos de arquivo pedidos."""
+
+    def __init__(self, base_data: dict[str, Any]):
+        self.base_id = base_data["id"]
+        self.spec = base_data["extracao"]
+        self.dims = [f for f in base_data["campos"] if f != "mes"]
+        self.values = list(base_data.get("valores") or [])
+
+    # ---- arquivos e cubos ---------------------------------------------------
+    def _folder(self, prefix: str, file_year: int) -> Path:
+        return STUDIO_CACHE / "sinan_dbc" / self.base_id / f"{prefix}-{file_year}"
+
+    def _ready(self, prefix: str, file_year: int) -> dict | None:
+        marker = self._folder(prefix, file_year) / f"pronto-f{SINAN_DBC_FORMAT}.json"
+        if not marker.is_file():
+            return None
+        info = json.loads(marker.read_text(encoding="utf-8"))
+        info["_age"] = time.time() - marker.stat().st_mtime
+        return info
+
+    def _fresh(self, info: dict | None) -> bool:
+        if not info:
+            return False
+        lifetime = 86400 if info.get("ausente") else 60 * 86400 if info.get("estagio") == "FINAIS" else 7 * 86400
+        return info["_age"] < lifetime
+
+    def _file_spec(self, item: dict[str, Any]) -> dict[str, Any]:
+        merged = {k: v for k, v in self.spec.items() if k != "arquivos"}
+        merged.update(item)
+        merged["campos"] = {**(self.spec.get("campos") or {}), **(item.get("campos") or {})}
+        merged["valores"] = {**(self.spec.get("valores") or {}), **(item.get("valores") or {})}
+        return merged
+
+    def _build_file(self, item: dict[str, Any], file_year: int, progress=None) -> dict:
+        spec = self._file_spec(item)
+        prefix = spec["prefixo"]
+        info = self._ready(prefix, file_year)
+        if self._fresh(info) or file_year > time.localtime().tm_year:
+            return info or {"ausente": True}
+        folder = self._folder(prefix, file_year)
+        folder.mkdir(parents=True, exist_ok=True)
+        with tb.interprocess_lock(folder / "montagem.lock"):
+            info = self._ready(prefix, file_year)
+            if self._fresh(info):
+                return info
+            if progress: progress(f"Baixando {prefix} {file_year} do DATASUS (só na primeira vez)")
+            dbc, stage = tb._sinan_dbc_download(prefix, file_year, (lambda _p, s: progress(s)) if progress else None)
+            marker = folder / f"pronto-f{SINAN_DBC_FORMAT}.json"
+            if dbc is None:
+                marker.write_text(json.dumps({"ausente": True, "montado_em": time.time()}), encoding="utf-8")
+                return {"ausente": True, "_age": 0}
+            dbf = None
+            try:
+                dbf = Path(tb.decompress(dbc))
+                fields: list[str] = list(spec["data"]) + list(spec["municipio"])
+                for rule in spec["campos"].values():
+                    if rule.get("de"): fields.append(rule["de"])
+                    if rule.get("tipo") == "regra": fields.extend(DBC_RULES[rule["regra"]][0])
+                for rule in spec["valores"].values():
+                    fields.append(rule["de"])
+                _c, _h, _r, layout = tb.dbf_layout(dbf)
+                fields = [f for f in dict.fromkeys(fields)]
+                absent = [f for f in fields if f not in layout]
+                if absent:
+                    raise ValueError(f"O arquivo {prefix} {file_year} não tem os campos " + ", ".join(absent) + ".")
+                by_uf: dict[str, dict[str, dict[tuple, list[int]]]] = {}
+                processed = [0]
+
+                def scan(done, total):
+                    if progress: progress(f"Organizando {prefix} {file_year} por município · {done:,} de {total:,} fichas (só na primeira vez)".replace(",", "."))
+
+                for raw in tb.iter_dbf_fields(dbf, fields, processed_counter=processed, scan_callback=scan):
+                    row = dict(zip(fields, raw))
+                    when = next((d for d in (tb._pqavs_date(row[f]) for f in spec["data"]) if d), None)
+                    town = next((m for m in (tb._pqavs_municipality(row[f]) for f in spec["municipio"]) if m), "")
+                    if when is None or not town:
+                        continue
+                    uf = UF_BY_CODE.get(town[:2])
+                    if not uf:
+                        continue
+                    key = [when.year, when.month]
+                    for dim in self.dims:
+                        rule = spec["campos"].get(dim)
+                        if rule is None:
+                            key.append(str((spec.get("constantes") or {}).get(dim, "9")))
+                            continue
+                        kind = rule.get("tipo", "codigo")
+                        if kind == "regra":
+                            key.append(DBC_RULES[rule["regra"]][1](row))
+                        elif kind == "idade_sinan":
+                            key.append(_sinan_age(row[rule["de"]]))
+                        elif kind == "sexo":
+                            key.append({"M": "1", "F": "2"}.get(row[rule["de"]].strip().upper(), "9"))
+                        else:
+                            value = tb._sinan_code(row[rule["de"]])
+                            value = (rule.get("mapa") or {}).get(value, value)
+                            key.append(value if not rule.get("validos") or value in rule["validos"] else rule.get("padrao", "9"))
+                    numbers = [tb._pqavs_int(row[spec["valores"][name]["de"]]) if name in spec["valores"] else 0 for name in self.values]
+                    bucket = by_uf.setdefault(uf, {}).setdefault(town, {})
+                    current = bucket.setdefault(tuple(key), [0] * (len(numbers) + 1))
+                    for i, n in enumerate(numbers):
+                        current[i] += n
+                    current[-1] += 1
+                for uf in tb.PREDEFINED_UF_CODES:
+                    payload = {"formato": SINAN_DBC_FORMAT, "prefixo": prefix, "ano_arquivo": file_year,
+                               "municipios": {m: [[*k, *v] for k, v in rows.items()] for m, rows in by_uf.get(uf, {}).items()}}
+                    temporary = folder / f"{uf}.tmp"
+                    with gzip.open(temporary, "wt", encoding="utf-8") as output:
+                        json.dump(payload, output, ensure_ascii=True, separators=(",", ":"))
+                    temporary.replace(folder / f"{uf}.json.gz")
+                info = {"estagio": stage, "fichas": processed[0], "montado_em": time.time(), "data_download": time.strftime("%Y-%m-%d")}
+                marker.write_text(json.dumps(info), encoding="utf-8")
+                info["_age"] = 0
+                return info
+            finally:
+                dbc.unlink(missing_ok=True)
+                if dbf is not None:
+                    dbf.unlink(missing_ok=True)
+
+    def _files(self, recorte: dict[str, Any]):
+        items = self.spec.get("arquivos") or [{}]
+        for item in items:
+            for offset in self.spec.get("anos_arquivo") or [0]:
+                yield item, recorte["ano"] + offset
+
+    def _rows(self, recorte, item, file_year) -> dict[str, list]:
+        spec = self._file_spec(item)
+        folder = self._folder(spec["prefixo"], file_year)
+        path = folder / f"{recorte['uf']}.json.gz"
+        if not path.is_file():
+            return {}
+        with gzip.open(path, "rt", encoding="utf-8") as stream:
+            return json.load(stream)["municipios"]
+
+    def published_months(self, recorte: dict[str, Any]) -> list[int]:
+        ready = [(item, year) for item, year in self._files(recorte) if self._ready(self._file_spec(item)["prefixo"], year)]
+        if not ready:
+            raise FileNotFoundError("arquivos do SINAN ainda não organizados")
+        months = set()
+        for item, year in ready:
+            rows = self._rows(recorte, item, year).get(recorte["municipio"], [])
+            months.update(int(r[1]) for r in rows if int(r[0]) == recorte["ano"])
+        return sorted(months) or list(range(1, 13))
+
+    def all_municipalities(self, recorte: dict[str, Any], progress=None) -> list[str]:
+        towns = set()
+        for item, year in self._files(recorte):
+            self._build_file(item, year, progress)
+            towns.update(self._rows(recorte, item, year).keys())
+        return sorted(towns)
+
+    def load(self, recorte: dict[str, Any], spec: dict[str, Any], base, notes: list[str], progress=None, municipalities: list[str] | None = None) -> dict[str, Any]:
+        municipalities = municipalities or [recorte["municipio"]]
+        wanted = set(recorte["meses"]); facts = []; stages = []; missing_files = []
+        n_values = len(self.values)
+        failed = []
+        for item, year in self._files(recorte):
+            prefix = self._file_spec(item)["prefixo"]
+            try:
+                info = self._build_file(item, year, progress)
+            except ValueError as exc:
+                # O arquivo do ano seguinte só completa o ano pedido (notificações atrasadas):
+                # se o portal falhar, o cálculo segue com aviso; o do próprio ano é obrigatório.
+                if year == recorte["ano"]:
+                    raise
+                failed.append(f"{prefix} {year}")
+                continue
+            if info.get("ausente"):
+                missing_files.append(f"{prefix} {year}")
+                continue
+            stages.append(f"{prefix} {year} ({'base final' if info.get('estagio') == 'FINAIS' else 'base preliminar'}, baixado em {info.get('data_download', '?')})")
+            cube = self._rows(recorte, item, year)
+            for town in municipalities:
+                for row in cube.get(town, []):
+                    if int(row[0]) != recorte["ano"] or int(row[1]) not in wanted:
+                        continue
+                    dims = [str(v) for v in row[2:2 + len(self.dims)]]
+                    numbers = [int(v) for v in row[2 + len(self.dims):2 + len(self.dims) + n_values]]
+                    facts.append(tuple([int(row[1]), *dims, town, *numbers, int(row[-1])]))
+        if not stages:
+            raise ValueError("O DATASUS ainda não publicou os arquivos do SINAN para este período. Isso não significa zero casos.")
+        notes.append("Arquivos do SINAN lidos: " + "; ".join(stages) + ".")
+        if missing_files:
+            notes.append("Ainda não publicados (não representam zero): " + ", ".join(missing_files) + ".")
+        if failed:
+            notes.insert(0, "O DATASUS não entregou agora " + ", ".join(failed) + ": casos de " + str(recorte["ano"]) + " notificados no ano seguinte ficaram de fora. Tente de novo mais tarde.")
+        present = sorted({f[0] for f in facts})
+        return {"facts": facts, "dictionaries": {}, "published": present or list(recorte["meses"]), "missing": [], "incomplete": set()}

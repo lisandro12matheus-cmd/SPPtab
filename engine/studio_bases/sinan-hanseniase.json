@@ -1,0 +1,1043 @@
+{
+  "id": "sinan-hanseniase",
+  "versao": 1,
+  "nome": "SINAN · Hanseníase",
+  "nome_curto": "SINAN · hanseníase",
+  "categoria": "Vigilância",
+  "fonte": "SINAN (arquivos nacionais HANS do DATASUS)",
+  "descricao": "Casos de hanseníase de moradores do município, por mês de diagnóstico, modo de entrada e de detecção, classificação operacional, forma clínica, grau de incapacidade, saída, sexo, idade e raça/cor. Inclui contatos registrados e examinados (PQA-VS indicador 9).",
+  "carregador": "sinan_dbc",
+  "primeiro_ano": 2015,
+  "uf_inteira": true,
+  "unidade_contagem": "notificações",
+  "cor": "#8a5a2b",
+  "campos": [
+    "mes",
+    "modo_entrada",
+    "modo_deteccao",
+    "classificacao",
+    "forma_clinica",
+    "grau_incapacidade",
+    "saida",
+    "grupo_indicador9",
+    "sexo",
+    "faixa_etaria",
+    "racacor"
+  ],
+  "valores": [
+    "contatos_registrados",
+    "contatos_examinados"
+  ],
+  "extracao": {
+    "arquivos": [
+      {
+        "prefixo": "HANS"
+      }
+    ],
+    "anos_arquivo": [
+      0,
+      1
+    ],
+    "data": [
+      "DT_DIAG"
+    ],
+    "municipio": [
+      "MUNIRESAT",
+      "ID_MN_RESI"
+    ],
+    "campos": {
+      "sexo": {
+        "de": "CS_SEXO",
+        "tipo": "sexo"
+      },
+      "faixa_etaria": {
+        "de": "NU_IDADE_N",
+        "tipo": "idade_sinan"
+      },
+      "racacor": {
+        "de": "CS_RACA",
+        "validos": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "modo_entrada": {
+        "de": "MODOENTR",
+        "validos": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7"
+        ]
+      },
+      "modo_deteccao": {
+        "de": "MODODETECT",
+        "validos": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "classificacao": {
+        "de": "CLASSATUAL",
+        "validos": [
+          "1",
+          "2"
+        ]
+      },
+      "forma_clinica": {
+        "de": "FORMACLINI",
+        "validos": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "grau_incapacidade": {
+        "de": "AVALIA_N",
+        "validos": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ]
+      },
+      "saida": {
+        "de": "TPALTA_N",
+        "mapa": {
+          "": "0"
+        },
+        "validos": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "padrao": "0"
+      },
+      "grupo_indicador9": {
+        "tipo": "regra",
+        "regra": "hans_indicador9"
+      }
+    },
+    "valores": {
+      "contatos_registrados": {
+        "de": "CONTREG"
+      },
+      "contatos_examinados": {
+        "de": "CONTEXAM"
+      }
+    }
+  },
+  "notas": [
+    "Fonte: SINAN, arquivos nacionais HANS do DATASUS, por município de residência atual (ou da notificação, quando não houver) e mês de diagnóstico. São somados os arquivos de {ano} e do ano seguinte. Bases preliminares mudam a cada atualização.",
+    "Contatos seguem as regras do PQA-VS indicador 9: caso novo, sem erro diagnóstico nem transferência para outro município, estado ou país; PB com PQT/PB ou MB com PQT/MB. Na avaliação oficial do ano X entram os PB diagnosticados em X−1 e os MB em X−2: para reproduzir, escolha esses anos de diagnóstico.",
+    "Cada linha do SINAN é uma notificação, não uma pessoa única."
+  ],
+  "palavras_neutras": [
+    "casos",
+    "notificados",
+    "notificadas",
+    "pessoas",
+    "fichas",
+    "hanseniase"
+  ],
+  "dimensoes": {
+    "mes": {
+      "rotulo": "Mês do diagnóstico",
+      "agrupa": true,
+      "tipo": "mes",
+      "apelidos": [
+        "mes"
+      ]
+    },
+    "modo_entrada": {
+      "rotulo": "Modo de entrada",
+      "agrupa": true,
+      "valores": {
+        "1": "Caso novo",
+        "2": "Transferência do mesmo município",
+        "3": "Transferência de outro município",
+        "4": "Transferência de outro estado",
+        "5": "Transferência de outro país",
+        "6": "Recidiva",
+        "7": "Outros reingressos",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "modo de entrada",
+        "entrada"
+      ],
+      "frases_agrupar": [
+        "por modo de entrada",
+        "por entrada"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "casos novos",
+            "caso novo"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Casos novos"
+        },
+        {
+          "frases": [
+            "recidiva",
+            "recidivas"
+          ],
+          "valores": [
+            "6"
+          ],
+          "rotulo": "Recidiva"
+        }
+      ]
+    },
+    "modo_deteccao": {
+      "rotulo": "Modo de detecção",
+      "agrupa": true,
+      "valores": {
+        "1": "Encaminhamento",
+        "2": "Demanda espontânea",
+        "3": "Exame de coletividade",
+        "4": "Exame de contatos",
+        "5": "Outros modos",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "modo de deteccao",
+        "deteccao"
+      ],
+      "frases_agrupar": [
+        "por modo de deteccao",
+        "por deteccao"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "demanda espontanea"
+          ],
+          "valores": [
+            "2"
+          ],
+          "rotulo": "Demanda espontânea"
+        },
+        {
+          "frases": [
+            "exame de contatos",
+            "busca de contatos"
+          ],
+          "valores": [
+            "4"
+          ],
+          "rotulo": "Exame de contatos"
+        }
+      ]
+    },
+    "classificacao": {
+      "rotulo": "Classificação operacional atual",
+      "agrupa": true,
+      "valores": {
+        "1": "Paucibacilar (PB)",
+        "2": "Multibacilar (MB)",
+        "9": "Ignorada"
+      },
+      "apelidos": [
+        "classificacao operacional",
+        "classificacao"
+      ],
+      "frases_agrupar": [
+        "por classificacao operacional",
+        "pb e mb",
+        "por classificacao"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "multibacilares",
+            "multibacilar",
+            "mb"
+          ],
+          "valores": [
+            "2"
+          ],
+          "rotulo": "Multibacilares"
+        },
+        {
+          "frases": [
+            "paucibacilares",
+            "paucibacilar",
+            "pb"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Paucibacilares"
+        }
+      ],
+      "cores": {
+        "1": "#e0a85e",
+        "2": "#8a5a2b",
+        "9": "#a3adb5"
+      }
+    },
+    "forma_clinica": {
+      "rotulo": "Forma clínica",
+      "agrupa": true,
+      "valores": {
+        "1": "Indeterminada",
+        "2": "Tuberculoide",
+        "3": "Dimorfa",
+        "4": "Virchowiana",
+        "5": "Não classificada",
+        "9": "Ignorada"
+      },
+      "apelidos": [
+        "forma clinica",
+        "forma"
+      ],
+      "frases_agrupar": [
+        "por forma clinica",
+        "por forma"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "virchowiana",
+            "virchowianos"
+          ],
+          "valores": [
+            "4"
+          ],
+          "rotulo": "Virchowiana"
+        }
+      ]
+    },
+    "grau_incapacidade": {
+      "rotulo": "Grau de incapacidade no diagnóstico",
+      "agrupa": true,
+      "valores": {
+        "0": "Grau 0",
+        "1": "Grau 1",
+        "2": "Grau 2",
+        "3": "Não avaliado",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "grau de incapacidade",
+        "incapacidade"
+      ],
+      "frases_agrupar": [
+        "por grau de incapacidade",
+        "por incapacidade"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "grau 2",
+            "incapacidade grau 2",
+            "grau 2 de incapacidade"
+          ],
+          "valores": [
+            "2"
+          ],
+          "rotulo": "Grau 2 de incapacidade"
+        }
+      ],
+      "cores": {
+        "0": "#14a391",
+        "1": "#e0a85e",
+        "2": "#a8431e",
+        "3": "#5b6b8c",
+        "9": "#c9d1d7"
+      },
+      "sequencial": true
+    },
+    "saida": {
+      "rotulo": "Tipo de saída",
+      "agrupa": true,
+      "valores": {
+        "0": "Em tratamento / sem saída",
+        "1": "Cura",
+        "2": "Transferência no mesmo município",
+        "3": "Transferência para outro município",
+        "4": "Transferência para outro estado",
+        "5": "Transferência para outro país",
+        "6": "Óbito",
+        "7": "Abandono",
+        "8": "Erro diagnóstico",
+        "9": "Transferência não especificada"
+      },
+      "apelidos": [
+        "tipo de saida",
+        "saida",
+        "desfecho"
+      ],
+      "frases_agrupar": [
+        "por tipo de saida",
+        "por saida",
+        "por desfecho"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "curados",
+            "cura"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Cura"
+        },
+        {
+          "frases": [
+            "abandono"
+          ],
+          "valores": [
+            "7"
+          ],
+          "rotulo": "Abandono"
+        },
+        {
+          "frases": [
+            "em tratamento"
+          ],
+          "valores": [
+            "0"
+          ],
+          "rotulo": "Em tratamento"
+        }
+      ]
+    },
+    "grupo_indicador9": {
+      "rotulo": "Coorte do indicador 9 (PQA-VS)",
+      "agrupa": true,
+      "valores": {
+        "pb": "PB com PQT/PB",
+        "mb": "MB com PQT/MB",
+        "nao": "Fora do indicador"
+      },
+      "apelidos": [
+        "indicador 9",
+        "coorte"
+      ],
+      "frases_agrupar": [
+        "por coorte",
+        "por grupo do indicador"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "indicador 9",
+            "do indicador",
+            "pqa-vs",
+            "pqavs"
+          ],
+          "valores": [
+            "pb",
+            "mb"
+          ],
+          "rotulo": "Casos do indicador 9"
+        }
+      ],
+      "cores": {
+        "pb": "#e0a85e",
+        "mb": "#8a5a2b",
+        "nao": "#c9d1d7"
+      }
+    },
+    "sexo": {
+      "rotulo": "Sexo",
+      "agrupa": true,
+      "valores": {
+        "1": "Masculino",
+        "2": "Feminino",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "sexo"
+      ],
+      "frases_agrupar": [
+        "por sexo",
+        "homens e mulheres"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "homens",
+            "masculino",
+            "meninos"
+          ],
+          "valores": [
+            "1"
+          ]
+        },
+        {
+          "frases": [
+            "mulheres",
+            "feminino",
+            "meninas"
+          ],
+          "valores": [
+            "2"
+          ]
+        }
+      ],
+      "cores": {
+        "1": "#2f78dc",
+        "2": "#c2477a",
+        "9": "#a3adb5"
+      }
+    },
+    "faixa_etaria": {
+      "rotulo": "Faixa etária",
+      "agrupa": true,
+      "sequencial": true,
+      "apelidos": [
+        "faixa etaria",
+        "idade"
+      ],
+      "valores": {
+        "lt1": "Menor de 1 ano",
+        "a1_4": "1 a 4 anos",
+        "a5_9": "5 a 9 anos",
+        "a10_19": "10 a 19 anos",
+        "a20_39": "20 a 39 anos",
+        "a40_59": "40 a 59 anos",
+        "a60": "60 anos ou mais",
+        "ign": "Ignorada"
+      },
+      "frases_agrupar": [
+        "por faixa etaria",
+        "por idade",
+        "faixas etarias"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "criancas",
+            "menores de 10 anos"
+          ],
+          "valores": [
+            "lt1",
+            "a1_4",
+            "a5_9"
+          ],
+          "rotulo": "Crianças (0 a 9 anos)",
+          "nota": "Crianças = 0 a 9 anos."
+        },
+        {
+          "frases": [
+            "menores de 15 anos"
+          ],
+          "valores": [
+            "lt1",
+            "a1_4",
+            "a5_9"
+          ],
+          "rotulo": "Menores de 10 anos",
+          "nota": "As faixas do Studio vão de 5 a 9 e de 10 a 19 anos; “menores de 15” foi aproximado para menores de 10."
+        },
+        {
+          "frases": [
+            "adolescentes",
+            "jovens"
+          ],
+          "valores": [
+            "a10_19"
+          ],
+          "rotulo": "10 a 19 anos"
+        },
+        {
+          "frases": [
+            "idosos",
+            "60 anos ou mais"
+          ],
+          "valores": [
+            "a60"
+          ],
+          "rotulo": "60 anos ou mais",
+          "nota": "Idosos = 60 anos ou mais (Estatuto da Pessoa Idosa)."
+        }
+      ]
+    },
+    "racacor": {
+      "rotulo": "Raça/cor",
+      "agrupa": true,
+      "valores": {
+        "1": "Branca",
+        "2": "Preta",
+        "3": "Amarela",
+        "4": "Parda",
+        "5": "Indígena",
+        "9": "Ignorada"
+      },
+      "apelidos": [
+        "raca",
+        "cor"
+      ],
+      "frases_agrupar": [
+        "por raca/cor",
+        "por raca cor",
+        "por raca",
+        "por cor"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "indigenas",
+            "indigena"
+          ],
+          "valores": [
+            "5"
+          ]
+        },
+        {
+          "frases": [
+            "negros",
+            "negras",
+            "populacao negra"
+          ],
+          "valores": [
+            "2",
+            "4"
+          ],
+          "rotulo": "Pretos e pardos"
+        }
+      ]
+    }
+  },
+  "medidas": {
+    "notificacoes": {
+      "rotulo": "Notificações",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "notificacoes",
+        "notificados",
+        "quantos casos",
+        "registros",
+        "fichas"
+      ],
+      "padrao": true
+    },
+    "casos_novos": {
+      "rotulo": "Casos novos",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "casos novos de hanseniase"
+      ],
+      "onde": [
+        {
+          "campo": "modo_entrada",
+          "valores": [
+            "1"
+          ]
+        }
+      ]
+    },
+    "casos_indicador9": {
+      "rotulo": "Casos das coortes do indicador 9",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "casos do indicador 9"
+      ],
+      "onde": [
+        {
+          "campo": "grupo_indicador9",
+          "valores": [
+            "pb",
+            "mb"
+          ]
+        }
+      ]
+    },
+    "contatos_registrados": {
+      "rotulo": "Contatos registrados",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "contatos registrados",
+        "contatos identificados"
+      ],
+      "onde": [
+        {
+          "campo": "grupo_indicador9",
+          "valores": [
+            "pb",
+            "mb"
+          ]
+        }
+      ],
+      "valor": "contatos_registrados",
+      "nota": "Contatos dos casos que entram no indicador 9 (casos novos PB com PQT/PB ou MB com PQT/MB, sem erro diagnóstico nem transferência)."
+    },
+    "contatos_examinados": {
+      "rotulo": "Contatos examinados",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "contatos examinados"
+      ],
+      "onde": [
+        {
+          "campo": "grupo_indicador9",
+          "valores": [
+            "pb",
+            "mb"
+          ]
+        }
+      ],
+      "valor": "contatos_examinados",
+      "nota": "Contatos dos casos que entram no indicador 9."
+    },
+    "pct_contatos_examinados": {
+      "rotulo": "% de contatos examinados (indicador 9)",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 1,
+      "meta": 82,
+      "denominador": [
+        {
+          "campo": "grupo_indicador9",
+          "valores": [
+            "pb",
+            "mb"
+          ]
+        }
+      ],
+      "valor_numerador": "contatos_examinados",
+      "valor_denominador": "contatos_registrados",
+      "rotulo_num": "contatos examinados",
+      "rotulo_den": "contatos registrados",
+      "frases": [
+        "% de contatos examinados",
+        "proporcao de contatos examinados",
+        "percentual de contatos examinados",
+        "indicador 9"
+      ],
+      "nota": "PQA-VS indicador 9: contatos examinados ÷ registrados × 100 dos casos novos PB (PQT/PB) e MB (PQT/MB). Na avaliação do ano X, PB de X−1 e MB de X−2. Meta 82%."
+    },
+    "grau2": {
+      "rotulo": "Casos novos com grau 2 de incapacidade",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "casos com grau 2",
+        "grau 2 de incapacidade"
+      ],
+      "onde": [
+        {
+          "campo": "modo_entrada",
+          "valores": [
+            "1"
+          ]
+        },
+        {
+          "campo": "grau_incapacidade",
+          "valores": [
+            "2"
+          ]
+        }
+      ]
+    },
+    "pct_grau2": {
+      "rotulo": "% de grau 2 entre os casos novos avaliados",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 1,
+      "numerador": {
+        "campo": "grau_incapacidade",
+        "valores": [
+          "2"
+        ]
+      },
+      "denominador": [
+        {
+          "campo": "modo_entrada",
+          "valores": [
+            "1"
+          ]
+        },
+        {
+          "campo": "grau_incapacidade",
+          "valores": [
+            "0",
+            "1",
+            "2"
+          ]
+        }
+      ],
+      "rotulo_num": "com grau 2",
+      "rotulo_den": "casos novos com grau avaliado",
+      "frases": [
+        "% de grau 2",
+        "proporcao de grau 2",
+        "percentual de grau 2"
+      ]
+    },
+    "pct_avaliados": {
+      "rotulo": "% de casos novos com grau de incapacidade avaliado",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 1,
+      "numerador": {
+        "campo": "grau_incapacidade",
+        "valores": [
+          "0",
+          "1",
+          "2"
+        ]
+      },
+      "denominador": [
+        {
+          "campo": "modo_entrada",
+          "valores": [
+            "1"
+          ]
+        }
+      ],
+      "rotulo_num": "com grau avaliado",
+      "rotulo_den": "casos novos",
+      "frases": [
+        "% avaliados",
+        "grau de incapacidade avaliado",
+        "percentual avaliado"
+      ]
+    },
+    "pct_cura": {
+      "rotulo": "% de cura (casos novos com saída)",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 1,
+      "numerador": {
+        "campo": "saida",
+        "valores": [
+          "1"
+        ]
+      },
+      "denominador": [
+        {
+          "campo": "modo_entrada",
+          "valores": [
+            "1"
+          ]
+        }
+      ],
+      "exclui": {
+        "campo": "saida",
+        "valores": [
+          "0",
+          "8"
+        ]
+      },
+      "rotulo_num": "curados",
+      "rotulo_den": "casos novos com saída (sem em tratamento e erro diagnóstico)",
+      "frases": [
+        "% de cura",
+        "percentual de cura",
+        "taxa de cura"
+      ]
+    },
+    "deteccao": {
+      "rotulo": "Detecção de casos novos (por 100 mil hab.)",
+      "tipo": "taxa_populacao",
+      "fator": 100000,
+      "casas": 1,
+      "onde": [
+        {
+          "campo": "modo_entrada",
+          "valores": [
+            "1"
+          ]
+        }
+      ],
+      "frases": [
+        "taxa de deteccao",
+        "deteccao",
+        "coeficiente de deteccao",
+        "incidencia",
+        "por 100 mil habitantes"
+      ],
+      "rotulo_num": "casos novos",
+      "nota": "Detecção = casos novos ÷ população residente × 100 mil, no período escolhido (não é anualizada)."
+    }
+  },
+  "atalhos": [
+    {
+      "frases": [
+        "indicador 9",
+        "contatos de hanseniase"
+      ],
+      "medidas": [
+        "pct_contatos_examinados"
+      ],
+      "fraco": true
+    }
+  ],
+  "sugestoes": [
+    "% de contatos examinados por classificação",
+    "casos novos por forma clínica",
+    "grau 2 de incapacidade por mês",
+    "detecção por município no mapa",
+    "casos novos por modo de detecção",
+    "casos novos por faixa etária e sexo"
+  ],
+  "modelos": [
+    {
+      "id": "hanseniase",
+      "nome": "Hanseníase · casos e contatos (PQA-VS 9)",
+      "descricao": "Casos novos, contatos examinados, grau 2 de incapacidade, curva mensal, classificação, forma clínica e modo de detecção.",
+      "blocos": [
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "casos_novos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "pct_contatos_examinados"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "deteccao"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "pct_grau2"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [
+            "mes"
+          ],
+          "colunas": [
+            "classificacao"
+          ],
+          "medidas": [
+            "casos_novos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras_empilhadas"
+          },
+          "largura": 8
+        },
+        {
+          "linhas": [
+            "classificacao"
+          ],
+          "colunas": [],
+          "medidas": [
+            "casos_novos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "rosca"
+          },
+          "largura": 4
+        },
+        {
+          "linhas": [
+            "modo_deteccao"
+          ],
+          "colunas": [],
+          "medidas": [
+            "casos_novos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras_horizontais",
+            "ordenar": "desc"
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "grau_incapacidade"
+          ],
+          "colunas": [],
+          "medidas": [
+            "casos_novos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras"
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "grupo_indicador9"
+          ],
+          "colunas": [],
+          "medidas": [
+            "casos_indicador9",
+            "contatos_registrados",
+            "contatos_examinados",
+            "pct_contatos_examinados"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "tabela"
+          },
+          "largura": 12
+        }
+      ]
+    }
+  ]
+}
