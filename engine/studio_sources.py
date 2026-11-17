@@ -49,21 +49,27 @@ def age_bounds(value: str) -> tuple[int, int] | None:
     return None
 
 
-def population(recorte: dict[str, Any], notes: list[str]) -> int | None:
-    """População residente (IBGE) do município, na estimativa mais recente até o ano do recorte."""
+def population(recorte: dict[str, Any], municipalities: list[str], notes: list[str]) -> dict[str, int]:
+    """População residente (IBGE) de cada município, na estimativa mais recente até o ano do recorte."""
     try:
         series = tb._sisagua_population(recorte["uf"], recorte["ano"])
-        value, year, label = tb._sisagua_population_for(series, recorte["municipio"], recorte["ano"])
     except Exception as exc:  # noqa: BLE001 - vira nota no bloco
         notes.append(f"Não foi possível consultar a população do IBGE ({exc}); as taxas por habitantes ficam sem cálculo.")
-        return None
-    if value:
-        notes.append(f"População residente: {value:,} habitantes (IBGE, {label}).".replace(",", "."))
-    return value
+        return {}
+    out, labels = {}, set()
+    for code in municipalities:
+        value, _year, label = tb._sisagua_population_for(series, code, recorte["ano"])
+        if value:
+            out[code] = value; labels.add(label)
+    if len(municipalities) == 1 and out:
+        notes.append(f"População residente: {next(iter(out.values())):,} habitantes (IBGE, {', '.join(sorted(labels))}).".replace(",", "."))
+    elif out:
+        notes.append(f"População residente de {len(out)} municípios (IBGE, {', '.join(sorted(labels))}).")
+    return out
 
 
-def sinasc_births(year: int, municipality: str, notes: list[str], progress=None) -> tuple[dict[int, int], set[int], str]:
-    """Nascidos vivos por mês (mães residentes) e meses ainda incompletos no SINASC preliminar."""
+def sinasc_births(year: int, municipalities: list[str], notes: list[str], progress=None) -> tuple[dict[str, dict[int, int]], set[int], str]:
+    """Nascidos vivos por município e mês (mães residentes) e meses ainda incompletos no SINASC preliminar."""
     try:
         if progress: progress(f"Somando os nascidos vivos do SINASC {year} (a primeira vez baixa o arquivo anual)")
         sinasc = tb._sinasc_resident_births(year, (lambda _p, stage: progress(stage)) if progress else None)
@@ -71,10 +77,11 @@ def sinasc_births(year: int, municipality: str, notes: list[str], progress=None)
         notes.append(f"Os nascidos vivos do SINASC de {year} não puderam ser lidos ({exc}).")
         return {}, set(range(1, 13)), ""
     incomplete_from = tb._pni_sinasc_incomplete_from(sinasc["groups"])
-    births = {m: 0 for m in range(1, 13)}
+    wanted = set(municipalities)
+    births = {code: {m: 0 for m in range(1, 13)} for code in municipalities}
     for item in sinasc["groups"]:
-        if item["municipalityCode"] == municipality:
-            births[int(item["month"])] += int(item["births"])
+        if item["municipalityCode"] in wanted:
+            births[item["municipalityCode"]][int(item["month"])] += int(item["births"])
     return births, set(range(incomplete_from, 13)), str(sinasc.get("updatedAt") or "")
 
 
@@ -98,8 +105,9 @@ class PniSource:
                 return dictionaries
         return {}
 
-    def load(self, recorte: dict[str, Any], spec: dict[str, Any], base, notes: list[str], progress=None) -> dict[str, Any]:
+    def load(self, recorte: dict[str, Any], spec: dict[str, Any], base, notes: list[str], progress=None, municipalities: list[str] | None = None) -> dict[str, Any]:
         year, uf, municipality = recorte["ano"], recorte["uf"], recorte["municipio"]
+        municipalities = municipalities or [municipality]
         manifest, stale = tb._pni_manifest(year)
         if stale:
             notes.append("Não foi possível consultar a release de dados agora; usei a última lista de meses salva neste computador.")
@@ -108,37 +116,37 @@ class PniSource:
             info = (manifest.get("meses") or {}).get(str(month))
             (available if info else missing).append((month, info) if info else month)
         done: list[int] = []
+        tasks = [(code, month, info) for code in municipalities for month, info in available]
 
-        def fetch(item):
-            month, info = item
-            result = tb._pni_month_data(year, month, uf, municipality, str(info.get("processado_em") or ""))
+        def fetch(task):
+            code, month, info = task
+            result = tb._pni_month_data(year, month, uf, code, str(info.get("processado_em") or ""))
             done.append(month)
-            if progress: progress(f"Lendo as doses do PNI · {len(done)} de {len(available)} meses prontos")
+            if progress: progress(f"Lendo as doses do PNI · {len(done)} de {len(tasks)} arquivos de município e mês prontos")
             return result
 
-        if progress and available: progress(f"Lendo as doses do PNI · 0 de {len(available)} meses prontos")
-        with ThreadPoolExecutor(max_workers=4) as pool:
-            loaded = list(pool.map(fetch, available))
+        if progress and tasks: progress(f"Lendo as doses do PNI · 0 de {len(tasks)} arquivos de município e mês prontos")
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            loaded = list(pool.map(fetch, tasks))
         facts: list[tuple] = []
         dictionaries: dict[str, Any] = {}
-        published, empty = [], []
-        for (month, _info), (data, month_dicts) in zip(available, loaded):
+        published, empty = [month for month, _info in available], []
+        for (code, month, _info), (data, month_dicts) in zip(tasks, loaded):
             for key, value in (month_dicts or {}).items():
                 if isinstance(value, dict):
                     dictionaries.setdefault(key, {}).update(value)
-            published.append(month)
             rows = (data or {}).get("cobertura") or []
-            if not rows:
+            if not rows and code == municipality:
                 empty.append(month)
             for vaccine, dose, age, sex, condition, outside, count in rows:
-                facts.append((month, str(vaccine), str(dose), str(age), str(sex), str(condition or ""), "1" if outside else "0", int(count)))
+                facts.append((month, str(vaccine), str(dose), str(age), str(sex), str(condition or ""), "1" if outside else "0", code, int(count)))
         if missing:
             notes.insert(0, "Ainda não publicados pelo Ministério (não representam zero): " + month_list(missing) + ".")
         if empty:
             notes.append("Sem doses registradas para moradores em: " + month_list(empty) + ".")
         ctx = {"facts": facts, "dictionaries": dictionaries, "published": published, "missing": missing}
         if any(base.measures[m].get("calculo") in {"pni_cobertura", "pni_nascidos"} for m in spec["medidas"]):
-            births, incomplete, updated = sinasc_births(year, municipality, notes, progress)
+            births, incomplete, updated = sinasc_births(year, municipalities, notes, progress)
             if incomplete & set(recorte["meses"]):
                 notes.append("O SINASC preliminar ainda não tem todos os nascidos vivos de " + month_list(sorted(incomplete & set(recorte["meses"])))
                              + "; esses meses ficam sem cobertura e não entram no total do período.")
@@ -166,30 +174,31 @@ class PniSource:
         filters = spec["filtros"]
         kinds = {base.measures[m].get("calculo") for m in spec["medidas"]}
         if "pni_cobertura" in kinds:
-            if not used <= {"mes", "vacina_indicador"}:
-                raise ValueError("A cobertura só pode ser agrupada por mês e por vacina do indicador 4, porque o denominador (nascidos vivos) não tem vacina, dose, idade ou sexo.")
+            if not used <= {"mes", "vacina_indicador", "municipio"}:
+                raise ValueError("A cobertura só pode ser agrupada por mês, município e vacina do indicador 4, porque o denominador (nascidos vivos) não tem vacina, dose, idade ou sexo.")
             chosen = next((f["valores"] for f in filters if f["campo"] == "vacina_indicador"), [])
             if "vacina_indicador" not in used and len(chosen) != 1:
                 raise ValueError("Para a cobertura, agrupe por vacina do indicador 4 ou escolha uma única vacina do indicador.")
-            blocked = [f["campo"] for f in filters if f["campo"] not in {"vacina_indicador", "mes"}]
+            blocked = [f["campo"] for f in filters if f["campo"] not in {"vacina_indicador", "mes", "municipio"}]
             if blocked:
                 raise ValueError("A cobertura do indicador 4 tem vacina, dose e idade fixas e não aceita outros filtros ("
                                  + ", ".join(base.dims[b]["rotulo"].lower() for b in blocked) + "): o denominador, nascidos vivos, não tem essas informações. "
                                  "Para ver esse recorte, peça as doses aplicadas.")
         if "pni_nascidos" in kinds:
-            if not used <= {"mes"}:
-                raise ValueError("Nascidos vivos só podem ser agrupados por mês.")
-            if any(f["campo"] != "mes" for f in filters):
+            if not used <= {"mes", "municipio"}:
+                raise ValueError("Nascidos vivos só podem ser agrupados por mês e por município.")
+            if any(f["campo"] not in {"mes", "municipio"} for f in filters):
                 notes.append("Nascidos vivos não têm vacina, dose, idade ou sexo: os filtros não se aplicam a eles.")
 
     # ---- medidas especiais -------------------------------------------------
     def _births_for(self, calc, row_code: str, col_code: str) -> int | None:
         births, incomplete = calc.ctx.get("births", {}), calc.ctx.get("incomplete", set())
+        towns = calc.municipalities_for(row_code, col_code)
         if calc.rows_dim == "mes" or calc.cols_dim == "mes":
             month = int(row_code if calc.rows_dim == "mes" else col_code)
-            return None if month in incomplete else births.get(month, 0)
+            return None if month in incomplete else sum(births.get(t, {}).get(month, 0) for t in towns)
         usable = [m for m in calc.months_in_scope if m not in incomplete]
-        return sum(births.get(m, 0) for m in usable) if usable else None
+        return sum(births.get(t, {}).get(m, 0) for t in towns for m in usable) if usable else None
 
     def _coverage_doses(self, calc, row_code: str, col_code: str) -> int:
         if calc.rows_dim == "mes" or calc.cols_dim == "mes":
@@ -206,6 +215,9 @@ class PniSource:
                 continue
             if (calc.rows_dim == "vacina_indicador" and row_code not in indicators) or (calc.cols_dim == "vacina_indicador" and col_code not in indicators):
                 continue
+            town = fact[base.index["municipio"]]
+            if (calc.rows_dim == "municipio" and town != row_code) or (calc.cols_dim == "municipio" and town != col_code):
+                continue
             total += fact[-1]
         return total
 
@@ -218,10 +230,11 @@ class PniSource:
         return None
 
     def special_total(self, calc, calculation: str):
-        if calculation == "pni_nascidos" and calc.rows_dim == "mes" and not calc.cols_dim:
+        if calculation == "pni_nascidos" and calc.rows_dim in {"mes", "municipio"} and not calc.cols_dim:
             incomplete = calc.ctx.get("incomplete", set())
             usable = [m for m in calc.months_in_scope if m not in incomplete]
-            return sum(calc.ctx["births"].get(m, 0) for m in usable) if usable else None
+            towns = calc.municipalities_for("", "", ignore_dims=True)
+            return sum(calc.ctx["births"].get(t, {}).get(m, 0) for t in towns for m in usable) if usable else None
         if not calc.rows_dim and not calc.cols_dim:
             return self.special(calc, calculation, "", "")
         return None
@@ -369,16 +382,24 @@ class SinascSource:
     def dictionaries(self, recorte: dict[str, Any]) -> dict[str, Any]:
         return {}
 
-    def load(self, recorte: dict[str, Any], spec: dict[str, Any], base, notes: list[str], progress=None) -> dict[str, Any]:
-        if progress: progress(f"Lendo o SINASC {recorte['ano']} do município")
-        rows, updated_at = self._cube(recorte, progress)
+    def all_municipalities(self, recorte: dict[str, Any], progress=None) -> list[str]:
+        folder, _updated = self._build(recorte["ano"], progress)
+        with gzip.open(folder / f"{recorte['uf']}.json.gz", "rt", encoding="utf-8") as stream:
+            return sorted(json.load(stream)["municipios"])
+
+    def load(self, recorte: dict[str, Any], spec: dict[str, Any], base, notes: list[str], progress=None, municipalities: list[str] | None = None) -> dict[str, Any]:
+        municipalities = municipalities or [recorte["municipio"]]
+        if progress: progress(f"Lendo o SINASC {recorte['ano']} de {len(municipalities)} município(s)")
+        folder, updated_at = self._build(recorte["ano"], progress)
+        with gzip.open(folder / f"{recorte['uf']}.json.gz", "rt", encoding="utf-8") as stream:
+            cube = json.load(stream)["municipios"]
         wanted = set(recorte["meses"])
-        facts = [tuple([int(row[0]), *[str(v) for v in row[1:-1]], int(row[-1])]) for row in rows if int(row[0]) in wanted]
+        facts = [tuple([int(row[0]), *[str(v) for v in row[1:-1]], code, int(row[-1])]) for code in municipalities for row in cube.get(code, []) if int(row[0]) in wanted]
         present = sorted({fact[0] for fact in facts})
         missing = [m for m in recorte["meses"] if m not in present]
         if missing:
             notes.insert(0, "Sem nascidos vivos de mães residentes no arquivo para: " + month_list(missing) + " (mês ainda não publicado ou sem registros).")
-        births, incomplete, _updated = sinasc_births(recorte["ano"], recorte["municipio"], [], None)
+        _births, incomplete, _updated = sinasc_births(recorte["ano"], [recorte["municipio"]], [], None)
         gaps = sorted(incomplete & set(present))
         if gaps:
             notes.append("O SINASC preliminar ainda está incompleto em " + month_list(gaps) + ": os números desses meses tendem a subir com as atualizações.")
@@ -409,3 +430,167 @@ class SinascSource:
 
 
 SOURCES = {"pni": PniSource(), "sinasc": SinascSource()}
+
+
+# ---------------------------------------------------------------------------
+# SINAN · arboviroses (dengue, chikungunya e zika), por município de residência
+# ---------------------------------------------------------------------------
+
+SINAN_FORMAT = 1
+SINAN_AGRAVOS = (("dengue", "sinan-dengue"), ("chikungunya", "sinan-chikungunya"), ("zika", "sinan-zika"))
+
+
+def _sinan_age(raw: str) -> str:
+    """NU_IDADE_N: primeiro dígito é a unidade (1 hora, 2 dia, 3 mês, 4 ano)."""
+    value = re.sub(r"\D", "", raw or "")
+    if len(value) < 2:
+        return "ign"
+    unit, amount = value[0], int(value[1:] or 0)
+    if unit in "123":
+        return "lt1"
+    if unit != "4" or amount > 120:
+        return "ign"
+    for key, low, high in (("lt1", 0, 0), ("a1_4", 1, 4), ("a5_9", 5, 9), ("a10_19", 10, 19), ("a20_39", 20, 39), ("a40_59", 40, 59), ("a60", 60, 120)):
+        if low <= amount <= high:
+            return key
+    return "ign"
+
+
+def _sinan_situation(agravo: str, classification: str, criterion: str) -> str:
+    """Mesmas regras do relatório pronto: confirmado, descartado, em investigação ou outro."""
+    if agravo == "dengue":
+        if classification in {"1", "2", "3", "4", "10", "11", "12"} and criterion in {"1", "2"}:
+            return "confirmado"
+        if classification == "5":
+            return "descartado"
+    elif agravo == "chikungunya":
+        if classification == "13":
+            return "confirmado"
+        if classification == "5":
+            return "descartado"
+    else:
+        if classification == "1":
+            return "confirmado"
+        if classification == "2":
+            return "descartado"
+    if classification in {"", "0", "8", "9"}:
+        return "investigacao"
+    return "outro"
+
+
+def _sinan_class(agravo: str, classification: str) -> str:
+    if agravo == "dengue":
+        return {"10": "dengue", "1": "dengue", "11": "alarme", "2": "alarme", "12": "grave", "3": "grave", "4": "grave", "5": "descartado", "8": "inconclusivo"}.get(classification, "investigacao")
+    if agravo == "chikungunya":
+        return {"13": "chik", "5": "descartado", "8": "inconclusivo"}.get(classification, "investigacao")
+    return {"1": "zika", "2": "descartado", "8": "inconclusivo"}.get(classification, "investigacao")
+
+
+class SinanArboSource(SinascSource):
+    """Cubo do SINAN (arboviroses) por UF e ano, montado a partir dos CSV anuais oficiais."""
+
+    lifetime_current = 24 * 3600
+
+    def _ready_folder(self, year: int) -> Path | None:
+        folders = [f for f in (STUDIO_CACHE / "sinan").glob(f"{year}-*-f{SINAN_FORMAT}") if (f / "pronto.json").is_file()]
+        return max(folders, key=lambda f: f.stat().st_mtime) if folders else None
+
+    def _build(self, year: int, progress=None) -> tuple[Path, str]:
+        ready = self._ready_folder(year)
+        lifetime = self.lifetime_current if year == time.localtime().tm_year else 30 * 86400
+        if ready and time.time() - (ready / "pronto.json").stat().st_mtime < lifetime:
+            info = json.loads((ready / "pronto.json").read_text(encoding="utf-8"))
+            return ready, info.get("atualizado", "")
+        (STUDIO_CACHE / "sinan").mkdir(parents=True, exist_ok=True)
+        with tb.interprocess_lock(STUDIO_CACHE / "sinan" / f"{year}.lock"):
+            ready = self._ready_folder(year)
+            if ready and time.time() - (ready / "pronto.json").stat().st_mtime < lifetime:
+                return ready, json.loads((ready / "pronto.json").read_text(encoding="utf-8")).get("atualizado", "")
+            folder = STUDIO_CACHE / "sinan" / f"{year}-{int(time.time())}-f{SINAN_FORMAT}"
+            folder.mkdir(parents=True, exist_ok=True)
+            by_uf: dict[str, dict[str, dict[tuple, int]]] = {}
+            dates, read, skipped = [], 0, 0
+            for agravo, report_id in SINAN_AGRAVOS:
+                if progress: progress(f"Baixando o arquivo anual do SINAN · {agravo} {year} (só na primeira vez do dia)")
+                try:
+                    archive, updated_at = tb._sinan_dengue_archive(year, report_id, (lambda _p, stage: progress(stage)) if progress else None)
+                except ValueError as exc:
+                    if "ainda não está disponível" in str(exc):
+                        continue
+                    raise
+                dates.append(f"{agravo} {updated_at}")
+                try:
+                    with zipfile.ZipFile(archive) as bundle:
+                        member = next(e for e in bundle.infolist() if not e.is_dir() and e.filename.lower().endswith(".csv"))
+                        with bundle.open(member) as binary, io.TextIOWrapper(binary, encoding="latin1", newline="") as stream:
+                            reader = csv.reader(stream, delimiter=",")
+                            fields = {name.lstrip("﻿").strip().upper(): i for i, name in enumerate(next(reader))}
+                            need = ["NU_ANO", "ID_MUNICIP", "ID_MN_RESI", "DT_SIN_PRI", "SEM_PRI", "NU_IDADE_N", "CS_SEXO", "CS_GESTANT", "CS_RACA",
+                                    "CLASSI_FIN", "CRITERIO", "EVOLUCAO", "HOSPITALIZ", "TPAUTOCTO"]
+                            optional = {"CS_GESTANT", "HOSPITALIZ", "TPAUTOCTO", "CRITERIO"}  # nem todo agravo tem
+                            missing = [n for n in need if n not in fields and n not in optional]
+                            if missing:
+                                raise ValueError(f"O CSV do SINAN ({agravo}) não tem as colunas " + ", ".join(missing) + ".")
+                            idx = [fields.get(n, -1) for n in need]; width = max(idx)
+                            for row in reader:
+                                read += 1
+                                if progress and read % 100000 == 0:
+                                    progress(f"Organizando o SINAN {year} por município · {read:,} notificações lidas (só na primeira vez)".replace(",", "."))
+                                if len(row) <= width:
+                                    continue
+                                (ano, notif, res, onset, week, age, sex, preg, race, classi, crit, evol, hosp, auto) = (row[i] if i >= 0 else "" for i in idx)
+                                if ano.strip() != str(year):
+                                    continue
+                                born = tb._public_health_date(onset)
+                                res = re.sub(r"\D", "", tb._sinan_code(res))[:6]
+                                if born is None or born.year != year or len(res) != 6 or res == "000000":
+                                    skipped += 1
+                                    continue
+                                uf = UF_BY_CODE.get(res[:2])
+                                if not uf:
+                                    continue
+                                raw_week = re.sub(r"\D", "", week)
+                                semana = str(int(raw_week[-2:])) if len(raw_week) >= 2 and 1 <= int(raw_week[-2:]) <= 53 else "0"
+                                classi, crit, evol = tb._sinan_code(classi), tb._sinan_code(crit), tb._sinan_code(evol)
+                                key = (born.month, semana, agravo, _sinan_class(agravo, classi), _sinan_situation(agravo, classi, crit),
+                                       evol if evol in {"1", "2", "3", "4"} else "9", _code(sex.strip().upper().replace("M", "1").replace("F", "2"), "1 2"),
+                                       _sinan_age(age), _code(race, "1 2 3 4 5"),
+                                       "1" if tb._sinan_code(preg) in {"1", "2", "3", "4"} else ("0" if tb._sinan_code(preg) in {"5", "6"} else "9"),
+                                       _code(tb._sinan_code(hosp), "1 2"), "0" if re.sub(r"\D", "", tb._sinan_code(notif))[:6] == res else "1",
+                                       _code(tb._sinan_code(auto), "1 2 3"))
+                                bucket = by_uf.setdefault(uf, {}).setdefault(res, {})
+                                bucket[key] = bucket.get(key, 0) + 1
+                finally:
+                    archive.unlink(missing_ok=True)
+            if not dates:
+                raise ValueError(f"Os arquivos anuais do SINAN de {year} ainda não estão disponíveis.")
+            if progress: progress("Salvando o SINAN organizado por município neste computador")
+            for uf in tb.PREDEFINED_UF_CODES:
+                payload = {"formato": SINAN_FORMAT, "ano": year, "uf": uf,
+                           "municipios": {mun: [[*key, count] for key, count in rows.items()] for mun, rows in by_uf.get(uf, {}).items()}}
+                temporary = folder / f"{uf}.tmp"
+                with gzip.open(temporary, "wt", encoding="utf-8") as output:
+                    json.dump(payload, output, ensure_ascii=True, separators=(",", ":"))
+                temporary.replace(folder / f"{uf}.json.gz")
+            updated = "; ".join(dates)
+            (folder / "pronto.json").write_text(json.dumps({"lidos": read, "sem_residencia_ou_data": skipped, "atualizado": updated, "montado_em": time.time()}), encoding="utf-8")
+        for old in (STUDIO_CACHE / "sinan").glob(f"{year}-*"):
+            if old != folder and old.is_dir():
+                shutil.rmtree(old, ignore_errors=True)
+        return folder, updated
+
+    def load(self, recorte: dict[str, Any], spec: dict[str, Any], base, notes: list[str], progress=None, municipalities: list[str] | None = None) -> dict[str, Any]:
+        municipalities = municipalities or [recorte["municipio"]]
+        if progress: progress(f"Lendo o SINAN {recorte['ano']} de {len(municipalities)} município(s)")
+        folder, updated_at = self._build(recorte["ano"], progress)
+        with gzip.open(folder / f"{recorte['uf']}.json.gz", "rt", encoding="utf-8") as stream:
+            cube = json.load(stream)["municipios"]
+        wanted = set(recorte["meses"])
+        facts = [tuple([int(row[0]), *[str(v) for v in row[1:-1]], code, int(row[-1])]) for code in municipalities for row in cube.get(code, []) if int(row[0]) in wanted]
+        present = sorted({fact[0] for fact in facts})
+        if updated_at:
+            notes.append(f"Arquivos anuais do SINAN atualizados em: {updated_at}.")
+        return {"facts": facts, "dictionaries": {}, "published": present or list(recorte["meses"]), "missing": [], "incomplete": set()}
+
+
+SOURCES["sinan_arbo"] = SinanArboSource()

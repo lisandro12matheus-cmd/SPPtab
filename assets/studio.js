@@ -24,12 +24,12 @@
   const $ = (id) => document.getElementById(id);
   const el = {
     panelName: $('panelName'), uf: $('recUf'), mun: $('recMun'), ano: $('recAno'), monthToggle: $('monthToggle'), monthPop: $('monthPop'),
-    recorteNote: $('recorteNote'), askForm: $('askForm'), askInput: $('askInput'), askButton: $('askButton'), manualButton: $('manualButton'),
+    recorteNote: $('recorteNote'), compareToggle: $('compareToggle'), comparePop: $('comparePop'), askForm: $('askForm'), askInput: $('askInput'), askButton: $('askButton'), manualButton: $('manualButton'),
     suggestions: $('suggestions'), interp: $('interp'), blocks: $('blocks'), canvasEmpty: $('canvasEmpty'), emptyTemplates: $('emptyTemplates'),
     panelFilters: $('panelFilters'), panelMeta: $('panelMeta'), baseSelect: $('baseSelect'), baseHint: $('baseHint'),
     editorDialog: $('editorDialog'), editorForm: $('editorForm'), editorBody: $('editorBody'), editorError: $('editorError'), editorTitle: $('editorTitle'),
     listDialog: $('listDialog'), listTitle: $('listTitle'), listSubtitle: $('listSubtitle'), listBody: $('listBody'),
-    specDialog: $('specDialog'), specDsl: $('specDsl'), specJson: $('specJson'), toast: $('toast')
+    specDialog: $('specDialog'), specDsl: $('specDsl'), specJson: $('specJson'), specTitle: $('specTitle'), specError: $('specError'), toast: $('toast')
   };
 
   const state = {
@@ -37,6 +37,8 @@
     catalogs: {},       // catálogos já lidos, por base
     bases: [],
     base: 'pni-residentes',
+    compare: [],        // municípios para comparar (ou 'uf')
+    compareIncludeMain: true,  // o município do painel entra na comparação?
     municipalities: [],
     panel: { id: null, nome: 'Novo painel', recorte: null, blocos: [] },
     panelFilters: [],   // [{ campo, valores, rotulo, origem }]
@@ -69,6 +71,17 @@
     return contiguous ? `${MONTHS[list[0] - 1]}–${MONTHS[list[list.length - 1] - 1]}` : list.map((v) => MONTHS[v - 1]).join(', ');
   }
   function periodText(recorte) { const m = recorte.meses || []; return m.length ? `${monthRange(m)}/${recorte.ano}` : ''; }
+  const compareKey = (r) => JSON.stringify([r?.comparar || [], r?.incluir_principal !== false]);
+  function ownCompare(spec) { return compareKey(spec.recorte) !== compareKey(state.panel.recorte); }
+  function keepOwnCompare(block, recorte) {
+    // Um bloco que pediu a própria comparação mantém a lista e a escolha de incluir o município do painel.
+    const own = block.compararProprio ? { comparar: block.especificacao.recorte.comparar, incluir: block.especificacao.recorte.incluir_principal } : null;
+    block.especificacao.recorte = { ...recorte };
+    if (!own) return;
+    delete block.especificacao.recorte.comparar; delete block.especificacao.recorte.incluir_principal;
+    if (own.comparar) block.especificacao.recorte.comparar = own.comparar;
+    if (own.incluir === false) block.especificacao.recorte.incluir_principal = false;
+  }
   function sameRecorte(a, b) { return a && b && a.uf === b.uf && a.municipio === b.municipio && a.ano === b.ano && JSON.stringify(a.meses) === JSON.stringify(b.meses); }
   function dimInfo(dimension, baseId = drawBase) { return state.catalogs[baseId]?.dimensoes.find((d) => d.id === dimension); }
   function colorFor(dimension, code, index = 0, baseId = drawBase) {
@@ -97,10 +110,53 @@
     return data;
   }
   function saveDraft() {
-    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...state.panel, blocos: state.panel.blocos.map(stripBlock) })); } catch (_) {}
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...state.panel, blocos: state.panel.blocos.map(stripBlock), filtros: fixedFilters() })); } catch (_) {}
     updatePanelMeta();
+    recordHistory();
   }
-  function stripBlock(block) { return { id: block.id, especificacao: block.especificacao, titulo: block.titulo, pedido: block.pedido, largura: block.largura, proprio: block.proprio, vista: block.vista }; }
+  function stripBlock(block) {
+    if (block.tipo === 'texto') return { id: block.id, tipo: 'texto', titulo: block.titulo, texto: block.texto, largura: block.largura };
+    return { id: block.id, especificacao: block.especificacao, titulo: block.titulo, pedido: block.pedido, largura: block.largura, proprio: block.proprio, vista: block.vista, ...(block.compararProprio ? { compararProprio: true } : {}), ...(block.drill?.length ? { drill: block.drill } : {}) };
+  }
+  const isText = (block) => block?.tipo === 'texto';
+  function fixedFilters() { return state.panelFilters.filter((f) => f.fixo).map(({ campo, valores, rotulo, rotuloCampo, base }) => ({ campo, valores, rotulo, rotuloCampo, base })); }
+
+  // Desfazer/refazer: fotografias da estrutura do painel (blocos, nome e filtros fixos).
+  const history = { past: [], future: [], last: null, restoring: false };
+  function snapshot() { return JSON.stringify({ nome: state.panel.nome, blocos: state.panel.blocos.map(stripBlock), filtros: fixedFilters() }); }
+  function updateUndoButtons() {
+    const undo = document.getElementById('undoPanel'); const redo = document.getElementById('redoPanel');
+    if (undo) undo.disabled = !history.past.length;
+    if (redo) redo.disabled = !history.future.length;
+  }
+  function recordHistory() {
+    if (history.restoring) return;
+    const snap = snapshot();
+    if (snap === history.last) return;
+    if (history.last !== null) { history.past.push(history.last); if (history.past.length > 60) history.past.shift(); }
+    history.future = []; history.last = snap; updateUndoButtons();
+  }
+  function restoreSnapshot(snap) {
+    history.restoring = true;
+    const data = JSON.parse(snap);
+    const old = new Map(state.panel.blocos.map((b) => [b.id, b]));
+    const filtersChanged = JSON.stringify(data.filtros) !== JSON.stringify(fixedFilters());
+    state.panel.nome = data.nome; el.panelName.value = data.nome;
+    state.panel.blocos = data.blocos.map((b) => {
+      const previous = old.get(b.id);
+      if (isText(b)) return { ...b };
+      const same = previous && JSON.stringify(previous.especificacao) === JSON.stringify(b.especificacao);
+      return { ...b, resultado: same && !filtersChanged ? previous.resultado : null, erro: null };
+    });
+    state.panelFilters = [...data.filtros.map((f) => ({ ...f, fixo: true, origem: 'painel' })), ...state.panelFilters.filter((f) => !f.fixo)];
+    renderPanelFilters(); renderBlocks();
+    state.panel.blocos.filter((b) => !isText(b) && !b.resultado).forEach(enqueue);
+    history.last = snap;
+    saveDraft();
+    history.restoring = false; updateUndoButtons();
+  }
+  function undo() { if (!history.past.length) return; history.future.push(history.last); restoreSnapshot(history.past.pop()); }
+  function redo() { if (!history.future.length) return; history.past.push(history.last); restoreSnapshot(history.future.pop()); }
   function normalizeWidth(value, spec) {
     if (WIDTHS.includes(value)) return value;
     if (value === 2) return 12;
@@ -109,6 +165,7 @@
   function defaultWidth(spec) {
     const kind = spec.visual?.tipo; const row = spec.linhas?.[0];
     if (kind === 'indicador') return 3;
+    if (kind === 'mapa') return 12;
     if (kind === 'rosca') return 4;
     if (kind === 'linha' || spec.colunas?.length) return 8;
     if (kind === 'barras_horizontais') return row === 'vacina' || row === 'dose' ? 6 : 4;
@@ -120,7 +177,27 @@
   function readRecorte() {
     const meses = Array.from(el.monthPop.querySelectorAll('input:checked')).map((i) => Number(i.value)).sort((a, b) => a - b);
     const option = el.mun.selectedOptions[0];
-    return { uf: el.uf.value, municipio: el.mun.value, municipio_nome: option ? option.dataset.name || option.textContent : '', ano: Number(el.ano.value), meses };
+    const out = { uf: el.uf.value, municipio: el.mun.value, municipio_nome: option ? option.dataset.name || option.textContent : '', ano: Number(el.ano.value), meses };
+    const compare = state.compare === 'uf' ? 'uf' : (state.compare || []).filter((c) => c !== out.municipio);
+    if (compare === 'uf' || compare.length) out.comparar = compare;
+    if (compare !== 'uf' && compare.length && state.compareIncludeMain === false) out.incluir_principal = false;
+    return out;
+  }
+  function updateCompareToggle() {
+    const c = state.compare;
+    const mainName = el.mun.selectedOptions[0]?.dataset.name || 'município do painel';
+    el.compareToggle.textContent = c === 'uf' ? 'UF inteira' : c?.length ? (state.compareIncludeMain === false ? `só ${c.length} (sem ${mainName})` : `+ ${c.length} município${c.length > 1 ? 's' : ''}`) : 'nenhum';
+    el.compareToggle.title = c === 'uf' ? 'Todos os municípios da UF (bases que permitem)' : (c || []).map((code) => state.municipalities.find((m) => m.code === code)?.name || code).join(', ');
+  }
+  function buildComparePop() {
+    const chosen = state.compare === 'uf' ? [] : state.compare || [];
+    const main = el.mun.value;
+    el.comparePop.innerHTML = `<p class="compare-help">Os municípios escolhidos entram nos blocos agrupados por município (ranking, mapa, comparação). Até 10; no SINASC também a UF inteira.</p>
+      <label class="opt include-main"><input type="checkbox" value="main" ${state.compareIncludeMain === false ? '' : 'checked'}><span><b>Incluir ${escapeHtml(el.mun.selectedOptions[0]?.dataset.name || 'o município do painel')}</b><small>município do painel · desmarque para comparar só os escolhidos</small></span></label>
+      <label class="opt uf-all"><input type="checkbox" value="uf" ${state.compare === 'uf' ? 'checked' : ''}><span><b>UF inteira</b><small>todos os municípios · só nas bases que permitem</small></span></label>
+      <input type="search" class="compare-search" placeholder="Buscar município…">
+      <div class="compare-list">${state.municipalities.filter((m) => m.code !== main).map((m) => `<label class="opt" data-text="${escapeHtml(m.name.toLowerCase())}"><input type="checkbox" value="${escapeHtml(m.code)}" ${chosen.includes(m.code) ? 'checked' : ''}><span>${escapeHtml(m.name)}</span></label>`).join('')}</div>
+      <div class="month-quick"><button type="button" data-cq="clear">Limpar</button><button type="button" data-cq="ok">Aplicar</button></div>`;
   }
   function updateMonthToggle() {
     const r = readRecorte();
@@ -163,6 +240,9 @@
     el.uf.value = uf;
     fillYears(saved?.ano);
     await loadMunicipalities(uf, saved?.municipio || (uf === 'PA' ? '150140' : ''));
+    state.compare = saved?.comparar === 'uf' ? 'uf' : Array.isArray(saved?.comparar) ? saved.comparar : [];
+    state.compareIncludeMain = saved?.incluir_principal !== false;
+    updateCompareToggle();
     buildMonthPop(saved?.meses?.length ? saved.meses : [], null);
     state.panel.recorte = readRecorte();
   }
@@ -225,8 +305,8 @@
     state.panel.recorte = recorte;
     try { localStorage.setItem(RECORTE_KEY, JSON.stringify(recorte)); } catch (_) {}
     for (const block of state.panel.blocos) {
-      if (block.proprio) continue;
-      block.especificacao.recorte = { ...recorte };
+      if (isText(block) || block.proprio) continue;
+      keepOwnCompare(block, recorte);
       enqueue(block);
     }
     saveDraft();
@@ -298,10 +378,10 @@
     const proprio = !sameRecorte(pending.especificacao.recorte, state.panel.recorte);
     if (pending.refining) {
       const block = state.panel.blocos.find((b) => b.id === pending.refining);
-      if (block) { Object.assign(block, { especificacao: pending.especificacao, titulo: pending.titulo, pedido: `${block.pedido ? block.pedido + ' → ' : ''}${pending.pedido}`, proprio, resultado: null }); enqueue(block); }
+      if (block) { Object.assign(block, { especificacao: pending.especificacao, titulo: pending.titulo, pedido: `${block.pedido ? block.pedido + ' → ' : ''}${pending.pedido}`, proprio, compararProprio: ownCompare(pending.especificacao), resultado: null }); enqueue(block); }
       setRefining(null);
     } else {
-      const block = { id: uid(), especificacao: pending.especificacao, titulo: pending.titulo, pedido: pending.pedido, largura: defaultWidth(pending.especificacao), proprio, vista: 'grafico' };
+      const block = { id: uid(), especificacao: pending.especificacao, titulo: pending.titulo, pedido: pending.pedido, largura: defaultWidth(pending.especificacao), proprio, compararProprio: ownCompare(pending.especificacao), vista: 'grafico' };
       state.panel.blocos.push(block); renderBlocks(); enqueue(block);
       requestAnimationFrame(() => document.getElementById(`b-${block.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
     }
@@ -312,13 +392,61 @@
   // ---------------------------------------------------------------- filtros do painel (filtro cruzado)
   function panelFiltersFor(block) { return state.panelFilters.filter((f) => f.origem !== block.id).map(({ campo, valores, rotulo }) => ({ campo, valores, rotulo })); }
   function renderPanelFilters() {
-    if (!state.panelFilters.length) {
-      el.panelFilters.innerHTML = '<span class="pf-hint">Dica: clique numa barra, fatia, ponto ou item da legenda para filtrar os outros blocos do painel.</span>';
-      el.panelFilters.classList.remove('active');
-      return;
+    const chips = state.panelFilters.map((f, i) => {
+      const fieldLabel = f.rotuloCampo || dimInfo(f.campo, f.base || state.base)?.rotulo || f.campo;
+      return `<span class="pf-chip ${f.fixo ? 'fixed' : ''}" title="${f.fixo ? 'Filtro fixo: fica salvo com o painel' : 'Filtro por clique: Esc limpa'}"><i style="background:${colorFor(f.campo, f.valores[0], 0, f.base || state.base)}"></i>${f.fixo ? '<em>fixo</em>' : ''}${escapeHtml(fieldLabel)}: <b>${escapeHtml(f.rotulo)}</b><button type="button" data-pf-remove="${i}" aria-label="Remover filtro">×</button></span>`;
+    }).join('');
+    el.panelFilters.classList.toggle('active', state.panelFilters.length > 0);
+    el.panelFilters.innerHTML = `${state.panelFilters.length ? '<strong>Filtros do painel</strong>' : ''}${chips}
+      <button type="button" class="pf-add" data-pf-add="1">+ Filtro fixo</button>
+      ${state.panelFilters.some((f) => !f.fixo) ? '<button type="button" class="pf-clear" data-pf-clear="1">Limpar cliques</button>' : ''}
+      ${state.panelFilters.length ? '' : '<span class="pf-hint">Dica: clique numa barra, fatia, ponto ou item da legenda para filtrar os outros blocos.</span>'}`;
+  }
+  function refreshAfterFilters(sourceId = null) {
+    for (const other of state.panel.blocos) {
+      if (isText(other)) continue;
+      const node = document.getElementById(`b-${other.id}`);
+      if (other.id === sourceId) { if (node && other.resultado) drawBlock(node, other); }
+      else enqueue(other);
     }
-    el.panelFilters.classList.add('active');
-    el.panelFilters.innerHTML = `<strong>Filtro do painel</strong>${state.panelFilters.map((f, i) => `<span class="pf-chip"><i style="background:${colorFor(f.campo, f.valores[0], 0, f.base)}"></i>${escapeHtml(f.rotuloCampo)}: <b>${escapeHtml(f.rotulo)}</b><button type="button" data-pf-remove="${i}" aria-label="Remover filtro">×</button></span>`).join('')}<button type="button" class="pf-clear" data-pf-clear="1">Limpar</button>`;
+  }
+  // Segmentador: escolhe um campo da base ativa e as categorias; vale para todos os blocos.
+  let slicerEl = null;
+  function closeSlicer() { slicerEl?.remove(); slicerEl = null; }
+  function openSlicer(button) {
+    closeSlicer();
+    const catalog = state.catalog; if (!catalog) return;
+    const dims = catalog.dimensoes.filter((d) => d.tipo !== 'intervalo' && (catalog.valores[d.id] || []).length);
+    slicerEl = document.createElement('div');
+    slicerEl.className = 'block-menu slicer';
+    slicerEl.innerHTML = `<div class="menu-label">Filtro fixo · ${escapeHtml(catalog.base.nome_curto)}</div>
+      <select class="slicer-dim">${dims.map((d) => `<option value="${d.id}">${escapeHtml(d.rotulo)}</option>`).join('')}</select>
+      <input type="search" class="slicer-search" placeholder="Buscar…">
+      <div class="slicer-values"></div>
+      <div class="slicer-actions"><button type="button" class="s-btn ghost" data-slicer="cancel">Cancelar</button><button type="button" class="s-btn primary" data-slicer="apply">Aplicar</button></div>`;
+    document.body.append(slicerEl);
+    const fill = () => {
+      const dim = slicerEl.querySelector('.slicer-dim').value;
+      const current = state.panelFilters.find((f) => f.fixo && f.campo === dim)?.valores || [];
+      slicerEl.querySelector('.slicer-values').innerHTML = (catalog.valores[dim] || []).map((v) => `<label class="opt" data-text="${escapeHtml((v.rotulo + ' ' + (v.detalhe || '')).toLowerCase())}"><input type="checkbox" value="${escapeHtml(v.id)}" ${current.includes(v.id) ? 'checked' : ''}><span>${escapeHtml(v.rotulo)}</span></label>`).join('');
+    };
+    slicerEl.querySelector('.slicer-dim').addEventListener('change', fill);
+    slicerEl.querySelector('.slicer-search').addEventListener('input', (event) => {
+      const q = event.target.value.trim().toLowerCase();
+      slicerEl.querySelectorAll('.slicer-values .opt').forEach((opt) => { opt.hidden = q && !opt.dataset.text.includes(q); });
+    });
+    fill();
+    const rect = button.getBoundingClientRect();
+    slicerEl.style.left = `${Math.max(12, Math.min(window.innerWidth - 300, rect.left))}px`;
+    slicerEl.style.top = `${rect.bottom + window.scrollY + 6}px`;
+  }
+  function applySlicer() {
+    const dim = slicerEl.querySelector('.slicer-dim').value;
+    const values = [...slicerEl.querySelectorAll('.slicer-values input:checked')].map((i) => i.value);
+    const labels = (state.catalog.valores[dim] || []).filter((v) => values.includes(v.id)).map((v) => v.rotulo);
+    state.panelFilters = state.panelFilters.filter((f) => f.campo !== dim);
+    if (values.length) state.panelFilters.unshift({ campo: dim, valores: values, rotulo: labels.length > 3 ? `${labels.slice(0, 3).join(', ')} e mais ${labels.length - 3}` : labels.join(', '), rotuloCampo: dimInfo(dim, state.base)?.rotulo, origem: 'painel', base: state.base, fixo: true });
+    closeSlicer(); renderPanelFilters(); refreshAfterFilters(); saveDraft();
   }
   function toggleCategoryFilter(block, dimension, code, label) {
     if (!dimension || code === '' || code === undefined) return;
@@ -330,11 +458,7 @@
       state.panelFilters.push({ campo: dimension, valores: [code], rotulo: label, rotuloCampo: dimLabel, origem: block.id, base: block.especificacao.base });
     }
     renderPanelFilters();
-    for (const other of state.panel.blocos) {
-      const node = document.getElementById(`b-${other.id}`);
-      if (other.id === block.id) { if (node && other.resultado) drawBlock(node, other); }
-      else enqueue(other);
-    }
+    refreshAfterFilters(block.id);
   }
 
   // ---------------------------------------------------------------- blocos
@@ -347,7 +471,7 @@
     const existing = new Map(Array.from(el.blocks.children).map((node) => [node.dataset.id, node]));
     const order = [];
     for (const block of state.panel.blocos) {
-      block.largura = normalizeWidth(block.largura, block.especificacao);
+      block.largura = isText(block) ? (WIDTHS.includes(block.largura) ? block.largura : 12) : normalizeWidth(block.largura, block.especificacao);
       let node = existing.get(block.id);
       if (!node) {
         node = document.createElement('article');
@@ -356,7 +480,8 @@
       existing.delete(block.id);
       node.style.setProperty('--span', block.largura);
       node.dataset.span = block.largura;
-      node.classList.toggle('kpi', block.especificacao.visual.tipo === 'indicador' && block.vista !== 'tabela');
+      node.classList.toggle('kpi', !isText(block) && block.especificacao.visual.tipo === 'indicador' && block.vista !== 'tabela');
+      node.classList.toggle('text-block', isText(block));
       drawBlock(node, block);
       order.push(node);
     }
@@ -364,12 +489,51 @@
     order.forEach((node) => el.blocks.append(node));
     updatePanelMeta();
   }
+  // Onde o bloco olha: município do painel, comparação ou município filtrado.
+  function placeLabel(spec) {
+    const recorte = spec.recorte; const name = (code) => state.municipalities.find((m) => m.code === code)?.name || code;
+    const filtered = spec.filtros.find((f) => f.campo === 'municipio');
+    if (filtered) return filtered.rotulo || filtered.valores.map(name).join(', ');
+    const main = recorte.municipio_nome || name(recorte.municipio);
+    if (![...spec.linhas, ...spec.colunas].includes('municipio') || !recorte.comparar) return main;
+    if (recorte.comparar === 'uf') return `${main} + UF inteira`;
+    const list = recorte.comparar.map(name);
+    const shown = list.length > 3 ? `${list.slice(0, 3).join(', ')} e mais ${list.length - 3}` : list.join(', ');
+    return recorte.incluir_principal === false ? `${shown} (sem ${main})` : `${main} + ${shown}`;
+  }
   function baseTag(baseId) {
     if (state.bases.length < 2) return '';
     const base = state.bases.find((b) => b.id === baseId);
     return base ? `<em class="base-tag" style="--c:${escapeHtml(base.cor || BASE_COLOR)}">${escapeHtml(base.nome_curto)}</em>` : '';
   }
+  // Texto simples: "# título", "- item", **negrito**; tudo escapado antes.
+  function textHtml(raw) {
+    const lines = String(raw || '').split(/\r?\n/); let html = ''; let list = false;
+    const inline = (t) => escapeHtml(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+    for (const line of lines) {
+      const t = line.trim();
+      if (t.startsWith('- ')) { if (!list) { html += '<ul>'; list = true; } html += `<li>${inline(t.slice(2))}</li>`; continue; }
+      if (list) { html += '</ul>'; list = false; }
+      if (!t) continue;
+      html += t.startsWith('# ') ? `<h4>${inline(t.slice(2))}</h4>` : `<p>${inline(t)}</p>`;
+    }
+    return html + (list ? '</ul>' : '');
+  }
+  function drawText(node, block) {
+    const editing = block.editando;
+    node.innerHTML = `<header class="block-head">
+        <button type="button" class="grip" draggable="true" title="Arrastar para reorganizar" aria-label="Arrastar bloco">⠿</button>
+        <div class="block-title">${editing ? '' : `<h3 class="section-title">${escapeHtml(block.titulo || '')}</h3>`}</div>
+        <button type="button" class="more" data-act="menu" title="Opções do bloco" aria-haspopup="menu">⋯</button></header>
+      <div class="text-body">${editing
+        ? `<input class="text-title" type="text" maxlength="140" value="${escapeHtml(block.titulo || '')}" placeholder="Título da seção (opcional)">
+           <textarea class="text-input" rows="5" maxlength="4000" placeholder="Escreva uma observação ou o contexto do painel. Use # para subtítulo, - para lista e **negrito**.">${escapeHtml(block.texto || '')}</textarea>
+           <div class="text-actions"><button type="button" class="s-btn ghost" data-act="text-cancel">Cancelar</button><button type="button" class="s-btn primary" data-act="text-save">Salvar texto</button></div>`
+        : (textHtml(block.texto) || '<p class="muted">Bloco de texto vazio. Use ⋯ → Editar texto.</p>')}</div>`;
+    if (editing) node.querySelector('.text-input').focus();
+  }
   function drawBlock(node, block) {
+    if (isText(block)) { drawText(node, block); return; }
     const spec = block.especificacao;
     const recorte = spec.recorte;
     const status = block.erro ? 'error' : block.resultado ? 'ok' : 'loading';
@@ -379,7 +543,7 @@
     node.innerHTML = `<header class="block-head">
         <button type="button" class="grip" draggable="true" title="Arrastar para reorganizar" aria-label="Arrastar bloco">⠿</button>
         <div class="block-title"><h3 title="${escapeHtml(block.pedido || block.titulo || '')}">${escapeHtml(block.titulo || 'Calculando…')}</h3>
-          <small>${baseTag(spec.base)}${escapeHtml(recorte.municipio_nome || recorte.municipio)} · ${escapeHtml(periodText(recorte))}${block.proprio ? ' <em class="own">recorte próprio</em>' : ''}${filterBadge}</small></div>
+          <small>${block.drill?.length ? `<button type="button" class="drill-up" data-act="drill-up" title="Voltar ao nível anterior">◂ voltar</button><em class="drill-tag">detalhe: ${escapeHtml(block.drill.map((d) => d.rotulo).join(' › '))}</em>` : ''}${baseTag(spec.base)}${escapeHtml(placeLabel(spec))} · ${escapeHtml(periodText(recorte))}${block.proprio ? ' <em class="own">recorte próprio</em>' : ''}${filterBadge}</small></div>
         <button type="button" class="more" data-act="menu" title="Opções do bloco" aria-haspopup="menu">⋯</button></header>
       <div class="block-body" data-status="${status}"></div>
       ${block.resultado?.notas?.length ? `<details class="block-notes"><summary>Notas e fonte (${block.resultado.notas.length})</summary><ul>${block.resultado.notas.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul></details>` : ''}`;
@@ -389,6 +553,7 @@
     else renderResult(body, block);
   }
   function enqueue(block) {
+    if (isText(block)) return;
     block.resultado = null; block.erro = null;
     const node = document.getElementById(`b-${block.id}`); if (node) drawBlock(node, block);
     state.queue = state.queue.filter((b) => b.id !== block.id); state.queue.push(block);
@@ -414,8 +579,16 @@
       const key = JSON.stringify([block.especificacao, filters]);
       const stage = (text) => { const p = document.querySelector(`#b-${block.id} .skeleton p`); if (p) p.textContent = `${text}…`; };
       runSpec(block.especificacao, stage, filters)
-        .then((result) => { if (JSON.stringify([block.especificacao, panelFiltersFor(block)]) === key) { block.resultado = result; block.especificacao = result.especificacao; if (!block.titulo) block.titulo = result.titulo; } })
-        .catch((error) => { if (JSON.stringify([block.especificacao, panelFiltersFor(block)]) === key) block.erro = error.message; })
+        .then((result) => { if (JSON.stringify([block.especificacao, panelFiltersFor(block)]) === key) { block.resultado = result; block.especificacao = result.especificacao; if (!block.titulo) block.titulo = result.titulo; block.drillPending = false; } })
+        .catch((error) => {
+          if (JSON.stringify([block.especificacao, panelFiltersFor(block)]) !== key) return;
+          if (block.drillPending) {
+            block.drillPending = false; const previous = block.drill.pop();
+            block.especificacao = previous.especificacao; block.titulo = previous.titulo;
+            toast(`Não dá para detalhar assim: ${error.message}`); setTimeout(() => enqueue(block), 0); return;
+          }
+          block.erro = error.message;
+        })
         .finally(() => {
           state.running -= 1;
           const node = document.getElementById(`b-${block.id}`);
@@ -425,19 +598,62 @@
     }
   }
 
+  // ---------------------------------------------------------------- clique numa categoria: filtrar o painel ou detalhar o bloco
+  let catMenuEl = null;
+  const target0 = (event) => event.target.closest('button');
+  function closeCategoryMenu() { catMenuEl?.remove(); catMenuEl = null; }
+  function openCategoryMenu(event, block, dim, code, label) {
+    closeCategoryMenu(); closeMenu();
+    const spec = block.especificacao; const catalog = state.catalogs[spec.base];
+    const active = state.panelFilters.some((f) => f.campo === dim && f.valores[0] === code && !f.fixo);
+    const used = new Set([...spec.linhas, ...spec.colunas, ...spec.filtros.map((f) => f.campo), dim]);
+    const options = (catalog?.dimensoes || []).filter((d) => d.agrupa && !used.has(d.id) && (d.id !== 'municipio' || spec.recorte.comparar));
+    catMenuEl = document.createElement('div'); catMenuEl.className = 'block-menu cat-menu';
+    catMenuEl.innerHTML = `<div class="menu-label">${escapeHtml(label)}</div>
+      <button type="button" data-cat="filter" data-block="${block.id}" data-dim="${escapeHtml(dim)}" data-code="${escapeHtml(code)}" data-label="${escapeHtml(label)}">${active ? 'Remover filtro do painel' : 'Filtrar o painel por esta categoria'}</button>
+      ${options.length ? `<div class="menu-sep"></div><div class="menu-label">Detalhar este bloco por</div>${options.map((d) => `<button type="button" data-cat="drill" data-block="${block.id}" data-dim="${escapeHtml(dim)}" data-code="${escapeHtml(code)}" data-label="${escapeHtml(label)}" data-to="${d.id}">${escapeHtml(d.rotulo)}</button>`).join('')}` : ''}`;
+    document.body.append(catMenuEl);
+    catMenuEl.style.left = `${Math.max(12, Math.min(window.innerWidth - 250, event.clientX + 6))}px`;
+    catMenuEl.style.top = `${event.clientY + window.scrollY + 8}px`;
+  }
+  function handleCategoryAction(button) {
+    const block = state.panel.blocos.find((b) => b.id === button.dataset.block); closeCategoryMenu();
+    if (!block) return;
+    const { dim, code, label } = button.dataset;
+    if (button.dataset.cat === 'filter') { toggleCategoryFilter(block, dim, code, label); return; }
+    const previous = JSON.parse(JSON.stringify(block.especificacao));
+    block.drill = [...(block.drill || []), { especificacao: previous, titulo: block.titulo, rotulo: label }];
+    const spec = JSON.parse(JSON.stringify(previous));
+    spec.filtros = [...spec.filtros.filter((f) => f.campo !== dim), { campo: dim, valores: [code], rotulo: label }];
+    spec.linhas = [button.dataset.to]; spec.colunas = []; spec.transformacao = '';
+    spec.visual = { tipo: '', ordenar: '', limite: 0, destaque: previous.visual?.destaque || '' };
+    block.especificacao = spec; block.titulo = ''; block.drillPending = true;
+    enqueue(block); saveDraft();
+  }
+  function drillUp(block) {
+    const previous = block.drill?.pop(); if (!previous) return;
+    block.especificacao = previous.especificacao; block.titulo = previous.titulo;
+    enqueue(block); saveDraft();
+  }
+
   // ---------------------------------------------------------------- menu do bloco
   let menuEl = null;
   function closeMenu() { menuEl?.remove(); menuEl = null; }
   function openMenu(button, block) {
     closeMenu();
-    const spec = block.especificacao; const canTable = spec.visual.tipo !== 'tabela';
     menuEl = document.createElement('div');
     menuEl.className = 'block-menu'; menuEl.setAttribute('role', 'menu'); menuEl.dataset.block = block.id;
+    const widths = `<div class="menu-label">Largura</div><div class="menu-widths">${WIDTHS.map((w) => `<button type="button" data-act="width" data-width="${w}" class="${block.largura === w ? 'on' : ''}">${WIDTH_LABELS[w]}</button>`).join('')}</div>`;
+    if (isText(block)) {
+      menuEl.innerHTML = `<button type="button" data-act="text-edit">Editar texto</button><div class="menu-sep"></div>${widths}<div class="menu-sep"></div><button type="button" data-act="duplicate">Duplicar</button><button type="button" data-act="remove" class="danger">Remover</button>`;
+      placeMenu(button); return;
+    }
+    const spec = block.especificacao; const canTable = spec.visual.tipo !== 'tabela';
     menuEl.innerHTML = `
       ${canTable ? `<button type="button" data-act="toggle-view">${block.vista === 'tabela' ? 'Ver gráfico' : 'Ver tabela'}</button>` : ''}
       <button type="button" data-act="refine">Ajustar com uma frase…</button>
       <button type="button" data-act="edit">Editar nos menus…</button>
-      <button type="button" data-act="spec">Ver especificação</button>
+      <button type="button" data-act="spec">Editar como texto (linguagem simplificada)…</button>
       <div class="menu-sep"></div>
       <div class="menu-label">Largura</div>
       <div class="menu-widths">${WIDTHS.map((w) => `<button type="button" data-act="width" data-width="${w}" class="${block.largura === w ? 'on' : ''}">${WIDTH_LABELS[w]}</button>`).join('')}</div>
@@ -445,6 +661,9 @@
       <button type="button" data-act="csv" ${block.resultado ? '' : 'disabled'}>Baixar CSV</button>
       <button type="button" data-act="duplicate">Duplicar</button>
       <button type="button" data-act="remove" class="danger">Remover</button>`;
+    placeMenu(button);
+  }
+  function placeMenu(button) {
     document.body.append(menuEl);
     const rect = button.getBoundingClientRect();
     const left = Math.min(window.innerWidth - menuEl.offsetWidth - 12, rect.right - menuEl.offsetWidth);
@@ -517,11 +736,24 @@
     const kind = block.vista === 'tabela' ? 'tabela' : spec.visual.tipo;
     if (kind === 'indicador') { body.innerHTML = kpiHtml(result, block); return; }
     if (kind === 'tabela' || !result.linhas.length) { body.innerHTML = tableHtml(result); return; }
+    if (kind === 'mapa') {
+      const uf = spec.recorte.uf;
+      if (!geoCache[uf]) {
+        body.innerHTML = '<div class="skeleton"><span></span><p>Carregando a malha dos municípios (IBGE)…</p></div>';
+        geoRequests[uf] ||= api('studio_geo', { uf }).then((geo) => { geoCache[uf] = geo; }).catch((error) => { geoCache[uf] = { erro: error.message }; });
+        geoRequests[uf].then(() => { if (block.resultado === result && body.isConnected) renderResult(body, block); });
+        return;
+      }
+      body.innerHTML = geoCache[uf].erro ? `<div class="block-error"><strong>Mapa indisponível</strong><p>${escapeHtml(geoCache[uf].erro)}</p></div>${tableHtml(result)}` : mapSvg(result, block, geoCache[uf]);
+      return;
+    }
     const draw = () => {
       const width = Math.max(240, body.clientWidth || 520);
       const tall = block.largura >= 8 ? 270 : 240;
       drawBase = spec.base;
-      body.innerHTML = { linha: lineSvg, barras: barsSvg, barras_horizontais: hbarsSvg, rosca: donutSvg }[kind](result, width, tall, block) + legendHtml(result, kind, block);
+      const draw = { linha: lineSvg, area: (r, w, h, b) => lineSvg(r, w, h, b, true), barras: barsSvg, barras_horizontais: hbarsSvg, rosca: donutSvg,
+        barras_empilhadas: (r, w, h, b) => stackedSvg(r, w, h, b, false), barras_100: (r, w, h, b) => stackedSvg(r, w, h, b, true), combinado: comboSvg }[kind] || barsSvg;
+      body.innerHTML = draw(result, width, tall, block) + legendHtml(result, kind, block);
     };
     draw();
     if (!body._observer) {
@@ -532,6 +764,10 @@
   }
   function legendHtml(result, kind, block) {
     if (kind === 'rosca') return '';
+    if (kind === 'combinado') {
+      const [m0, m1] = result.medidas;
+      return `<div class="legend"><span class="lg"><i style="background:${baseColor()}"></i>${escapeHtml(m0.label)} (barras, eixo esquerdo)</span><span class="lg line"><i style="background:#e08a2c"></i>${escapeHtml(m1.label)} (linha, eixo direito)</span>${result.meta?.valor ? `<span class="lg goal"><i></i>Meta ${result.meta.valor}%</span>` : ''}</div>`;
+    }
     const series = seriesOf(result); const colDim = result.dimensoes.colunas;
     const selected = colDim ? selectedCode(block, colDim) : null;
     const goal = result.meta?.valor ? `<span class="lg goal"><i></i>Meta ${result.meta.valor}%</span>` : '';
@@ -566,7 +802,7 @@
     const y = y0 + h - (h * result.meta.valor) / max;
     return `<line x1="${x0}" x2="${x1}" y1="${y}" y2="${y}" class="goal-line"/><rect x="${x0 + 4}" y="${y - 15}" width="52" height="13" rx="3" class="goal-tag"/><text x="${x0 + 30}" y="${y - 5.5}" class="goal-text" text-anchor="middle">meta ${result.meta.valor}%</text>`;
   }
-  function lineSvg(result, width, H, block) {
+  function lineSvg(result, width, H, block, area = false) {
     const series = seriesOf(result); const labels = result.linhas.map((r) => result.rotulos.linhas[r]);
     const top = 18, left = 48, right = 18, bottom = 26; const h = H - top - bottom; const w = width - left - right;
     const max = axisMax(result, series); const n = labels.length; const fmtv = measureFmt(result); const unit = result.medidas[0].unit;
@@ -582,11 +818,19 @@
     }
     svg += gridLines(left, width - right, top, h, max, unit) + goalLine(result, left, width - right, top, h, max);
     const step = Math.ceil(n / Math.max(1, Math.floor(w / 46)));
-    labels.forEach((label, i) => { if (i % step === 0) svg += `<text x="${x(i)}" y="${H - 8}" class="tick ${selected && selected !== result.linhas[i] ? 'dim' : ''}" text-anchor="middle">${escapeHtml(String(label).slice(0, 3).toLowerCase())}</text>`; });
+    const axisLabel = (label) => (rowDim === 'mes' ? String(label).slice(0, 3).toLowerCase() : String(label).replace(/^SE\s*/, '').slice(0, 8));
+    labels.forEach((label, i) => { if (i % step === 0) svg += `<text x="${x(i)}" y="${H - 8}" class="tick ${selected && selected !== result.linhas[i] ? 'dim' : ''}" text-anchor="middle">${escapeHtml(axisLabel(label))}</text>`; });
+    if (rowDim === 'semana') svg += `<text x="${width - right}" y="${H - 8 + 0}" class="tick" text-anchor="end" dy="-12">SE</text>`;
     if (selected) { const si = result.linhas.indexOf(selected); if (si >= 0) svg += `<line x1="${x(si)}" x2="${x(si)}" y1="${top}" y2="${top + h}" class="sel-line"/>`; }
     for (const s of series) {
       let path = ''; let pen = false;
       s.values.forEach((v, i) => { if (v === null) { pen = false; return; } path += `${pen ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`; pen = true; });
+      if (area) {
+        // Área: preenche cada trecho contínuo até a base do gráfico.
+        let run = [];
+        const flush = () => { if (run.length > 1) svg += `<path d="M${x(run[0])},${top + h}${run.map((i) => `L${x(i).toFixed(1)},${y(s.values[i]).toFixed(1)}`).join('')}L${x(run[run.length - 1])},${top + h}Z" fill="${s.color}" opacity="${series.length > 1 ? 0.12 : 0.18}"/>`; run = []; };
+        s.values.forEach((v, i) => { if (v === null) flush(); else run.push(i); }); flush();
+      }
       svg += `<path d="${path}" fill="none" stroke="${s.color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`;
     }
     // Pontos clicáveis: filtram o painel pelo mês.
@@ -627,6 +871,77 @@
       svg += `<text x="${cx}" y="${H - 14}" class="tick ${selRow && selRow !== rowCode ? 'dim' : ''}" text-anchor="middle"><title>${escapeHtml(label)}</title>${escapeHtml(short)}</text>`;
     });
     return svg + goalLine(result, left, width - right, top, h, max) + '</svg>';
+  }
+  const geoCache = {}; const geoRequests = {};
+  function mapSvg(result, block, geo) {
+    const map = cellMap(result); const m = result.medidas[0]; const color = baseColor();
+    const values = {}; for (const code of result.linhas) { const v = (map.get(`${code}|`) || {})[m.id]; if (typeof v === 'number') values[code] = v; }
+    const nums = Object.values(values); const lo = Math.min(...nums); const hi = Math.max(...nums);
+    const sel = selectedCode(block, 'municipio'); const main = result.especificacao.recorte.municipio;
+    const fill = (v) => (typeof v !== 'number' ? '#eef1f3' : `color-mix(in srgb, ${color} ${Math.round(10 + (hi > lo ? (v - lo) / (hi - lo) : 0.5) * 82)}%, #f6f3fa)`);
+    let paths = '';
+    for (const [code, d] of Object.entries(geo.municipios)) {
+      const v = values[code]; const name = result.rotulos.linhas[code] || code;
+      const dim = sel && sel !== code;
+      paths += `<path d="${d}" style="fill:${fill(v)}" class="town hit ${dim ? 'dim' : ''} ${code === main ? 'main' : ''} ${code === sel ? 'sel' : ''}" data-dim="municipio" data-code="${escapeHtml(code)}" data-label="${escapeHtml(name)}"><title>${escapeHtml(name)} · ${escapeHtml(m.label)}: ${fmt(v ?? null, m.decimals, m.unit)}</title></path>`;
+    }
+    const ranked = Object.entries(values).sort((a, b) => b[1] - a[1]);
+    const item = ([code, v]) => `<li data-dim="municipio" data-code="${escapeHtml(code)}" data-label="${escapeHtml(result.rotulos.linhas[code] || code)}"><span>${escapeHtml(result.rotulos.linhas[code] || code)}</span><b>${fmt(v, m.decimals, m.unit)}</b></li>`;
+    return `<div class="map-wrap"><svg class="chart map" viewBox="-6 -6 ${geo.largura + 12} ${geo.altura + 12}" role="img" aria-label="Mapa por município">${paths}</svg>
+      <div class="map-side"><div class="map-legend"><span>${fmt(lo, m.decimals, m.unit)}</span><i style="background:linear-gradient(90deg, color-mix(in srgb, ${color} 10%, #f6f3fa), ${color})"></i><span>${fmt(hi, m.decimals, m.unit)}</span></div>
+        <p class="map-note"><i></i>sem dado · contorno escuro: ${escapeHtml(result.especificacao.recorte.municipio_nome || 'município do painel')}</p>
+        <h5>Maiores</h5><ol class="map-rank">${ranked.slice(0, 5).map(item).join('')}</ol>
+        <h5>Menores</h5><ol class="map-rank">${ranked.slice(-5).reverse().map(item).join('')}</ol>
+        <p class="map-note">${escapeHtml(geo.fonte || '')}</p></div></div>`;
+  }
+  function stackedSvg(result, width, H, block, percent) {
+    const series = seriesOf(result); const labels = result.linhas.map((r) => result.rotulos.linhas[r]); const fmtv = measureFmt(result);
+    const top = 16, left = 48, right = 10, bottom = 34; const h = H - top - bottom; const w = width - left - right;
+    const totals = result.linhas.map((_, i) => series.reduce((a, s) => a + (s.values[i] || 0), 0));
+    const max = percent ? 100 : niceMax(Math.max(1, ...totals) * 1.05);
+    const n = labels.length; const band = w / n; const bw = Math.min(64, band * 0.62);
+    const rowDim = result.dimensoes.linhas; const colDim = result.dimensoes.colunas;
+    const selRow = selectedCode(block, rowDim); const selCol = colDim ? selectedCode(block, colDim) : null;
+    let svg = `<svg class="chart" viewBox="0 0 ${width} ${H}" role="img" aria-label="Barras empilhadas">${gridLines(left, width - right, top, h, max, percent ? '%' : result.medidas[0].unit)}`;
+    labels.forEach((label, i) => {
+      const cx = left + band * i + band / 2; let acc = 0; const rowCode = result.linhas[i];
+      series.forEach((s) => {
+        const raw = s.values[i] || 0; if (!raw) return;
+        const v = percent ? (totals[i] ? (100 * raw) / totals[i] : 0) : raw;
+        const bh = (h * v) / max; const by = top + h - (h * (acc + v)) / max; acc += v;
+        const dim = (selRow && selRow !== rowCode) || (selCol && selCol !== s.key);
+        svg += `<rect x="${cx - bw / 2}" y="${by}" width="${bw}" height="${Math.max(0.5, bh - 1)}" fill="${s.color}" class="hit ${dim ? 'dim' : ''}" data-dim="${escapeHtml(colDim)}" data-code="${escapeHtml(s.key)}" data-label="${escapeHtml(s.name)}"><title>${escapeHtml(label)} · ${escapeHtml(s.name)}: ${fmtv(raw)}${percent ? ` (${fmt(v, 1)}%)` : ''}</title></rect>`;
+        if (bh > 16 && bw > 30) svg += `<text x="${cx}" y="${by + bh / 2 + 3.5}" class="val in" text-anchor="middle">${percent ? `${fmt(v, 0)}%` : compact(raw)}</text>`;
+      });
+      if (!percent && totals[i]) svg += `<text x="${cx}" y="${top + h - (h * totals[i]) / max - 5}" class="val" text-anchor="middle">${compact(totals[i])}</text>`;
+      const maxChars = Math.max(4, Math.floor(band / 6.4));
+      svg += `<text x="${cx}" y="${H - 14}" class="tick hit-label ${selRow && selRow !== rowCode ? 'dim' : ''}" text-anchor="middle" data-dim="${escapeHtml(rowDim)}" data-code="${escapeHtml(rowCode)}" data-label="${escapeHtml(label)}"><title>${escapeHtml(label)}</title>${escapeHtml(String(label).length > maxChars ? String(label).slice(0, maxChars - 1) + '…' : label)}</text>`;
+    });
+    return svg + '</svg>';
+  }
+  function comboSvg(result, width, H, block) {
+    const map = cellMap(result); const [m0, m1] = result.medidas; const labels = result.linhas.map((r) => result.rotulos.linhas[r]);
+    const v0 = result.linhas.map((r) => (map.get(`${r}|`) || {})[m0.id] ?? null); const v1 = result.linhas.map((r) => (map.get(`${r}|`) || {})[m1.id] ?? null);
+    const top = 18, left = 48, right = 48, bottom = 34; const h = H - top - bottom; const w = width - left - right;
+    const max0 = niceMax(Math.max(1, ...v0.filter((v) => v !== null)) * 1.08);
+    let max1 = Math.max(1, ...v1.filter((v) => v !== null)); if (result.meta?.valor && m1.unit === '%') max1 = Math.max(max1, result.meta.valor * 1.08); max1 = niceMax(max1 * 1.05);
+    const n = labels.length; const band = w / n; const bw = Math.min(46, band * 0.55);
+    const x = (i) => left + band * i + band / 2; const y1 = (v) => top + h - (h * v) / max1;
+    const rowDim = result.dimensoes.linhas; const sel = selectedCode(block, rowDim);
+    let svg = `<svg class="chart" viewBox="0 0 ${width} ${H}" role="img" aria-label="Barras e linha">${gridLines(left, width - right, top, h, max0, m0.unit)}`;
+    for (let i = 0; i <= 4; i += 1) svg += `<text x="${width - right + 7}" y="${top + h - (h * i) / 4 + 3}" class="tick" text-anchor="start">${compact((max1 * i) / 4, m1.unit)}</text>`;
+    if (result.meta?.valor && m1.unit === '%') { const gy = y1(result.meta.valor); svg += `<line x1="${left}" x2="${width - right}" y1="${gy}" y2="${gy}" class="goal-line"/>`; }
+    labels.forEach((label, i) => {
+      const v = v0[i]; const code = result.linhas[i]; const dim = sel && sel !== code;
+      if (v !== null) { const bh = (h * v) / max0; svg += `<rect x="${x(i) - bw / 2}" y="${top + h - bh}" width="${bw}" height="${bh}" rx="3" fill="${baseColor()}" opacity=".85" class="hit ${dim ? 'dim' : ''}" data-dim="${escapeHtml(rowDim)}" data-code="${escapeHtml(code)}" data-label="${escapeHtml(label)}"><title>${escapeHtml(label)} · ${escapeHtml(m0.label)}: ${fmt(v, m0.decimals, m0.unit)}</title></rect>`; }
+      const maxChars = Math.max(4, Math.floor(band / 6.4));
+      svg += `<text x="${x(i)}" y="${H - 14}" class="tick ${dim ? 'dim' : ''}" text-anchor="middle">${escapeHtml(String(label).length > maxChars ? String(label).slice(0, maxChars - 1) + '…' : label)}</text>`;
+    });
+    let path = ''; let pen = false;
+    v1.forEach((v, i) => { if (v === null) { pen = false; return; } path += `${pen ? 'L' : 'M'}${x(i).toFixed(1)},${y1(v).toFixed(1)}`; pen = true; });
+    svg += `<path d="${path}" fill="none" stroke="#e08a2c" stroke-width="2.6" stroke-linejoin="round"/>`;
+    v1.forEach((v, i) => { if (v !== null) svg += `<circle cx="${x(i)}" cy="${y1(v)}" r="3.6" fill="#fff" stroke="#e08a2c" stroke-width="2"><title>${escapeHtml(labels[i])} · ${escapeHtml(m1.label)}: ${fmt(v, m1.decimals, m1.unit)}</title></circle><text x="${x(i)}" y="${y1(v) - 8}" class="val" text-anchor="middle">${compact(v, m1.unit)}</text>`; });
+    return svg + '</svg>';
   }
   function hbarsSvg(result, width, _H, block) {
     const series = seriesOf(result); const labels = result.linhas.map((r) => result.rotulos.linhas[r]); const fmtv = measureFmt(result);
@@ -695,7 +1010,7 @@
     const comp = result.componentes?.[m.id];
     let sub = '';
     if (comp) sub = `${fmt(comp.num)} ${comp.rotulo_num} ÷ ${fmt(comp.den)} ${comp.rotulo_den}`;
-    else if (!m.unit) sub = `${result.base?.unidade_contagem || ''} em ${result.meses_publicados.length} ${result.meses_publicados.length === 1 ? 'mês' : 'meses'}`;
+    else if (!m.unit) sub = `${m.label.toLowerCase()} · ${monthRange(result.meses_publicados)}/${result.especificacao.recorte.ano}`;
     const gaps = result.meses_incompletos || [];
     const gapNote = gaps.length ? `<small class="kpi-gap">sem ${monthRange(gaps)}: SINASC incompleto</small>` : '';
     let goal = '';
@@ -707,6 +1022,15 @@
   }
   function tableHtml(result) {
     const map = cellMap(result); const measures = result.medidas; const dims = result.dimensoes;
+    const highlight = result.especificacao.visual?.destaque || '';
+    const ranges = {};
+    if (highlight === 'calor') for (const m of measures) { const vals = result.celulas.map((c) => c.valores[m.id]).filter((v) => typeof v === 'number'); ranges[m.id] = [Math.min(...vals), Math.max(...vals)]; }
+    const cellStyle = (m, v) => {
+      if (typeof v !== 'number') return '';
+      if (highlight === 'meta' && result.meta?.valor && m.unit === '%') return ` class="${v >= result.meta.valor ? 'hl-ok' : 'hl-low'}"`;
+      if (highlight === 'calor' && ranges[m.id]) { const [lo, hi] = ranges[m.id]; const a = hi > lo ? (v - lo) / (hi - lo) : 0.5; return ` style="background:color-mix(in srgb, ${baseColor()} ${Math.round(6 + a * 46)}%, #fff);${a > 0.62 ? 'color:#fff;' : ''}"`; }
+      return '';
+    };
     const cols = dims.colunas ? result.colunas : [''];
     const showRowTotal = dims.colunas && measures.some((m) => m.id === 'doses' || m.id === 'pct_fora');
     const head1 = dims.colunas ? `<tr><th rowspan="2">${escapeHtml(dims.rotulo_linhas)}</th>${cols.map((c, i) => `<th colspan="${measures.length}"><i class="sw" style="background:${colorFor(dims.colunas, c, i)}"></i>${escapeHtml(result.rotulos.colunas[c])}</th>`).join('')}${showRowTotal ? `<th colspan="${measures.length}">Total</th>` : ''}</tr>` : '';
@@ -715,7 +1039,7 @@
       const label = dims.linhas ? result.rotulos.linhas[row] : 'Total';
       const detail = result.detalhes?.[row];
       const gap = dims.linhas === 'mes' && result.meses_incompletos?.includes(Number(row));
-      const cells = cols.map((col) => measures.map((m) => `<td>${fmt((map.get(`${row}|${col}`) || {})[m.id], m.decimals, m.unit)}</td>`).join('')).join('');
+      const cells = cols.map((col) => measures.map((m) => { const v = (map.get(`${row}|${col}`) || {})[m.id]; return `<td${cellStyle(m, v)}>${fmt(v, m.decimals, m.unit)}</td>`; }).join('')).join('');
       const totals = showRowTotal ? measures.map((m) => `<td class="tot">${fmt(result.totais_linha?.[row]?.[m.id], m.decimals, m.unit)}</td>`).join('') : '';
       return `<tr class="${gap ? 'gap' : ''}"><th scope="row" ${dims.linhas ? `data-dim="${escapeHtml(dims.linhas)}" data-code="${escapeHtml(row)}" data-label="${escapeHtml(label)}"` : ''}>${escapeHtml(label)}${gap ? ' <small class="gap-tag">SINASC incompleto</small>' : ''}${detail ? `<small>${escapeHtml(detail)}</small>` : ''}</th>${cells}${totals}</tr>`;
     }).join('');
@@ -782,6 +1106,7 @@
         <div><h4>Cálculo sobre a medida</h4><select name="transformacao">${c.transformacoes.map((t) => `<option value="${t.id}" ${(spec.transformacao || '') === t.id ? 'selected' : ''}>${escapeHtml(t.rotulo)}</option>`).join('')}</select>
           <p class="ed-hint">% do total e acumulado valem para contagens; variação e acumulado pedem linhas por mês.</p></div>
         <div><h4>Visual</h4><select name="visual">${c.visuais.map((v) => `<option value="${v.id}" ${spec.visual.tipo === v.id ? 'selected' : ''}>${escapeHtml(v.rotulo)}</option>`).join('')}</select>
+          <h4>Destaque na tabela</h4><select name="destaque">${(c.destaques || []).map((d) => `<option value="${d.id}" ${(spec.visual.destaque || '') === d.id ? 'selected' : ''}>${escapeHtml(d.rotulo)}</option>`).join('')}</select>
           <h4>Ordem e limite</h4><div class="inline"><select name="ordenar"><option value="">natural</option><option value="desc" ${spec.visual.ordenar === 'desc' ? 'selected' : ''}>maiores primeiro</option><option value="asc" ${spec.visual.ordenar === 'asc' ? 'selected' : ''}>menores primeiro</option></select><input type="number" name="limite" min="0" max="50" value="${spec.visual.limite || 0}" title="0 = todas"></div></div>
       </section>
       <section class="ed-filters"><h3>Filtros</h3><div class="ed-filter-grid">${filterHtml}</div></section>`;
@@ -813,7 +1138,7 @@
     const linhas = form.querySelector('[name="linhas"]').value; const colunas = form.querySelector('[name="colunas"]').value;
     return { versao_spec: 1, base: baseId, recorte: JSON.parse(el.editorBody.dataset.recorte), linhas: linhas ? [linhas] : [], colunas: colunas ? [colunas] : [], medidas: get('medidas'), filtros,
       transformacao: form.querySelector('[name="transformacao"]').value,
-      visual: { tipo: form.querySelector('[name="visual"]').value, ordenar: form.querySelector('[name="ordenar"]').value, limite: Number(form.querySelector('[name="limite"]').value || 0) } };
+      visual: { tipo: form.querySelector('[name="visual"]').value, ordenar: form.querySelector('[name="ordenar"]').value, limite: Number(form.querySelector('[name="limite"]').value || 0), destaque: form.querySelector('[name="destaque"]')?.value || '' } };
   }
   async function applyEditor() {
     const spec = readEditor();
@@ -822,7 +1147,7 @@
       const blockId = state.editing?.blockId;
       let block = blockId ? state.panel.blocos.find((b) => b.id === blockId) : null;
       const result = await runSpec(spec, () => { apply.textContent = 'Calculando…'; }, block ? panelFiltersFor(block) : state.panelFilters.map(({ campo, valores, rotulo }) => ({ campo, valores, rotulo })));
-      if (block) Object.assign(block, { especificacao: result.especificacao, titulo: result.titulo, resultado: result, erro: null, proprio: !sameRecorte(result.especificacao.recorte, state.panel.recorte) });
+      if (block) Object.assign(block, { especificacao: result.especificacao, titulo: result.titulo, resultado: result, erro: null, proprio: !sameRecorte(result.especificacao.recorte, state.panel.recorte), compararProprio: ownCompare(result.especificacao) });
       else { block = { id: uid(), especificacao: result.especificacao, titulo: result.titulo, pedido: '', largura: defaultWidth(result.especificacao), resultado: result, vista: 'grafico', proprio: false }; state.panel.blocos.push(block); }
       el.editorDialog.close(); renderBlocks(); saveDraft(); closeInterpretation();
     } catch (error) {
@@ -863,23 +1188,49 @@
       el.listBody.innerHTML = data.paineis.length ? `<ul class="panel-list">${data.paineis.map((p) => `<li><button type="button" data-open-panel="${escapeHtml(p.id)}"><strong>${escapeHtml(p.nome)}</strong><span>${p.blocos} blocos · ${escapeHtml(p.recorte?.municipio_nome || '')} · ${escapeHtml(periodText(p.recorte || { meses: [] }))} · ${new Date(p.atualizado_em * 1000).toLocaleString('pt-BR')}</span></button><button type="button" class="del" data-del-panel="${escapeHtml(p.id)}" title="Excluir painel">×</button></li>`).join('')}</ul>` : '<p class="muted">Nenhum painel salvo ainda.</p>';
     } catch (error) { el.listBody.innerHTML = `<p class="interp-error">${escapeHtml(error.message)}</p>`; }
   }
-  async function openPanel(id) {
-    try {
-      const { painel } = await api('studio_panel_get', { id });
-      state.panelFilters = []; renderPanelFilters();
-      state.panel = { id: painel.id, nome: painel.nome, recorte: painel.recorte, blocos: painel.blocos.map((b) => ({ ...b, vista: 'grafico', proprio: !sameRecorte(b.especificacao.recorte, painel.recorte) })) };
-      el.panelName.value = painel.nome;
+  async function loadPanelData(painel, id = null) {
+    state.panelFilters = (painel.filtros || []).map((f) => ({ ...f, fixo: true, origem: 'painel', base: f.base || state.base }));
+    renderPanelFilters();
+    state.panel = { id, nome: painel.nome || 'Painel importado', recorte: painel.recorte, blocos: (painel.blocos || []).map((b) => (isText(b) ? { ...b } : { ...b, especificacao: { base: 'pni-residentes', transformacao: '', ...b.especificacao }, vista: 'grafico', proprio: !sameRecorte(b.especificacao.recorte, painel.recorte) })) };
+    el.panelName.value = state.panel.nome;
+    if (painel.recorte) {
       if (el.uf.value !== painel.recorte.uf) { el.uf.value = painel.recorte.uf; await loadMunicipalities(painel.recorte.uf, painel.recorte.municipio); }
       el.mun.value = painel.recorte.municipio; el.ano.value = String(painel.recorte.ano);
       buildMonthPop(painel.recorte.meses, state.catalog?.meses_publicados || null); updateMonthToggle();
-      el.listDialog.close(); el.blocks.innerHTML = ''; renderBlocks(); state.panel.blocos.forEach(enqueue); saveDraft();
+    }
+    if (el.listDialog.open) el.listDialog.close();
+    el.blocks.innerHTML = ''; renderBlocks(); state.panel.blocos.forEach(enqueue); saveDraft();
+  }
+  async function openPanel(id) {
+    try {
+      const { painel } = await api('studio_panel_get', { id });
+      await loadPanelData(painel, painel.id);
       toast(`Painel “${painel.nome}” aberto.`);
     } catch (error) { toast(error.message); }
+  }
+  function exportPanel() {
+    const data = { formato: 'tabulastudio-painel', versao: 1, exportado_em: new Date().toISOString(), nome: el.panelName.value.trim() || 'Painel', recorte: state.panel.recorte, blocos: state.panel.blocos.map(stripBlock), filtros: fixedFilters() };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const link = document.createElement('a'); link.href = URL.createObjectURL(blob);
+    link.download = `${(data.nome).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'painel'}.tabulastudio.json`;
+    document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+    toast('Arquivo do painel baixado. Quem receber pode importar no próprio TabulaStudio.');
+  }
+  async function importPanel(file) {
+    try {
+      if (file.size > 2 * 1024 * 1024) throw new Error('O arquivo é grande demais para um painel.');
+      const data = JSON.parse(await file.text());
+      if (data?.formato !== 'tabulastudio-painel' || !Array.isArray(data.blocos)) throw new Error('Este arquivo não é um painel do TabulaStudio.');
+      if (state.panel.blocos.length && !confirm('Substituir o painel atual pelo painel importado?')) return;
+      await loadPanelData(data, null);
+      toast(`Painel “${data.nome}” importado. Clique em Salvar para guardá-lo na biblioteca.`);
+    } catch (error) { toast(error.message.startsWith('Unexpected') ? 'O arquivo não é um JSON válido.' : error.message); }
   }
   async function savePanel() {
     state.panel.nome = el.panelName.value.trim() || 'Painel sem nome';
     try {
-      const { painel } = await api('studio_panel_save', { painel: { id: state.panel.id, nome: state.panel.nome, recorte: state.panel.recorte, blocos: state.panel.blocos.map((b) => ({ id: b.id, especificacao: b.especificacao, titulo: b.titulo, pedido: b.pedido, largura: b.largura })) } });
+      const { painel } = await api('studio_panel_save', { painel: { id: state.panel.id, nome: state.panel.nome, recorte: state.panel.recorte, filtros: fixedFilters(),
+        blocos: state.panel.blocos.map((b) => (isText(b) ? { id: b.id, tipo: 'texto', titulo: b.titulo, texto: b.texto, largura: b.largura } : { id: b.id, especificacao: b.especificacao, titulo: b.titulo, pedido: b.pedido, largura: b.largura })) } });
       state.panel.id = painel.id; saveDraft(); toast('Painel salvo na biblioteca local.');
     } catch (error) { toast(error.message); }
   }
@@ -889,10 +1240,48 @@
     state.panelFilters = []; renderPanelFilters(); setRefining(null); closeInterpretation();
     el.panelName.value = state.panel.nome; renderBlocks(); saveDraft();
   }
+  let specTarget = null;  // bloco sendo editado como texto (null = novo bloco)
   function showSpec(block) {
-    el.specDsl.textContent = block.resultado?.dsl || '(calculando…)';
-    el.specJson.textContent = JSON.stringify(block.especificacao, null, 2);
+    specTarget = block?.id || null;
+    const catalog = state.catalog;
+    const template = `# Uma linha por item. Palavras: base, local, período, linhas, colunas, medidas, cálculo, filtro, visual.\nlinhas    Mês\nmedidas   ${catalog?.medidas.find((m) => m.tipo === 'soma')?.rotulo || ''}\nvisual    linha`;
+    el.specDsl.value = block ? (block.resultado?.dsl || '') : template;
+    el.specJson.textContent = block ? JSON.stringify(block.especificacao, null, 2) : '(o JSON aparece depois de aplicar)';
+    el.specTitle.textContent = block ? 'Especificação do bloco' : 'Novo bloco em linguagem simplificada';
+    el.specError.textContent = '';
     el.specDialog.showModal();
+    el.specDsl.focus();
+  }
+  async function applySpecText() {
+    const block = specTarget ? state.panel.blocos.find((b) => b.id === specTarget) : null;
+    const button = $('specApply'); button.disabled = true; el.specError.textContent = '';
+    try {
+      const current = block?.especificacao || blankSpec();
+      const data = await api('studio_parse_dsl', { texto: el.specDsl.value, especificacao: current, base: current.base, recorte: current.recorte });
+      const spec = data.especificacao;
+      if (block) { Object.assign(block, { especificacao: spec, titulo: data.titulo, proprio: !sameRecorte(spec.recorte, state.panel.recorte), compararProprio: ownCompare(spec) }); enqueue(block); renderBlocks(); }
+      else { const created = { id: uid(), especificacao: spec, titulo: data.titulo, pedido: '', largura: defaultWidth(spec), vista: 'grafico', proprio: !sameRecorte(spec.recorte, state.panel.recorte), compararProprio: ownCompare(spec) }; state.panel.blocos.push(created); renderBlocks(); enqueue(created); }
+      saveDraft(); el.specDialog.close();
+      if (data.notas?.length) toast(data.notas[0]);
+    } catch (error) { el.specError.textContent = error.message; }
+    finally { button.disabled = false; }
+  }
+  function addTextBlock() {
+    const block = { id: uid(), tipo: 'texto', titulo: 'Nova seção', texto: '', largura: 12, editando: true };
+    state.panel.blocos.push(block); renderBlocks(); saveDraft();
+    document.getElementById(`b-${block.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  // Menu "Mais" do painel
+  let panelMenuEl = null;
+  function closePanelMenu() { panelMenuEl?.remove(); panelMenuEl = null; }
+  function openPanelMenu(button) {
+    closePanelMenu();
+    panelMenuEl = document.createElement('div'); panelMenuEl.className = 'block-menu';
+    panelMenuEl.innerHTML = `<button type="button" data-panel-act="print">Imprimir / salvar em PDF</button><button type="button" data-panel-act="export">Exportar arquivo do painel</button><button type="button" data-panel-act="import">Importar arquivo de painel…</button>`;
+    document.body.append(panelMenuEl);
+    const rect = button.getBoundingClientRect();
+    panelMenuEl.style.left = `${Math.max(12, Math.min(window.innerWidth - 260, rect.right - 240))}px`;
+    panelMenuEl.style.top = `${rect.bottom + window.scrollY + 4}px`;
   }
 
   // ---------------------------------------------------------------- eventos
@@ -903,19 +1292,33 @@
     const category = event.target.closest('.block [data-code]');
     if (category && category.dataset.dim) {
       const node = category.closest('.block'); const block = state.panel.blocos.find((b) => b.id === node.dataset.id);
-      if (block) toggleCategoryFilter(block, category.dataset.dim, category.dataset.code, category.dataset.label);
+      if (block) openCategoryMenu(event, block, category.dataset.dim, category.dataset.code, category.dataset.label);
       return;
     }
+    if (target0(event)?.dataset.cat) { handleCategoryAction(target0(event)); return; }
+    if (!event.target.closest('.cat-menu')) closeCategoryMenu();
     const target = event.target.closest('button');
     if (!event.target.closest('.block-menu') && !target?.dataset.act?.startsWith('menu')) closeMenu();
+    if (!event.target.closest('.slicer') && !target?.dataset.pfAdd) closeSlicer();
+    if (!target?.dataset.panelAct && target?.id !== 'panelMore') closePanelMenu();
     if (!target) return;
+    if (target.dataset.panelAct) {
+      const act = target.dataset.panelAct; closePanelMenu();
+      if (act === 'print') window.print();
+      if (act === 'export') exportPanel();
+      if (act === 'import') $('importFile').click();
+      return;
+    }
+    if (target.dataset.pfAdd) { if (slicerEl) closeSlicer(); else openSlicer(target); return; }
+    if (target.dataset.slicer) { if (target.dataset.slicer === 'apply') applySlicer(); else closeSlicer(); return; }
     if (target.dataset.suggest) { el.askInput.value = target.dataset.suggest; interpret(target.dataset.suggest); return; }
     if (target.dataset.template) { useTemplate(target.dataset.template); return; }
     if (target.dataset.openPanel) { openPanel(target.dataset.openPanel); return; }
     if (target.dataset.delPanel) { if (confirm('Excluir este painel salvo? Esta ação não pode ser desfeita.')) api('studio_panel_delete', { id: target.dataset.delPanel }).then(showPanelsDialog).catch((e) => toast(e.message)); return; }
     if (target.dataset.pfRemove !== undefined) {
       const removed = state.panelFilters.splice(Number(target.dataset.pfRemove), 1)[0]; renderPanelFilters();
-      state.panel.blocos.forEach((b) => { if (b.id === removed?.origem) { const n = document.getElementById(`b-${b.id}`); if (n && b.resultado) drawBlock(n, b); } else enqueue(b); });
+      refreshAfterFilters(removed?.origem);
+      if (removed?.fixo) saveDraft();
       return;
     }
     if (target.dataset.pfClear) { clearPanelFilters(); return; }
@@ -937,12 +1340,16 @@
     else if (act === 'refine') { setRefining(block.id); window.scrollTo({ top: el.askForm.getBoundingClientRect().top + window.scrollY - 90, behavior: 'smooth' }); }
     else if (act === 'spec') showSpec(block);
     else if (act === 'csv') downloadCsv(block);
-    else if (act === 'duplicate') { const copy = { ...stripBlock(block), id: uid(), especificacao: JSON.parse(JSON.stringify(block.especificacao)), resultado: block.resultado }; state.panel.blocos.splice(state.panel.blocos.indexOf(block) + 1, 0, copy); renderBlocks(); saveDraft(); }
+    else if (act === 'duplicate') { const copy = isText(block) ? { ...stripBlock(block), id: uid() } : { ...stripBlock(block), id: uid(), especificacao: JSON.parse(JSON.stringify(block.especificacao)), resultado: block.resultado }; state.panel.blocos.splice(state.panel.blocos.indexOf(block) + 1, 0, copy); renderBlocks(); saveDraft(); }
+    else if (act === 'text-edit') { block.editando = true; drawBlock(node, block); }
+    else if (act === 'text-cancel') { block.editando = false; drawBlock(node, block); }
+    else if (act === 'text-save') { block.titulo = node.querySelector('.text-title').value.trim(); block.texto = node.querySelector('.text-input').value; block.editando = false; drawBlock(node, block); saveDraft(); }
     else if (act === 'retry' && node) enqueue(block);
+    else if (act === 'drill-up') drillUp(block);
   });
   function clearPanelFilters() {
-    if (!state.panelFilters.length) return;
-    state.panelFilters = []; renderPanelFilters(); state.panel.blocos.forEach(enqueue);
+    if (!state.panelFilters.some((f) => !f.fixo)) return;
+    state.panelFilters = state.panelFilters.filter((f) => f.fixo); renderPanelFilters(); refreshAfterFilters();
   }
   el.editorForm.addEventListener('submit', (event) => { if (event.submitter?.value === 'apply') { event.preventDefault(); applyEditor(); } });
   el.editorForm.addEventListener('input', (event) => {
@@ -954,12 +1361,41 @@
   $('openPanels').addEventListener('click', showPanelsDialog);
   $('savePanel').addEventListener('click', savePanel);
   $('newPanel').addEventListener('click', newPanel);
-  $('printPanel').addEventListener('click', () => window.print());
+  $('panelMore').addEventListener('click', (event) => { if (panelMenuEl) closePanelMenu(); else openPanelMenu(event.currentTarget); });
+  $('undoPanel').addEventListener('click', undo);
+  $('redoPanel').addEventListener('click', redo);
+  $('addTextBlock').addEventListener('click', addTextBlock);
+  $('writeSpec').addEventListener('click', () => showSpec(null));
+  $('specApply').addEventListener('click', applySpecText);
+  $('importFile').addEventListener('change', (event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) importPanel(file); });
   el.panelName.addEventListener('change', () => { state.panel.nome = el.panelName.value; saveDraft(); });
   el.baseSelect.addEventListener('change', () => changeBase(el.baseSelect.value));
-  el.uf.addEventListener('change', async () => { await loadMunicipalities(el.uf.value, ''); await refreshCatalog(); applyRecorteChange(); });
-  el.mun.addEventListener('change', async () => { await refreshCatalog(); applyRecorteChange(); });
+  el.uf.addEventListener('change', async () => { await loadMunicipalities(el.uf.value, ''); state.compare = []; updateCompareToggle(); await refreshCatalog(); applyRecorteChange(); });
+  el.mun.addEventListener('change', async () => { updateCompareToggle(); await refreshCatalog(); applyRecorteChange(); });
   el.ano.addEventListener('change', async () => { await refreshCatalog(); applyRecorteChange(); });
+  el.compareToggle.addEventListener('click', () => { const open = el.comparePop.hidden; if (open) buildComparePop(); el.comparePop.hidden = !open; el.compareToggle.setAttribute('aria-expanded', String(open)); });
+  el.comparePop.addEventListener('input', (event) => {
+    if (event.target.classList.contains('compare-search')) {
+      const q = event.target.value.trim().toLowerCase();
+      el.comparePop.querySelectorAll('.compare-list .opt').forEach((opt) => { opt.hidden = q && !opt.dataset.text.includes(q); });
+    }
+  });
+  el.comparePop.addEventListener('change', (event) => {
+    if (event.target.value === 'uf' && event.target.checked) el.comparePop.querySelectorAll('.compare-list input').forEach((i) => { i.checked = false; });
+    else if (event.target.closest('.compare-list')) {
+      el.comparePop.querySelector('.uf-all input').checked = false;
+      const picked = el.comparePop.querySelectorAll('.compare-list input:checked');
+      if (picked.length > 10) { event.target.checked = false; toast('Escolha até 10 municípios para comparar (ou a UF inteira, no SINASC).'); }
+    }
+  });
+  el.comparePop.addEventListener('click', (event) => {
+    const q = event.target.dataset?.cq; if (!q) return;
+    if (q === 'clear') { el.comparePop.querySelectorAll('.compare-list input, .uf-all input').forEach((i) => { i.checked = false; }); el.comparePop.querySelector('.include-main input').checked = true; return; }
+    state.compare = el.comparePop.querySelector('.uf-all input').checked ? 'uf' : [...el.comparePop.querySelectorAll('.compare-list input:checked')].map((i) => i.value);
+    state.compareIncludeMain = el.comparePop.querySelector('.include-main input').checked;
+    if (state.compareIncludeMain === false && state.compare !== 'uf' && state.compare.length < 2) toast('Sem o município do painel, escolha pelo menos 2 municípios para comparar.');
+    el.comparePop.hidden = true; updateCompareToggle(); applyRecorteChange();
+  });
   el.monthToggle.addEventListener('click', () => { const open = el.monthPop.hidden; el.monthPop.hidden = !open; el.monthToggle.setAttribute('aria-expanded', String(open)); });
   el.monthPop.addEventListener('change', updateMonthToggle);
   el.monthPop.addEventListener('click', (event) => {
@@ -973,12 +1409,37 @@
     if (q === 'ok') { el.monthPop.hidden = true; el.monthToggle.setAttribute('aria-expanded', 'false'); applyRecorteChange(); }
   });
   document.addEventListener('keydown', (event) => {
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName);
+    if ((event.ctrlKey || event.metaKey) && !typing && !document.querySelector('dialog[open]')) {
+      const key = event.key.toLowerCase();
+      if (key === 'z' && !event.shiftKey) { event.preventDefault(); undo(); return; }
+      if (key === 'y' || (key === 'z' && event.shiftKey)) { event.preventDefault(); redo(); return; }
+    }
     if (event.key !== 'Escape') return;
+    closeSlicer(); closePanelMenu(); closeCategoryMenu();
     if (!el.monthPop.hidden) el.monthPop.hidden = true;
+    if (!el.comparePop.hidden) el.comparePop.hidden = true;
     if (menuEl) closeMenu();
     else if (!document.querySelector('dialog[open]')) clearPanelFilters();
   });
-  window.addEventListener('resize', closeMenu);
+  window.addEventListener('resize', () => { closeMenu(); closeSlicer(); closePanelMenu(); });
+  const tip = document.createElement('div'); tip.className = 'chart-tip'; tip.hidden = true; document.body.append(tip);
+  el.blocks.addEventListener('mouseover', (event) => {
+    const target = event.target.closest('.block-body [data-tip], .block-body svg :is(rect,circle,path,text)');
+    if (!target) return;
+    const title = target.querySelector(':scope > title');
+    if (title) { target.dataset.tip = title.textContent; title.remove(); }
+    if (!target.dataset.tip) return;
+    const [head, ...rest] = target.dataset.tip.split(' · ');
+    tip.innerHTML = `<b>${escapeHtml(head)}</b>${rest.length ? `<span>${escapeHtml(rest.join(' · '))}</span>` : ''}${target.dataset.code !== undefined && target.dataset.dim ? '<small>clique para filtrar o painel ou detalhar</small>' : ''}`;
+    tip.hidden = false;
+  });
+  el.blocks.addEventListener('mousemove', (event) => {
+    if (tip.hidden) return;
+    const x = Math.min(window.innerWidth - tip.offsetWidth - 12, event.clientX + 14);
+    tip.style.left = `${x}px`; tip.style.top = `${event.clientY + window.scrollY + 16}px`;
+  });
+  el.blocks.addEventListener('mouseout', (event) => { if (!event.relatedTarget || !event.relatedTarget.closest?.('[data-tip]')) tip.hidden = true; });
 
   // ---------------------------------------------------------------- início
   (async () => {
@@ -990,10 +1451,16 @@
     let draft = null;
     try { draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch (_) {}
     if (draft?.blocos?.length) {
-      state.panel = { id: draft.id || null, nome: draft.nome || 'Novo painel', recorte: state.panel.recorte, blocos: draft.blocos.map((b) => ({ ...b, especificacao: { base: 'pni-residentes', transformacao: '', ...b.especificacao }, resultado: null, erro: null })) };
+      state.panel = { id: draft.id || null, nome: draft.nome || 'Novo painel', recorte: state.panel.recorte, blocos: draft.blocos.map((b) => (isText(b) ? { ...b } : { ...b, especificacao: { base: 'pni-residentes', transformacao: '', ...b.especificacao }, resultado: null, erro: null })) };
+      state.panelFilters = (draft.filtros || []).map((f) => ({ ...f, fixo: true, origem: 'painel' }));
+      renderPanelFilters();
       el.panelName.value = state.panel.nome;
-      for (const block of state.panel.blocos) if (!block.proprio) block.especificacao.recorte = { ...state.panel.recorte };
+      for (const block of state.panel.blocos) {
+        if (isText(block) || block.proprio) continue;
+        keepOwnCompare(block, state.panel.recorte);
+      }
       renderBlocks(); state.panel.blocos.forEach(enqueue);
     } else renderBlocks();
+    history.last = snapshot(); updateUndoButtons();
   })();
 })();

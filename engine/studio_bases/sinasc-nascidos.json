@@ -904,7 +904,7 @@
     "nascidos vivos por tipo de parto",
     "prematuros por mês",
     "% de mães adolescentes por raça/cor",
-    "nascidos por consultas de pré-natal"
+    "% de cesáreas por município no mapa"
   ],
   "modelos": [
     {
@@ -1092,5 +1092,6 @@
     "criancas",
     "mulheres",
     "nascidas"
-  ]
+  ],
+  "uf_inteira": true
 }

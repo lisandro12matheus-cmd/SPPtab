@@ -1,0 +1,965 @@
+{
+  "id": "sinan-arboviroses",
+  "versao": 1,
+  "nome": "SINAN · Arboviroses (dengue, chikungunya e zika)",
+  "nome_curto": "SINAN · arboviroses",
+  "categoria": "Vigilância",
+  "fonte": "SINAN (arquivos anuais do Ministério da Saúde)",
+  "descricao": "Notificações de dengue, chikungunya e zika de moradores do município, por semana epidemiológica e mês de início dos sintomas, classificação final, evolução, hospitalização, sexo, faixa etária e raça/cor.",
+  "carregador": "sinan_arbo",
+  "primeiro_ano": 2020,
+  "uf_inteira": true,
+  "unidade_contagem": "notificações",
+  "cor": "#d0782a",
+  "campos": [
+    "mes",
+    "semana",
+    "agravo",
+    "classificacao",
+    "situacao",
+    "evolucao",
+    "sexo",
+    "faixa_etaria",
+    "racacor",
+    "gestante",
+    "hospitalizado",
+    "local_notificacao",
+    "autoctone"
+  ],
+  "notas": [
+    "Fonte: notificações do SINAN, arquivos anuais do Ministério da Saúde ({ano}), por município de residência e mês/semana de início dos sintomas. O ano corrente é preliminar e muda a cada atualização.",
+    "Confirmado segue as regras do relatório pronto: dengue (classificação dengue, com sinais de alarme ou grave, por critério laboratorial ou clínico-epidemiológico), chikungunya (classificação 13) e zika (classificação 1). Prováveis = notificações menos descartadas.",
+    "O relatório pronto do SINAN conta pelo município que notificou; aqui o município é o de residência, como nos indicadores de incidência. Use “Local de notificação” para separar os casos notificados em outro município."
+  ],
+  "palavras_neutras": [
+    "casos",
+    "notificados",
+    "notificadas",
+    "pessoas"
+  ],
+  "dimensoes": {
+    "mes": {
+      "rotulo": "Mês de início dos sintomas",
+      "agrupa": true,
+      "tipo": "mes",
+      "apelidos": [
+        "mes"
+      ]
+    },
+    "semana": {
+      "rotulo": "Semana epidemiológica",
+      "agrupa": true,
+      "apelidos": [
+        "semana",
+        "se"
+      ],
+      "valores": {
+        "1": "SE 1",
+        "2": "SE 2",
+        "3": "SE 3",
+        "4": "SE 4",
+        "5": "SE 5",
+        "6": "SE 6",
+        "7": "SE 7",
+        "8": "SE 8",
+        "9": "SE 9",
+        "10": "SE 10",
+        "11": "SE 11",
+        "12": "SE 12",
+        "13": "SE 13",
+        "14": "SE 14",
+        "15": "SE 15",
+        "16": "SE 16",
+        "17": "SE 17",
+        "18": "SE 18",
+        "19": "SE 19",
+        "20": "SE 20",
+        "21": "SE 21",
+        "22": "SE 22",
+        "23": "SE 23",
+        "24": "SE 24",
+        "25": "SE 25",
+        "26": "SE 26",
+        "27": "SE 27",
+        "28": "SE 28",
+        "29": "SE 29",
+        "30": "SE 30",
+        "31": "SE 31",
+        "32": "SE 32",
+        "33": "SE 33",
+        "34": "SE 34",
+        "35": "SE 35",
+        "36": "SE 36",
+        "37": "SE 37",
+        "38": "SE 38",
+        "39": "SE 39",
+        "40": "SE 40",
+        "41": "SE 41",
+        "42": "SE 42",
+        "43": "SE 43",
+        "44": "SE 44",
+        "45": "SE 45",
+        "46": "SE 46",
+        "47": "SE 47",
+        "48": "SE 48",
+        "49": "SE 49",
+        "50": "SE 50",
+        "51": "SE 51",
+        "52": "SE 52",
+        "53": "SE 53",
+        "0": "Sem semana"
+      },
+      "frases_agrupar": [
+        "por semana epidemiologica",
+        "por semana",
+        "semana a semana",
+        "semanal",
+        "por se",
+        "curva epidemica",
+        "curva epidemiologica",
+        "diagrama de controle"
+      ],
+      "temporal": true
+    },
+    "agravo": {
+      "rotulo": "Agravo",
+      "agrupa": true,
+      "valores": {
+        "dengue": "Dengue",
+        "chikungunya": "Chikungunya",
+        "zika": "Zika"
+      },
+      "poucos_valores": true,
+      "apelidos": [
+        "agravo",
+        "doenca"
+      ],
+      "frases_agrupar": [
+        "por agravo",
+        "por doenca",
+        "por arbovirose",
+        "dengue chikungunya e zika"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "dengue"
+          ],
+          "valores": [
+            "dengue"
+          ],
+          "rotulo": "Dengue"
+        },
+        {
+          "frases": [
+            "chikungunya",
+            "chicungunha",
+            "chikungunha"
+          ],
+          "valores": [
+            "chikungunya"
+          ],
+          "rotulo": "Chikungunya"
+        },
+        {
+          "frases": [
+            "zika",
+            "zika virus",
+            "zikavirus"
+          ],
+          "valores": [
+            "zika"
+          ],
+          "rotulo": "Zika"
+        }
+      ],
+      "cores": {
+        "dengue": "#d0782a",
+        "chikungunya": "#7753a6",
+        "zika": "#14a391"
+      }
+    },
+    "classificacao": {
+      "rotulo": "Classificação final",
+      "agrupa": true,
+      "apelidos": [
+        "classificacao"
+      ],
+      "valores": {
+        "dengue": "Dengue",
+        "alarme": "Dengue com sinais de alarme",
+        "grave": "Dengue grave",
+        "chik": "Chikungunya",
+        "zika": "Zika",
+        "descartado": "Descartado",
+        "inconclusivo": "Inconclusivo",
+        "investigacao": "Em investigação / sem classificação"
+      },
+      "frases_agrupar": [
+        "por classificacao",
+        "por classificacao final",
+        "por gravidade"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "sinais de alarme",
+            "com sinais de alarme"
+          ],
+          "valores": [
+            "alarme"
+          ],
+          "rotulo": "Dengue com sinais de alarme"
+        },
+        {
+          "frases": [
+            "dengue grave",
+            "casos graves",
+            "graves"
+          ],
+          "valores": [
+            "grave"
+          ],
+          "rotulo": "Dengue grave"
+        }
+      ],
+      "cores": {
+        "dengue": "#e8a25e",
+        "alarme": "#d0782a",
+        "grave": "#a8431e",
+        "chik": "#7753a6",
+        "zika": "#14a391",
+        "descartado": "#a3adb5",
+        "inconclusivo": "#c9d1d7",
+        "investigacao": "#5b6b8c"
+      }
+    },
+    "situacao": {
+      "rotulo": "Situação da notificação",
+      "agrupa": true,
+      "poucos_valores": true,
+      "apelidos": [
+        "situacao"
+      ],
+      "valores": {
+        "confirmado": "Confirmado",
+        "descartado": "Descartado",
+        "investigacao": "Em investigação",
+        "outro": "Provável, não confirmado"
+      },
+      "frases_agrupar": [
+        "por situacao",
+        "confirmados e descartados",
+        "por encerramento"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "descartados",
+            "descartadas"
+          ],
+          "valores": [
+            "descartado"
+          ],
+          "rotulo": "Descartados"
+        },
+        {
+          "frases": [
+            "em investigacao",
+            "sem classificacao",
+            "pendentes"
+          ],
+          "valores": [
+            "investigacao"
+          ],
+          "rotulo": "Em investigação"
+        }
+      ],
+      "cores": {
+        "confirmado": "#d0782a",
+        "descartado": "#a3adb5",
+        "investigacao": "#5b6b8c",
+        "outro": "#e8c39a"
+      }
+    },
+    "evolucao": {
+      "rotulo": "Evolução",
+      "agrupa": true,
+      "apelidos": [
+        "evolucao"
+      ],
+      "valores": {
+        "1": "Cura",
+        "2": "Óbito pelo agravo",
+        "3": "Óbito por outras causas",
+        "4": "Óbito em investigação",
+        "9": "Ignorada / em aberto"
+      },
+      "frases_agrupar": [
+        "por evolucao",
+        "por desfecho"
+      ],
+      "cores": {
+        "1": "#14a391",
+        "2": "#a8431e",
+        "3": "#5b6b8c",
+        "4": "#e08a2c",
+        "9": "#c9d1d7"
+      }
+    },
+    "sexo": {
+      "rotulo": "Sexo",
+      "agrupa": true,
+      "valores": {
+        "1": "Masculino",
+        "2": "Feminino",
+        "9": "Ignorado"
+      },
+      "poucos_valores": true,
+      "apelidos": [
+        "sexo"
+      ],
+      "frases_agrupar": [
+        "por sexo",
+        "homens e mulheres"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "homens",
+            "masculino",
+            "meninos"
+          ],
+          "valores": [
+            "1"
+          ]
+        },
+        {
+          "frases": [
+            "mulheres",
+            "feminino",
+            "meninas"
+          ],
+          "valores": [
+            "2"
+          ]
+        }
+      ],
+      "cores": {
+        "1": "#2f78dc",
+        "2": "#c2477a",
+        "9": "#a3adb5"
+      }
+    },
+    "faixa_etaria": {
+      "rotulo": "Faixa etária",
+      "agrupa": true,
+      "sequencial": true,
+      "apelidos": [
+        "faixa etaria",
+        "idade"
+      ],
+      "valores": {
+        "lt1": "Menor de 1 ano",
+        "a1_4": "1 a 4 anos",
+        "a5_9": "5 a 9 anos",
+        "a10_19": "10 a 19 anos",
+        "a20_39": "20 a 39 anos",
+        "a40_59": "40 a 59 anos",
+        "a60": "60 anos ou mais",
+        "ign": "Ignorada"
+      },
+      "frases_agrupar": [
+        "por faixa etaria",
+        "por idade",
+        "faixas etarias"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "criancas",
+            "menores de 10 anos"
+          ],
+          "valores": [
+            "lt1",
+            "a1_4",
+            "a5_9"
+          ],
+          "rotulo": "Crianças (0 a 9 anos)",
+          "nota": "Crianças = 0 a 9 anos."
+        },
+        {
+          "frases": [
+            "adolescentes",
+            "jovens"
+          ],
+          "valores": [
+            "a10_19"
+          ],
+          "rotulo": "10 a 19 anos"
+        },
+        {
+          "frases": [
+            "idosos",
+            "60 anos ou mais"
+          ],
+          "valores": [
+            "a60"
+          ],
+          "rotulo": "60 anos ou mais",
+          "nota": "Idosos = 60 anos ou mais (Estatuto da Pessoa Idosa)."
+        }
+      ]
+    },
+    "racacor": {
+      "rotulo": "Raça/cor",
+      "agrupa": true,
+      "valores": {
+        "1": "Branca",
+        "2": "Preta",
+        "3": "Amarela",
+        "4": "Parda",
+        "5": "Indígena",
+        "9": "Ignorada"
+      },
+      "apelidos": [
+        "raca",
+        "cor"
+      ],
+      "frases_agrupar": [
+        "por raca/cor",
+        "por raca cor",
+        "por raca",
+        "por cor"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "indigenas",
+            "indigena"
+          ],
+          "valores": [
+            "5"
+          ]
+        },
+        {
+          "frases": [
+            "negros",
+            "negras",
+            "populacao negra"
+          ],
+          "valores": [
+            "2",
+            "4"
+          ],
+          "rotulo": "Pretos e pardos"
+        }
+      ]
+    },
+    "gestante": {
+      "rotulo": "Gestante",
+      "agrupa": true,
+      "valores": {
+        "1": "Gestante",
+        "0": "Não gestante / não se aplica",
+        "9": "Ignorado"
+      },
+      "poucos_valores": true,
+      "frases_agrupar": [
+        "por gestante",
+        "gestantes e nao gestantes"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "gestantes",
+            "gravidas"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Gestantes"
+        }
+      ]
+    },
+    "hospitalizado": {
+      "rotulo": "Hospitalização",
+      "agrupa": true,
+      "valores": {
+        "1": "Hospitalizado",
+        "2": "Não hospitalizado",
+        "9": "Ignorado"
+      },
+      "poucos_valores": true,
+      "frases_agrupar": [
+        "por hospitalizacao",
+        "por internacao"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "hospitalizados",
+            "internados",
+            "hospitalizadas"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Hospitalizados"
+        }
+      ],
+      "cores": {
+        "1": "#a8431e",
+        "2": "#14a391",
+        "9": "#a3adb5"
+      }
+    },
+    "local_notificacao": {
+      "rotulo": "Local de notificação",
+      "agrupa": true,
+      "valores": {
+        "0": "No município de residência",
+        "1": "Em outro município"
+      },
+      "poucos_valores": true,
+      "frases_agrupar": [
+        "por local de notificacao",
+        "notificados dentro e fora"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "notificados em outro municipio",
+            "notificados fora"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Notificados em outro município"
+        }
+      ],
+      "cores": {
+        "0": "#14a391",
+        "1": "#e08a2c"
+      }
+    },
+    "autoctone": {
+      "rotulo": "Caso autóctone",
+      "agrupa": true,
+      "valores": {
+        "1": "Autóctone (do município)",
+        "2": "Importado",
+        "3": "Indeterminado",
+        "9": "Sem informação"
+      },
+      "poucos_valores": true,
+      "frases_agrupar": [
+        "por autoctonia",
+        "autoctones e importados"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "autoctones",
+            "transmissao local"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Autóctones"
+        },
+        {
+          "frases": [
+            "importados"
+          ],
+          "valores": [
+            "2"
+          ],
+          "rotulo": "Importados"
+        }
+      ]
+    }
+  },
+  "medidas": {
+    "notificacoes": {
+      "rotulo": "Notificações",
+      "tipo": "soma",
+      "casas": 0,
+      "padrao": true,
+      "frases": [
+        "notificacoes",
+        "notificados",
+        "notificacao",
+        "casos notificados",
+        "quantos casos",
+        "registros"
+      ]
+    },
+    "provaveis": {
+      "rotulo": "Casos prováveis",
+      "tipo": "soma",
+      "casas": 0,
+      "onde": [
+        {
+          "campo": "situacao",
+          "valores": [
+            "confirmado",
+            "investigacao",
+            "outro"
+          ]
+        }
+      ],
+      "frases": [
+        "casos provaveis",
+        "provaveis"
+      ]
+    },
+    "confirmados": {
+      "rotulo": "Casos confirmados",
+      "tipo": "soma",
+      "casas": 0,
+      "onde": [
+        {
+          "campo": "situacao",
+          "valores": [
+            "confirmado"
+          ]
+        }
+      ],
+      "frases": [
+        "casos confirmados",
+        "confirmados",
+        "confirmadas"
+      ]
+    },
+    "graves": {
+      "rotulo": "Dengue com sinais de alarme ou grave (confirmados)",
+      "tipo": "soma",
+      "casas": 0,
+      "onde": [
+        {
+          "campo": "situacao",
+          "valores": [
+            "confirmado"
+          ]
+        },
+        {
+          "campo": "classificacao",
+          "valores": [
+            "alarme",
+            "grave"
+          ]
+        }
+      ],
+      "frases": [
+        "casos graves confirmados",
+        "dengue grave e com sinais de alarme",
+        "gravidade confirmada"
+      ]
+    },
+    "obitos": {
+      "rotulo": "Óbitos pelo agravo",
+      "tipo": "soma",
+      "casas": 0,
+      "onde": [
+        {
+          "campo": "situacao",
+          "valores": [
+            "confirmado"
+          ]
+        },
+        {
+          "campo": "evolucao",
+          "valores": [
+            "2"
+          ]
+        }
+      ],
+      "frases": [
+        "obitos pelo agravo",
+        "obitos",
+        "mortes",
+        "morreram"
+      ]
+    },
+    "hospitalizacoes": {
+      "rotulo": "Hospitalizações",
+      "tipo": "soma",
+      "casas": 0,
+      "onde": [
+        {
+          "campo": "hospitalizado",
+          "valores": [
+            "1"
+          ]
+        }
+      ],
+      "frases": [
+        "hospitalizacoes",
+        "internacoes"
+      ]
+    },
+    "pct_confirmados": {
+      "rotulo": "% confirmados entre as encerradas",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 1,
+      "numerador": {
+        "campo": "situacao",
+        "valores": [
+          "confirmado"
+        ]
+      },
+      "denominador": {
+        "campo": "situacao",
+        "valores": [
+          "confirmado",
+          "descartado"
+        ]
+      },
+      "rotulo_num": "confirmados",
+      "rotulo_den": "encerradas (confirmadas ou descartadas)",
+      "frases": [
+        "% confirmados",
+        "percentual de confirmados",
+        "taxa de confirmacao",
+        "positividade"
+      ]
+    },
+    "letalidade": {
+      "rotulo": "Letalidade (%)",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 2,
+      "numerador": {
+        "campo": "evolucao",
+        "valores": [
+          "2"
+        ]
+      },
+      "denominador": {
+        "campo": "situacao",
+        "valores": [
+          "confirmado"
+        ]
+      },
+      "rotulo_num": "óbitos pelo agravo",
+      "rotulo_den": "confirmados",
+      "frases": [
+        "letalidade",
+        "taxa de letalidade"
+      ]
+    },
+    "pct_hospitalizados": {
+      "rotulo": "% hospitalizados",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 1,
+      "numerador": {
+        "campo": "hospitalizado",
+        "valores": [
+          "1"
+        ]
+      },
+      "exclui": {
+        "campo": "hospitalizado",
+        "valores": [
+          "9"
+        ]
+      },
+      "rotulo_num": "hospitalizados",
+      "rotulo_den": "com a informação",
+      "frases": [
+        "% hospitalizados",
+        "percentual de hospitalizacao",
+        "taxa de hospitalizacao"
+      ]
+    },
+    "incidencia": {
+      "rotulo": "Incidência de casos prováveis (por 100 mil hab.)",
+      "tipo": "taxa_populacao",
+      "fator": 100000,
+      "casas": 1,
+      "onde": [
+        {
+          "campo": "situacao",
+          "valores": [
+            "confirmado",
+            "investigacao",
+            "outro"
+          ]
+        }
+      ],
+      "frases": [
+        "incidencia",
+        "taxa de incidencia",
+        "coeficiente de incidencia",
+        "por 100 mil habitantes",
+        "por cem mil habitantes"
+      ],
+      "nota": "Incidência = casos prováveis ÷ população residente × 100 mil, no período escolhido (não é anualizada).",
+      "rotulo_num": "casos prováveis"
+    }
+  },
+  "sugestoes": [
+    "casos prováveis de dengue por semana",
+    "incidência de dengue por município no mapa",
+    "confirmados por agravo e mês",
+    "dengue grave e com sinais de alarme por faixa etária",
+    "letalidade por agravo",
+    "chikungunya por sexo"
+  ],
+  "modelos": [
+    {
+      "id": "arboviroses",
+      "nome": "Arboviroses · situação no município",
+      "descricao": "Notificações, prováveis, confirmados, óbitos, curva por semana epidemiológica, classificação e faixa etária.",
+      "blocos": [
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "provaveis"
+          ],
+          "filtros": [
+            {
+              "campo": "agravo",
+              "valores": [
+                "dengue"
+              ],
+              "rotulo": "Dengue"
+            }
+          ],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "incidencia"
+          ],
+          "filtros": [
+            {
+              "campo": "agravo",
+              "valores": [
+                "dengue"
+              ],
+              "rotulo": "Dengue"
+            }
+          ],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "confirmados"
+          ],
+          "filtros": [
+            {
+              "campo": "agravo",
+              "valores": [
+                "chikungunya"
+              ],
+              "rotulo": "Chikungunya"
+            }
+          ],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "obitos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [
+            "semana"
+          ],
+          "colunas": [
+            "agravo"
+          ],
+          "medidas": [
+            "provaveis"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "area"
+          },
+          "largura": 12
+        },
+        {
+          "linhas": [
+            "classificacao"
+          ],
+          "colunas": [],
+          "medidas": [
+            "notificacoes"
+          ],
+          "filtros": [
+            {
+              "campo": "agravo",
+              "valores": [
+                "dengue"
+              ],
+              "rotulo": "Dengue"
+            }
+          ],
+          "visual": {
+            "tipo": "barras_horizontais",
+            "ordenar": "desc"
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "faixa_etaria"
+          ],
+          "colunas": [
+            "situacao"
+          ],
+          "medidas": [
+            "notificacoes"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras_empilhadas"
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "agravo"
+          ],
+          "colunas": [],
+          "medidas": [
+            "confirmados",
+            "obitos",
+            "letalidade",
+            "pct_hospitalizados"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "tabela"
+          },
+          "largura": 12
+        }
+      ]
+    }
+  ]
+}

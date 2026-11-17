@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f4f7f8"><meta name="csrf-token" content="<?= htmlspecialchars(tabwin2_csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
   <title>TabulaStudio · TabulaSUS</title>
-  <link rel="stylesheet" href="assets/app.css?v=22"><link rel="stylesheet" href="assets/brand.css?v=1"><link rel="stylesheet" href="assets/compact-headings.css?v=1"><link rel="stylesheet" href="assets/studio.css?v=3">
-  <script src="assets/sidebar.js?v=4" defer></script><script src="assets/studio.js?v=7" defer></script>
+  <link rel="stylesheet" href="assets/app.css?v=22"><link rel="stylesheet" href="assets/brand.css?v=1"><link rel="stylesheet" href="assets/compact-headings.css?v=1"><link rel="stylesheet" href="assets/studio.css?v=6">
+  <script src="assets/sidebar.js?v=4" defer></script><script src="assets/studio.js?v=16" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -43,11 +43,13 @@
           <span class="panel-meta" id="panelMeta"></span>
         </div>
         <div class="studio-actions">
+          <span class="undo-group"><button class="s-btn ghost icon" id="undoPanel" type="button" title="Desfazer (Ctrl+Z)" aria-label="Desfazer" disabled>↶</button><button class="s-btn ghost icon" id="redoPanel" type="button" title="Refazer (Ctrl+Y)" aria-label="Refazer" disabled>↷</button></span>
           <button class="s-btn ghost" id="newPanel" type="button">Novo</button>
           <button class="s-btn ghost" id="openTemplates" type="button">Modelos prontos</button>
           <button class="s-btn ghost" id="openPanels" type="button">Abrir</button>
-          <button class="s-btn ghost" id="printPanel" type="button" title="Imprimir ou salvar o painel em PDF">Imprimir / PDF</button>
+          <button class="s-btn ghost" id="panelMore" type="button" aria-haspopup="menu" title="Imprimir, exportar ou importar">Mais ▾</button>
           <button class="s-btn primary" id="savePanel" type="button">Salvar painel</button>
+          <input type="file" id="importFile" accept=".json,application/json" hidden>
         </div>
       </section>
 
@@ -58,6 +60,10 @@
         <div class="r-field months"><span>Meses</span>
           <button class="month-toggle" id="monthToggle" type="button" aria-expanded="false">jan–set</button>
           <div class="month-pop" id="monthPop" hidden></div>
+        </div>
+        <div class="r-field months compare"><span>Comparar</span>
+          <button class="month-toggle" id="compareToggle" type="button" aria-expanded="false">nenhum</button>
+          <div class="month-pop compare-pop" id="comparePop" hidden></div>
         </div>
         <p class="recorte-note" id="recorteNote">Os blocos seguem este recorte, a menos que o pedido cite outro município ou período.</p>
       </section>
@@ -71,6 +77,8 @@
           <input id="askInput" type="text" maxlength="400" placeholder="Ex.: cobertura da tríplice viral por mês" aria-label="Pedido em português">
           <button class="s-btn primary" type="submit" id="askButton">Interpretar</button>
           <button class="s-btn ghost" type="button" id="manualButton" title="Montar o bloco pelos menus, sem escrever">Montar com cliques</button>
+          <button class="s-btn ghost" type="button" id="writeSpec" title="Escrever o bloco na linguagem simplificada (base, linhas, medidas, filtro…)">Linguagem simplificada</button>
+          <button class="s-btn ghost" type="button" id="addTextBlock" title="Título de seção ou observação no painel">+ Bloco de texto</button>
         </form>
         <p class="base-hint" id="baseHint"></p>
         <div class="suggestions" id="suggestions"></div>
@@ -88,7 +96,7 @@
         <div class="blocks" id="blocks"></div>
       </section>
 
-      <footer class="studio-foot">Protótipo do TabulaStudio · base PNI (RNDS) + SINASC · os números saem do mesmo cálculo do relatório pronto do indicador 4.</footer>
+      <footer class="studio-foot">Protótipo do TabulaStudio · bases PNI (RNDS) e SINASC · a cobertura sai do mesmo cálculo do relatório pronto do indicador 4.</footer>
     </main>
   </div>
 
@@ -109,8 +117,11 @@
 
   <dialog class="s-dialog" id="specDialog" aria-labelledby="specTitle">
     <form method="dialog" class="editor">
-      <header><div><div class="eyebrow"><span class="eyebrow-line"></span> CONTRATO DO BLOCO</div><h2 id="specTitle">Especificação</h2><p>É isto que fica salvo e que o motor executa. A linguagem simplificada é a mesma especificação escrita em português.</p></div><button class="x" value="cancel" aria-label="Fechar">×</button></header>
-      <div class="editor-body spec-body"><div><h3>Linguagem simplificada</h3><pre id="specDsl"></pre></div><div><h3>JSON validado</h3><pre id="specJson"></pre></div></div>
+      <header><div><div class="eyebrow"><span class="eyebrow-line"></span> CONTRATO DO BLOCO</div><h2 id="specTitle">Especificação</h2><p>É isto que fica salvo e que o motor executa. Edite o texto e aplique: a linguagem simplificada é a mesma especificação escrita em português.</p></div><button class="x" value="cancel" aria-label="Fechar">×</button></header>
+      <div class="editor-body spec-body"><div><h3>Linguagem simplificada <small>editável</small></h3><textarea id="specDsl" spellcheck="false" rows="12"></textarea>
+        <p class="ed-hint">Exemplos: <code>filtro Vacina: Influenza (gripe)</code> · <code>filtro Idade em anos: 60 anos ou mais</code> · <code>cálculo % do total</code> · <code>visual barras empilhadas, top 10</code></p></div>
+        <div><h3>JSON validado</h3><pre id="specJson"></pre></div></div>
+      <footer><span class="editor-error" id="specError" role="alert"></span><button class="s-btn ghost" value="cancel">Fechar</button><button class="s-btn primary" id="specApply" type="button">Aplicar texto</button></footer>
     </form>
   </dialog>
   <div class="toast" id="toast" role="status" hidden></div>

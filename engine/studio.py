@@ -35,7 +35,12 @@ MONTHS = tb.PQAVS_MONTHS
 MONTHS_SHORT = ("jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez")
 STUDIO_ROOT = tb.UPLOADS / ".cache" / "studio"
 PANELS = STUDIO_ROOT / "paineis"
-MAX_GROUPS = 400
+MAX_GROUPS = 1200
+MAX_COMPARE = 10
+MUNICIPALITY_DIM = {
+    "rotulo": "Município de residência", "agrupa": True, "tipo": "municipio", "muitos_valores": True, "apelidos": ["municipio"],
+    "frases_agrupar": ["por municipio", "por municipios", "entre municipios", "comparar municipios", "ranking de municipios", "cada municipio", "municipio a municipio"],
+}
 VISUALS = {
     "indicador": "Indicador (número grande)",
     "linha": "Linha",
@@ -43,7 +48,13 @@ VISUALS = {
     "barras_horizontais": "Barras horizontais",
     "rosca": "Rosca",
     "tabela": "Tabela",
+    "barras_empilhadas": "Barras empilhadas",
+    "barras_100": "Barras 100% empilhadas",
+    "area": "Área",
+    "combinado": "Barras + linha (duas medidas)",
+    "mapa": "Mapa por município",
 }
+HIGHLIGHTS = {"": "Sem destaque", "calor": "Mapa de calor", "meta": "Semáforo da meta"}
 TRANSFORMS = {
     "": "Nenhuma",
     "pct_total": "% do total",
@@ -75,8 +86,12 @@ class Base:
         self.measures: dict[str, dict] = data["medidas"]
         self.fields: list[str] = data["campos"]
         self.index = {name: i for i, name in enumerate(self.fields)}
+        self.dims.setdefault("municipio", dict(MUNICIPALITY_DIM))
+        self.index["municipio"] = len(self.fields)
         self.source = SOURCES[data["carregador"]]
         for dim_id, dim in self.dims.items():
+            if dim.get("tipo") == "municipio":
+                continue
             field = dim.get("origem") or dim.get("campo") or dim_id
             if not dim.get("derivada", "").startswith("plugin:") and field not in self.index:
                 raise ValueError(f"A base {self.id} declara a dimensão {dim_id} sem campo correspondente.")
@@ -110,6 +125,8 @@ class Base:
         dim = self.dims[dim_id]
         if dim.get("tipo") == "mes":
             return {str(i + 1): name for i, name in enumerate(MONTHS)}
+        if dim.get("tipo") == "municipio":
+            return dict(dictionaries.get("municipios") or {})
         if dim.get("derivada") == "faixas":
             out = {band[0]: band[1] for band in dim["faixas"]}
             out[dim.get("sem_valor", ["ign", "Ignorado"])[0]] = dim.get("sem_valor", ["ign", "Ignorado"])[1]
@@ -136,6 +153,8 @@ class Base:
         dim = self.dims[dim_id]
         if dim.get("tipo") == "mes":
             return [str(fact[self.index["mes"]])]
+        if dim.get("tipo") == "municipio":
+            return [fact[self.index["municipio"]]]
         derived = dim.get("derivada")
         if derived == "faixas":
             bounds = age_bounds(fact[self.index[dim["origem"]]])
@@ -164,6 +183,14 @@ class Base:
 
     def matches(self, fact: tuple, condition: dict[str, Any] | None) -> bool:
         return bool(condition) and bool(set(self.keys(fact, condition["campo"])) & set(condition["valores"]))
+
+    def matches_all(self, fact: tuple, conditions) -> bool:
+        """Todas as condições (lista ou uma só); sem condição, vale para todos os fatos."""
+        if not conditions:
+            return True
+        if isinstance(conditions, dict):
+            conditions = [conditions]
+        return all(self.matches(fact, c) for c in conditions)
 
     def sort_key(self, dim_id: str, code: str):
         dim = self.dims[dim_id]
@@ -271,10 +298,15 @@ TRANSFORM_PHRASES = (
     (("acumulado", "acumulada", "acumulados", "soma acumulada"), "acumulado"),
 )
 VISUAL_PHRASES = (
+    (("barras 100", "empilhadas 100", "100% empilhadas"), "barras_100"),
+    (("barras empilhadas", "empilhadas", "empilhado", "empilhada"), "barras_empilhadas"),
+    (("barras e linha", "barra e linha", "combinado", "grafico combinado"), "combinado"),
     (("grafico de linha", "em linha", "linha do tempo", "grafico de linhas"), "linha"),
     (("barras horizontais", "barra horizontal"), "barras_horizontais"),
     (("grafico de barras", "em barras", "barras", "colunas"), "barras"),
     (("pizza", "rosca", "donut", "torta"), "rosca"),
+    (("grafico de area", "em area"), "area"),
+    (("mapa", "no mapa", "em mapa", "mapa por municipio"), "mapa"),
     (("tabela", "em tabela", "lista"), "tabela"),
     (("numero", "indicador", "total geral", "so o total", "card"), "indicador"),
 )
@@ -374,16 +406,18 @@ def interpret(payload: dict[str, Any]) -> dict[str, Any]:
 
     # 2. Medidas (frases mais longas primeiro, entre todas as medidas)
     measure_phrases = sorted(((phrase, m) for m, info in base.measures.items() for phrase in info.get("frases") or []), key=lambda item: -len(item[0]))
-    seen_measures = set()
+    seen_measures: dict[str, int] = {}
     for phrase, measure in measure_phrases:
         if measure in seen_measures:
             continue
         span = text.find(phrase)
         if span:
-            text.take(span); seen_measures.add(measure)
-            if measure not in spec["medidas"]:
-                spec["medidas"].append(measure)
+            text.take(span); seen_measures[measure] = span[0]
             recognized.append({"trecho": phrase, "tipo": "medida", "texto": f"Medida: {base.measures[measure]['rotulo']}"})
+    # As medidas ficam na ordem em que aparecem na frase (no gráfico combinado: barras, depois linha).
+    for measure in sorted(seen_measures, key=seen_measures.get):
+        if measure not in spec["medidas"]:
+            spec["medidas"].append(measure)
 
     # 3. Transformações (% do total, variação, acumulado)
     for phrases, transform in TRANSFORM_PHRASES:
@@ -410,7 +444,7 @@ def interpret(payload: dict[str, Any]) -> dict[str, Any]:
             text.take((match.start() + 1, match.end() - 1)); found_groups.append(dim_id)
             recognized.append({"trecho": match.group(0).strip(), "tipo": "linhas", "texto": f"Agrupar também por: {base.dims[dim_id]['rotulo']}"})
             break
-    if "mes" not in found_groups and spec["transformacao"] in {"variacao", "acumulado"} and not spec["linhas"]:
+    if not any(d == "mes" or base.dims[d].get("temporal") for d in found_groups) and spec["transformacao"] in {"variacao", "acumulado"} and not spec["linhas"]:
         found_groups.insert(0, "mes")
         assumptions.append("Variação e acumulado são calculados mês a mês: agrupei por mês.")
     if found_groups:
@@ -485,19 +519,55 @@ def interpret(payload: dict[str, Any]) -> dict[str, Any]:
     recognized.extend(period_found)
     if months:
         spec["recorte"]["meses"] = months
-    best = None
-    for item in _municipalities(recorte["uf"]):
+    found_towns = []
+    for item in sorted(_municipalities(recorte["uf"]), key=lambda m: -len(m["name"])):
         name = normalize(item["name"])
         if len(name) < 3:
             continue
         span = text.find(name)
-        if span and (best is None or len(name) > len(best[1])):
-            best = (item, name, span)
-    if best:
-        text.take(best[2])
-        spec["recorte"]["municipio"] = best[0]["code"]
-        spec["recorte"]["municipio_nome"] = best[0]["name"]
-        recognized.append({"trecho": best[0]["name"], "tipo": "recorte", "texto": f"Município de residência: {best[0]['name']}"})
+        if span:
+            text.take(span); found_towns.append((span[0], item))
+    found_towns = [item for _pos, item in sorted(found_towns, key=lambda t: t[0])]
+    compare_word = next((p for p in ("comparar com", "comparado com", "comparada com", "comparando com", "em relacao a", "versus", "vs", "comparar", "comparacao")
+                         if text.find(p)), None)
+    whole_uf = next((p for p in ("todos os municipios", "municipios do estado", "uf inteira", "estado inteiro", "todo o estado") if text.find(p)), None)
+    if compare_word:
+        text.take(text.find(compare_word))
+    if whole_uf:
+        text.take(text.find(whole_uf))
+    if found_towns and not compare_word and len(found_towns) == 1:
+        spec["recorte"]["municipio"] = found_towns[0]["code"]
+        spec["recorte"]["municipio_nome"] = found_towns[0]["name"]
+        recognized.append({"trecho": found_towns[0]["name"], "tipo": "recorte", "texto": f"Município de residência: {found_towns[0]['name']}"})
+    elif found_towns:
+        main_code = spec["recorte"]["municipio"]
+        # "comparar só A e B" / "entre A e B": só os municípios citados, sem o do painel (a menos que ele seja citado).
+        exclusive = len(found_towns) >= 2 and (text.has_word(r" entre ") or (compare_word and text.has_word(r" (so|apenas|somente) ")))
+        codes = [t["code"] for t in found_towns if t["code"] != main_code][:MAX_COMPARE]
+        spec["recorte"]["comparar"] = codes
+        spec["recorte"].pop("incluir_principal", None)
+        if exclusive and main_code not in [t["code"] for t in found_towns]:
+            spec["recorte"]["incluir_principal"] = False
+            recognized.append({"trecho": ", ".join(t["name"] for t in found_towns), "tipo": "recorte",
+                               "texto": "Comparar só: " + ", ".join(t["name"] for t in found_towns) + " (sem o município do painel)"})
+        else:
+            recognized.append({"trecho": ", ".join(t["name"] for t in found_towns), "tipo": "recorte",
+                               "texto": f"Comparar {spec['recorte'].get('municipio_nome') or 'o município do painel'} com: " + ", ".join(t["name"] for t in found_towns if t["code"] in codes)})
+        if "municipio" not in found_groups and "municipio" not in spec["linhas"] + spec["colunas"]:
+            if spec["linhas"]:
+                spec["colunas"] = ["municipio"]
+            else:
+                spec["linhas"] = ["municipio"]
+    if whole_uf or ("municipio" in spec["linhas"] + spec["colunas"] and not spec["recorte"].get("comparar")):
+        if base.data.get("uf_inteira"):
+            spec["recorte"]["comparar"] = "uf"
+            recognized.append({"trecho": whole_uf or "por município", "tipo": "recorte", "texto": "Todos os municípios da UF"})
+            if "municipio" not in spec["linhas"] + spec["colunas"]:
+                spec["linhas"] = ["municipio"]
+        else:
+            return {"ok": False, "entendido": False, "reconhecido": recognized, "nao_entendido": text.leftovers(), "especificacao": None,
+                    "error": f"Na base {base.data['nome_curto']}, compare até {MAX_COMPARE} municípios: cite os nomes (“comparar com Ananindeua e Marituba”) ou escolha em “Comparar” no recorte.",
+                    "sugestoes": [f"{(base.data.get('sugestoes') or ['doses por mês'])[0]} comparar com Ananindeua"]}
 
     # 8. Visual, ordenação e limite
     visual_hit = None
@@ -576,7 +646,7 @@ def interpret(payload: dict[str, Any]) -> dict[str, Any]:
     if spec["visual"]["tipo"] in {"barras", "barras_horizontais", "rosca"} and not spec["visual"]["ordenar"] and spec["linhas"] and spec["linhas"][0] != "mes" \
             and not base.static_codes(spec["linhas"][0]):
         spec["visual"]["ordenar"] = "desc"
-    if spec["linhas"] and base.dims[spec["linhas"][0]].get("muitos_valores") and not spec["visual"]["limite"] and spec["visual"]["tipo"] != "tabela":
+    if spec["linhas"] and base.dims[spec["linhas"][0]].get("muitos_valores") and not spec["visual"]["limite"] and spec["visual"]["tipo"] not in {"tabela", "mapa"}:
         spec["visual"]["limite"] = 15; spec["visual"]["ordenar"] = spec["visual"]["ordenar"] or "desc"
         assumptions.append("Muitas categorias: mostrei as 15 maiores (a tabela do bloco pode mostrar todas).")
 
@@ -597,8 +667,10 @@ def default_visual(spec: dict[str, Any], base: Base) -> str:
     rows, cols = spec.get("linhas") or [], spec.get("colunas") or []
     if not rows:
         return "indicador"
-    if rows[0] == "mes":
+    if rows[0] == "mes" or base.dims[rows[0]].get("temporal"):
         return "linha"
+    if rows == ["municipio"] and not cols and (spec.get("recorte") or {}).get("comparar") == "uf":
+        return "mapa"
     if cols:
         return "barras"
     measure = base.measures[spec["medidas"][0]]
@@ -630,7 +702,21 @@ def _clean_recorte(raw: dict[str, Any], base: Base) -> dict[str, Any]:
     if not isinstance(months, list) or not months or not all(isinstance(m, int) and 1 <= m <= 12 for m in months):
         raise ValueError("Os meses do recorte são inválidos.")
     name = str(raw.get("municipio_nome") or "")[:100]
-    return {"uf": uf, "municipio": municipality, "municipio_nome": name, "ano": year, "meses": sorted(set(months))}
+    compare = raw.get("comparar") or []
+    if compare != "uf":
+        if not isinstance(compare, list) or len(compare) > MAX_COMPARE:
+            raise ValueError(f"Escolha até {MAX_COMPARE} municípios para comparar.")
+        compare = [str(c) for c in compare]
+        if not all(re.fullmatch(r"\d{6}", c) and c[:2] == tb.PREDEFINED_UF_CODES[uf] for c in compare):
+            raise ValueError("Os municípios para comparar precisam ser da mesma UF.")
+        compare = [c for c in dict.fromkeys(compare) if c != municipality]
+    out = {"uf": uf, "municipio": municipality, "municipio_nome": name, "ano": year, "meses": sorted(set(months))}
+    if compare:
+        out["comparar"] = compare
+        # Sem o município do painel: compara só os escolhidos (não vale para a UF inteira, que já o contém).
+        if compare != "uf" and raw.get("incluir_principal") is False:
+            out["incluir_principal"] = False
+    return out
 
 
 def validate(spec: Any) -> tuple[dict[str, Any], list[str]]:
@@ -685,10 +771,17 @@ def validate(spec: Any) -> tuple[dict[str, Any], list[str]]:
             clean["rotulo"] = item["rotulo"].strip()[:80]
         filters.append(clean)
     used = set(rows + cols)
+    if "municipio" in used and recorte.get("comparar") == "uf" and not base.data.get("uf_inteira"):
+        raise ValueError(f"A base {base.data['nome_curto']} compara até {MAX_COMPARE} municípios escolhidos; a UF inteira ainda não está disponível nela.")
+    if "municipio" in used and not recorte.get("comparar"):
+        raise ValueError("Para agrupar por município, escolha outros municípios em “Comparar” no recorte" + (" ou peça a UF inteira." if base.data.get("uf_inteira") else "."))
+    for item in filters:
+        if item["campo"] == "municipio" and not all(v[:2] == tb.PREDEFINED_UF_CODES[recorte["uf"]] for v in item["valores"]):
+            raise ValueError("O filtro de município precisa usar municípios da UF do painel.")
     for measure in measures:
         info = base.measures[measure]
-        if info["tipo"] == "taxa_populacao" and not used <= {"mes"}:
-            raise ValueError(f"{info['rotulo']} usa a população total do município como denominador: agrupe só por mês ou não agrupe.")
+        if info["tipo"] == "taxa_populacao" and not used <= {"mes", "municipio"}:
+            raise ValueError(f"{info['rotulo']} usa a população total do município como denominador: agrupe só por mês ou por município.")
         if info["tipo"] == "taxa_populacao" and filters:
             notes.append("O denominador é a população total do município, mesmo com filtros no numerador.")
     transform = spec.get("transformacao") or ""
@@ -697,8 +790,8 @@ def validate(spec: Any) -> tuple[dict[str, Any], list[str]]:
     first = base.measures[measures[0]]
     if transform in {"pct_total", "acumulado"} and first["tipo"] != "soma":
         raise ValueError(f"{TRANSFORMS[transform]} só vale para contagens e somas, não para {first['rotulo'].lower()}.")
-    if transform in {"variacao", "acumulado"} and rows != ["mes"]:
-        raise ValueError(f"{TRANSFORMS[transform]} é calculado mês a mês: agrupe as linhas por mês.")
+    if transform in {"variacao", "acumulado"} and not (rows and (rows[0] == "mes" or base.dims[rows[0]].get("temporal"))):
+        raise ValueError(f"{TRANSFORMS[transform]} é calculado ao longo do tempo: agrupe as linhas por mês ou semana.")
     if transform == "pct_total" and not rows:
         raise ValueError("% do total precisa de um agrupamento nas linhas.")
     normalized = {"versao_spec": SPEC_VERSION, "base": base.id, "recorte": recorte, "linhas": rows, "colunas": cols,
@@ -712,9 +805,26 @@ def validate(spec: Any) -> tuple[dict[str, Any], list[str]]:
         kind = "indicador"
     if kind == "rosca" and (cols or transform in {"variacao"}):
         kind = "barras"
+    if kind in {"barras_empilhadas", "barras_100"} and not cols:
+        notes.append("Barras empilhadas precisam de colunas (as partes de cada barra); mostrei barras simples.")
+        kind = "barras"
+    if kind == "barras_100" and base.measures[measures[0]]["tipo"] != "soma":
+        notes.append("Barras 100% só fazem sentido para contagens; mostrei barras empilhadas.")
+        kind = "barras_empilhadas"
+    if kind == "mapa" and (rows != ["municipio"] or cols):
+        notes.append("O mapa mostra uma medida por município: agrupe as linhas por município e não use colunas. Mostrei barras horizontais.")
+        kind = "barras_horizontais"
+    if kind == "combinado" and (len(measures) < 2 or cols):
+        notes.append("O gráfico combinado usa duas medidas e nenhuma coluna; mostrei barras.")
+        kind = "barras"
     order = visual.get("ordenar") if visual.get("ordenar") in {"desc", "asc", ""} else ""
     limit = visual.get("limite") if isinstance(visual.get("limite"), int) and 0 <= visual.get("limite") <= 50 else 0
-    normalized["visual"] = {"tipo": kind, "ordenar": order, "limite": limit}
+    if kind == "mapa":
+        limit = 0  # o mapa mostra todos os municípios
+    highlight = visual.get("destaque") if visual.get("destaque") in HIGHLIGHTS else ""
+    if highlight == "meta" and not any(base.measures[m].get("meta") for m in measures):
+        highlight = "calor"
+    normalized["visual"] = {"tipo": kind, "ordenar": order, "limite": limit, "destaque": highlight}
     return normalized, notes
 
 
@@ -759,7 +869,8 @@ def describe(spec: dict[str, Any], dictionaries: dict[str, Any]) -> list[dict[st
     recorte = spec["recorte"]
     lines = [
         {"rotulo": "Base", "valor": f"{base.name} · {base.data['fonte']}"},
-        {"rotulo": "Município", "valor": f"{recorte.get('municipio_nome') or recorte['municipio']} · {recorte['uf']}"},
+        {"rotulo": "Município", "valor": f"{recorte.get('municipio_nome') or recorte['municipio']} · {recorte['uf']}"
+                                          + ((" · comparando com todos os municípios da UF" if recorte.get("comparar") == "uf" else (f" · comparando só {len(recorte['comparar'])} municípios escolhidos (sem este)" if recorte.get("incluir_principal") is False else f" · comparando com mais {len(recorte['comparar'])}")) if recorte.get("comparar") and "municipio" in spec["linhas"] + spec["colunas"] else "")},
         {"rotulo": "Período", "valor": _period_text(recorte)},
         {"rotulo": "Medidas", "valor": "; ".join(base.measures[m]["rotulo"] for m in spec["medidas"])},
     ]
@@ -787,11 +898,17 @@ def describe(spec: dict[str, Any], dictionaries: dict[str, Any]) -> list[dict[st
     return lines
 
 
+def _town_names(uf: str, codes: list[str]) -> list[str]:
+    names = {m["code"]: m["name"] for m in _municipalities(uf)}
+    return [names.get(c, c) for c in codes]
+
+
 def to_dsl(spec: dict[str, Any], dictionaries: dict[str, Any]) -> str:
     base = get_base(spec["base"])
     recorte = spec["recorte"]
     out = [f"base      {base.data['nome_curto']} · {recorte['uf']}",
            f"local     {recorte.get('municipio_nome') or recorte['municipio']}",
+           *([f"comparar  {'UF inteira' if recorte['comparar'] == 'uf' else ('só ' if recorte.get('incluir_principal') is False else '') + ', '.join(_town_names(recorte['uf'], recorte['comparar']))}"] if recorte.get("comparar") and "municipio" in spec["linhas"] + spec["colunas"] else []),
            f"período   {_period_text(recorte)}"]
     if spec["linhas"]: out.append(f"linhas    {base.dims[spec['linhas'][0]]['rotulo']}")
     if spec["colunas"]: out.append(f"colunas   {base.dims[spec['colunas'][0]]['rotulo']}")
@@ -807,9 +924,185 @@ def to_dsl(spec: dict[str, Any], dictionaries: dict[str, Any]) -> str:
     return "\n".join(out)
 
 
+DSL_KEYS = {"base": "base", "local": "local", "municipio": "local", "comparar": "comparar", "periodo": "periodo", "linhas": "linhas", "linha": "linhas",
+            "colunas": "colunas", "coluna": "colunas", "series": "colunas", "medidas": "medidas", "medida": "medidas",
+            "calculo": "calculo", "filtro": "filtro", "visual": "visual"}
+
+
+def _match_label(text: str, options: dict[str, list[str]]) -> str | None:
+    """Encontra a opção cujo rótulo, id ou apelido bate com o texto (sem acento e sem caixa)."""
+    wanted = normalize(text)
+    for key, names in options.items():
+        if wanted in {normalize(n) for n in names if n}:
+            return key
+    for key, names in options.items():  # aceita começo do rótulo ("doses" -> "Doses aplicadas")
+        if any(normalize(n).startswith(wanted) for n in names if n) and len(wanted) >= 4:
+            return key
+    return None
+
+
+def _parse_period(text: str, year_default: int) -> tuple[list[int], int]:
+    value = normalize(text.replace("–", "-").replace("—", "-").replace(" a ", "-")).replace(" ", "")
+    match = re.search(r"/(\d{4})$", value)
+    year = int(match.group(1)) if match else year_default
+    value = re.sub(r"/\d{4}$", "", value)
+    if re.fullmatch(r"\d{4}", value):
+        return list(range(1, 13)), int(value)
+    months: list[int] = []
+    for part in [p for p in re.split(r",", value) if p]:
+        bounds = [b for b in part.split("-") if b]
+        idx = [MONTHS_SHORT.index(b[:3]) + 1 for b in bounds if b[:3] in MONTHS_SHORT]
+        if len(idx) == 2 and idx[0] <= idx[1]:
+            months.extend(range(idx[0], idx[1] + 1))
+        elif len(idx) == 1:
+            months.append(idx[0])
+        else:
+            raise ValueError(f"não reconheci o período “{text}” (use, por exemplo, jan–jun/2026)")
+    return sorted(set(months)), year
+
+
+def parse_dsl(payload: dict[str, Any]) -> dict[str, Any]:
+    """Linguagem simplificada (o texto do cartão) de volta para uma especificação validada."""
+    raw = str(payload.get("texto") or "")
+    if not raw.strip() or len(raw) > 3000:
+        raise ValueError("Escreva a especificação na linguagem simplificada (até 3.000 caracteres).")
+    current = payload.get("especificacao") if isinstance(payload.get("especificacao"), dict) else {}
+    base = get_base(current.get("base") or payload.get("base"))
+    recorte = dict(_clean_recorte(current.get("recorte") or payload.get("recorte") or {}, base))
+    lines = []
+    for number, line in enumerate(raw.splitlines(), 1):
+        if not line.strip() or line.strip().startswith("#"):
+            continue
+        match = re.match(r"\s*([A-Za-zÀ-ú]+)\s*:?\s+(.*)$", line)
+        key = DSL_KEYS.get(normalize(match.group(1))) if match else None
+        if not key:
+            raise ValueError(f"Linha {number}: comece com uma palavra-chave (base, local, comparar, período, linhas, colunas, medidas, cálculo, filtro, visual).")
+        lines.append((number, key, match.group(2).strip()))
+    for number, key, value in lines:
+        if key == "base":
+            chosen = next((b for b in all_bases() if normalize(value).startswith(normalize(b.data["nome_curto"])) or normalize(value) in {normalize(b.id), normalize(b.name)}), None)
+            if not chosen:
+                raise ValueError(f"Linha {number}: não reconheci a base “{value}”.")
+            base = chosen
+    dictionaries = base.source.dictionaries(recorte)
+    spec = {"versao_spec": SPEC_VERSION, "base": base.id, "recorte": recorte, "linhas": [], "colunas": [], "medidas": [], "filtros": [],
+            "transformacao": "", "visual": {"tipo": "", "ordenar": "", "limite": 0, "destaque": (current.get("visual") or {}).get("destaque", "")}}
+    dims = {d: [info["rotulo"], d, *(info.get("apelidos") or [])] for d, info in base.dims.items()}
+    measures = {m: [info["rotulo"], info["rotulo"].replace(" (%)", ""), m, *(info.get("frases") or [])] for m, info in base.measures.items()}
+    try:
+        for number, key, value in lines:
+            if key == "base":
+                continue
+            if key == "local":
+                name = value.split("·")[0].strip()
+                found = next((m for m in _municipalities(recorte["uf"]) if normalize(m["name"]) == normalize(name)), None)
+                if not found:
+                    raise ValueError(f"não encontrei o município “{name}” em {recorte['uf']}")
+                spec["recorte"].update(municipio=found["code"], municipio_nome=found["name"])
+            elif key == "comparar":
+                if normalize(value) in {"uf inteira", "uf", "todos", "todos os municipios"}:
+                    spec["recorte"]["comparar"] = "uf"
+                    continue
+                towns = {normalize(m["name"]): m["code"] for m in _municipalities(recorte["uf"])}
+                codes = []
+                exclusive = re.match(r"\s*(só|so|apenas|somente)\s+", value, re.I)
+                if exclusive:
+                    value = value[exclusive.end():]
+                    spec["recorte"]["incluir_principal"] = False
+                for name in [v.strip() for v in re.split(r",| e ", value) if v.strip()]:
+                    if normalize(name) not in towns:
+                        raise ValueError(f"não encontrei o município “{name}” em {recorte['uf']}")
+                    codes.append(towns[normalize(name)])
+                spec["recorte"]["comparar"] = codes
+            elif key == "periodo":
+                months, year = _parse_period(value, recorte["ano"])
+                spec["recorte"].update(meses=months, ano=year)
+            elif key in {"linhas", "colunas"}:
+                dim = _match_label(value, {d: n for d, n in dims.items() if base.dims[d].get("agrupa")})
+                if not dim:
+                    raise ValueError(f"não reconheci o campo “{value}”")
+                spec[key] = [dim]
+            elif key == "medidas":
+                for part in [p.strip() for p in re.split(r";", value) if p.strip()]:
+                    measure = _match_label(part, measures)
+                    if not measure:
+                        raise ValueError(f"não reconheci a medida “{part}”")
+                    spec["medidas"].append(measure)
+            elif key == "calculo":
+                transform = _match_label(value, {k: [v, k] for k, v in TRANSFORMS.items() if k})
+                if not transform and normalize(value) not in {"nenhum", "nenhuma"}:
+                    raise ValueError(f"não reconheci o cálculo “{value}”")
+                spec["transformacao"] = transform or ""
+            elif key == "filtro":
+                if ":" not in value:
+                    raise ValueError("use “filtro Campo: valor, valor”")
+                field_text, values_text = value.split(":", 1)
+                dim = _match_label(field_text, dims)
+                if not dim:
+                    raise ValueError(f"não reconheci o campo “{field_text.strip()}”")
+                if base.is_interval(dim):
+                    nums = [int(n) for n in re.findall(r"\d+", values_text)]
+                    text = normalize(values_text)
+                    if "ou mais" in text and nums:
+                        low, high = nums[0], 200
+                    elif text.startswith("ate") and nums:
+                        low, high = 0, nums[0]
+                    elif "menores de 1" in text:
+                        low, high = 0, 0
+                    elif len(nums) >= 2:
+                        low, high = nums[0], nums[1]
+                    elif len(nums) == 1:
+                        low = high = nums[0]
+                    else:
+                        raise ValueError(f"não entendi o intervalo “{values_text.strip()}”")
+                    spec["filtros"].append({"campo": dim, "min": low, "max": high})
+                    continue
+                labels = base.labels(dim, dictionaries)
+                terms = base.dims[dim].get("termos") or []
+                codes: list[str] = []
+                names: list[str] = []
+                whole = values_text.strip()
+                term = next((t for t in terms if t.get("rotulo") and normalize(t["rotulo"]) == normalize(whole)), None)
+                parts = [whole] if term else [p.strip() for p in values_text.split(",") if p.strip()]
+                for part in parts:
+                    term = next((t for t in terms if normalize(part) in {normalize(t.get("rotulo") or ""), *[normalize(f) for f in t["frases"]]}), None)
+                    if term:
+                        codes.extend(c for c in _term_codes(term, dictionaries, base.dims[dim]) if c not in codes)
+                        if term.get("rotulo"): names.append(term["rotulo"])
+                        continue
+                    code = next((c for c, label in labels.items() if normalize(label) == normalize(part) or c == part), None)
+                    if code is None:
+                        raise ValueError(f"não reconheci “{part}” em {base.dims[dim]['rotulo'].lower()}")
+                    if code not in codes:
+                        codes.append(code)
+                item = {"campo": dim, "valores": codes}
+                if names and len(names) == len(parts):
+                    item["rotulo"] = " + ".join(names)[:80]
+                spec["filtros"] = [f for f in spec["filtros"] if f["campo"] != dim] + [item]
+            elif key == "visual":
+                pieces = [normalize(p) for p in value.split(",")]
+                kind = _match_label(pieces[0], {k: [v, k] for k, v in VISUALS.items()})
+                if not kind:
+                    raise ValueError(f"não reconheci o visual “{value.split(',')[0].strip()}”")
+                spec["visual"]["tipo"] = kind
+                for piece in pieces[1:]:
+                    if "maiores" in piece: spec["visual"]["ordenar"] = "desc"
+                    elif "menores" in piece: spec["visual"]["ordenar"] = "asc"
+                    top = re.search(r"top (\d+)", piece)
+                    if top: spec["visual"]["limite"] = int(top.group(1))
+    except ValueError as exc:
+        raise ValueError(f"Linha {number}: {exc}.") from None
+    if not spec["medidas"]:
+        spec["medidas"] = [base.default_measure()]
+    normalized, notes = validate(spec)
+    return {"ok": True, "especificacao": normalized, "titulo": title(normalized, dictionaries), "dsl": to_dsl(normalized, dictionaries), "notas": notes}
+
+
 def title(spec: dict[str, Any], dictionaries: dict[str, Any]) -> str:
     base = get_base(spec["base"])
-    measure = _measure_label(base, spec["medidas"][0], spec.get("transformacao") or "").replace(" (%)", "")
+    names = [_measure_label(base, m, spec.get("transformacao") or "" if i == 0 else "").replace(" (%)", "") for i, m in enumerate(spec["medidas"][:3])]
+    rest = [n if n.startswith("%") else n[0].lower() + n[1:] for n in names[1:]]
+    measure = names[0] if not rest else ", ".join([names[0], *rest[:-1]]) + " e " + rest[-1]
     parts = [measure]
     for item in spec["filtros"]:
         if item["campo"] == "mes":
@@ -836,9 +1129,18 @@ class Calc:
         self.month_filter = next((set(int(v) for v in f["valores"]) for f in self.filters if f["campo"] == "mes"), None)
         self.months_in_scope = [m for m in ctx["published"] if self.month_filter is None or m in self.month_filter]
         self.groups: dict[tuple, dict[str, int]] = {}
+        self.town_filter = next((set(f["valores"]) for f in self.filters if f["campo"] == "municipio"), None)
 
     def passes(self, fact: tuple) -> bool:
         return self.base.passes(fact, self.filters)
+
+    def municipalities_for(self, row_code: str, col_code: str, ignore_dims: bool = False) -> list[str]:
+        """Municípios que entram numa célula (para nascidos vivos e população, que vêm por município)."""
+        if not ignore_dims and self.rows_dim == "municipio":
+            return [row_code]
+        if not ignore_dims and self.cols_dim == "municipio":
+            return [col_code]
+        return [m for m in self.ctx["municipios"] if self.town_filter is None or m in self.town_filter]
 
 
 PANEL_FILTER_FIELD = re.compile(r"[a-z_]{2,30}")
@@ -892,6 +1194,21 @@ def _apply_panel_filters(spec: dict[str, Any], panel_filters: list[dict[str, Any
     return current, applied, ignored
 
 
+def _towns_for(spec: dict[str, Any], base: Base, progress=None) -> list[str]:
+    """Municípios que o bloco precisa ler: o do recorte, os de comparação (com agrupamento por
+    município) ou os escolhidos num filtro de município (por exemplo, um clique no mapa)."""
+    recorte = spec["recorte"]
+    town_filter = next((f["valores"] for f in spec["filtros"] if f["campo"] == "municipio"), None)
+    if "municipio" in spec["linhas"] + spec["colunas"]:
+        compare = recorte.get("comparar") or []
+        main = [] if recorte.get("incluir_principal") is False else [recorte["municipio"]]
+        towns = base.source.all_municipalities(recorte, progress) if compare == "uf" else [*main, *compare]
+        return [t for t in towns if town_filter is None or t in town_filter] or towns
+    if town_filter:
+        return list(dict.fromkeys(town_filter))[:MAX_COMPARE * 3]
+    return [recorte["municipio"]]
+
+
 def run(payload: dict[str, Any], progress=None) -> dict[str, Any]:
     spec, notes = validate(payload.get("especificacao"))
     base = get_base(spec["base"])
@@ -905,11 +1222,14 @@ def run(payload: dict[str, Any], progress=None) -> dict[str, Any]:
         recorte["municipio_nome"] = _municipality_name(recorte["uf"], recorte["municipio"])
         stored_spec["recorte"]["municipio_nome"] = recorte["municipio_nome"]
     started = time.time()
-    ctx = base.source.load(recorte, spec, base, notes, progress)
+    towns = _towns_for(spec, base, progress)
+    ctx = base.source.load(recorte, spec, base, notes, progress, towns)
     ctx["started"] = started
+    ctx["municipios"] = towns
+    ctx.setdefault("dictionaries", {})["municipios"] = {m["code"]: m["name"] for m in _municipalities(recorte["uf"])}
     if any(base.measures[m]["tipo"] == "taxa_populacao" for m in spec["medidas"]):
         if progress: progress("Consultando a população do IBGE")
-        ctx["populacao"] = population(recorte, notes)
+        ctx["populacao"] = population(recorte, towns, notes)
     if progress: progress("Agrupando e calculando")
     result = _compute(base, spec, ctx, notes)
     # Indicador (sem agrupamento): também a série mensal, para a minilinha do cartão.
@@ -925,6 +1245,10 @@ def run(payload: dict[str, Any], progress=None) -> dict[str, Any]:
         except ValueError:
             pass
     result["especificacao"] = stored_spec
+    if panel_filters:
+        # Texto, título e cartão descrevem o bloco em si, sem os filtros passageiros do painel.
+        dictionaries = ctx.get("dictionaries") or {}
+        result.update(titulo=title(stored_spec, dictionaries), dsl=to_dsl(stored_spec, dictionaries), cartao=describe(stored_spec, dictionaries))
     result["filtros_painel"] = {"aplicados": applied, "ignorados": ignored}
     if ignored:
         result["notas"].insert(0, "Filtro do painel que não vale para este bloco: " + "; ".join(f"{i.get('rotulo') or i['campo']} ({i['motivo']})" for i in ignored))
@@ -939,6 +1263,8 @@ def _compute(base: Base, spec: dict[str, Any], ctx: dict[str, Any], notes: list[
     measures = spec["medidas"]
     infos = {m: base.measures[m] for m in measures}
     proportions = {m: info for m, info in infos.items() if info["tipo"] == "proporcao"}
+    # Contagens com condição ("onde"): ex. confirmados = classificação confirmada; óbitos = evolução óbito.
+    conditional = {m: info["onde"] for m, info in infos.items() if info.get("onde")}
     restrict = base.source.fact_filter(spec, base)
     allowed = {f["campo"]: set(f["valores"]) for f in calc.filters if "valores" in f}
     pop = ctx.get("populacao")
@@ -954,11 +1280,15 @@ def _compute(base: Base, spec: dict[str, Any], ctx: dict[str, Any], notes: list[
             row_keys = [k for k in row_keys if k in allowed[rows_dim]]
         if cols_dim in allowed:
             col_keys = [k for k in col_keys if k in allowed[cols_dim]]
-        flags = {m: (not base.matches(fact, info.get("exclui")), base.matches(fact, info["numerador"])) for m, info in proportions.items()}
+        flags = {m: (not base.matches(fact, info.get("exclui")) and base.matches_all(fact, info.get("denominador")), base.matches_all(fact, info["numerador"]))
+                 for m, info in proportions.items()}
+        hits = [m for m, conds in conditional.items() if base.matches_all(fact, conds)]
         for row_key in row_keys:
             for col_key in col_keys:
                 bucket = groups.setdefault((row_key, col_key), {"w": 0})
                 bucket["w"] += weight
+                for m in hits:
+                    bucket[m + ":s"] = bucket.get(m + ":s", 0) + weight
                 for m, (in_den, in_num) in flags.items():
                     if in_den:
                         bucket[m + ":d"] = bucket.get(m + ":d", 0) + weight
@@ -982,23 +1312,27 @@ def _compute(base: Base, spec: dict[str, Any], ctx: dict[str, Any], notes: list[
     def rnd(value, measure):
         return None if value is None else round(value, infos[measure].get("casas", 1))
 
-    def from_buckets(measure: str, buckets: list[dict]) -> Any:
+    def from_buckets(measure: str, buckets: list[dict], towns: list[str] | None = None) -> Any:
         info = infos[measure]
-        total = sum(b.get("w", 0) for b in buckets)
+        total = sum(b.get(measure + ":s", 0) for b in buckets) if info.get("onde") else sum(b.get("w", 0) for b in buckets)
         if info["tipo"] == "soma":
             return total
         if info["tipo"] == "proporcao":
             den = sum(b.get(measure + ":d", 0) for b in buckets); num = sum(b.get(measure + ":n", 0) for b in buckets)
             return rnd(100 * num / den, measure) if den else None
         if info["tipo"] == "taxa_populacao":
-            return rnd(total / pop * info["fator"], measure) if pop else None
+            people = pop_for(towns)
+            return rnd(total / people * info["fator"], measure) if people else None
         return None
+
+    def pop_for(towns) -> int:
+        return sum((pop or {}).get(t, 0) for t in (towns if towns is not None else calc.municipalities_for("", "", ignore_dims=True)))
 
     def value(measure: str, row_code: str, col_code: str):
         info = infos[measure]
         if info["tipo"] == "especial":
             return base.source.special(calc, info["calculo"], row_code, col_code)
-        return from_buckets(measure, [groups.get((row_code, col_code), {})])
+        return from_buckets(measure, [groups.get((row_code, col_code), {})], calc.municipalities_for(row_code, col_code))
 
     cells = [{"linha": r, "coluna": c, "valores": {m: value(m, r, c) for m in measures}} for r in row_keys for c in col_keys]
 
@@ -1024,8 +1358,8 @@ def _compute(base: Base, spec: dict[str, Any], ctx: dict[str, Any], notes: list[
                 bucket = groups.get(("", ""), {})
                 if info["tipo"] == "proporcao":
                     components[m] = {"num": bucket.get(m + ":n", 0), "den": bucket.get(m + ":d", 0), "rotulo_num": info.get("rotulo_num", ""), "rotulo_den": info.get("rotulo_den", "")}
-                elif info["tipo"] == "taxa_populacao" and pop:
-                    components[m] = {"num": bucket.get("w", 0), "den": pop, "rotulo_num": base.data["unidade_contagem"], "rotulo_den": "habitantes"}
+                elif info["tipo"] == "taxa_populacao" and pop_for(None):
+                    components[m] = {"num": bucket.get(m + ":s", 0) if info.get("onde") else bucket.get("w", 0), "den": pop_for(None), "rotulo_num": info.get("rotulo_num") or base.data["unidade_contagem"], "rotulo_den": "habitantes"}
 
     # Cálculos sobre a medida: % do total, variação mensal, acumulado.
     transform = spec.get("transformacao") or ""
@@ -1061,7 +1395,7 @@ def _compute(base: Base, spec: dict[str, Any], ctx: dict[str, Any], notes: list[
     # Ordenação e limite (só para a lista de linhas; colunas mantêm a ordem natural).
     visual = spec["visual"]
     order_measure = measures[0]
-    if visual.get("ordenar") in {"desc", "asc"} and rows_dim and rows_dim != "mes":
+    if visual.get("ordenar") in {"desc", "asc"} and rows_dim and rows_dim != "mes" and not base.dims[rows_dim].get("temporal"):
         def row_score(code):
             if cols_dim:
                 v = row_totals.get(code, {}).get(order_measure)
@@ -1075,6 +1409,9 @@ def _compute(base: Base, spec: dict[str, Any], ctx: dict[str, Any], notes: list[
     if visual.get("limite") and rows_dim and len(row_keys) > visual["limite"]:
         hidden = len(row_keys) - visual["limite"]
         row_keys = row_keys[:visual["limite"]]
+        kept = set(row_keys)
+        cells = [cell for cell in cells if cell["linha"] in kept]
+        row_totals = {k: v for k, v in row_totals.items() if k in kept}
 
     row_labels = base.labels(rows_dim, dictionaries) if rows_dim else {}
     col_labels = base.labels(cols_dim, dictionaries) if cols_dim else {}
@@ -1148,6 +1485,7 @@ def catalog(payload: dict[str, Any]) -> dict[str, Any]:
         "medidas": [{"id": k, "rotulo": v["rotulo"], "tipo": v["tipo"], "unidade": v.get("unidade", "")} for k, v in base.measures.items()],
         "visuais": [{"id": k, "rotulo": v} for k, v in VISUALS.items()],
         "transformacoes": [{"id": k, "rotulo": v} for k, v in TRANSFORMS.items()],
+        "destaques": [{"id": k, "rotulo": v} for k, v in HIGHLIGHTS.items()],
         "valores": values,
         "meses_publicados": published,
         "preparando": preparing,
@@ -1186,7 +1524,7 @@ def panel_list(_payload: dict[str, Any]) -> dict[str, Any]:
                 data = json.loads(path.read_text(encoding="utf-8"))
                 items.append({"id": data["id"], "nome": data.get("nome") or "Painel sem nome", "blocos": len(data.get("blocos") or []),
                               "recorte": data.get("recorte"), "atualizado_em": data.get("atualizado_em", 0),
-                              "bases": sorted({b["especificacao"].get("base", DEFAULT_BASE) for b in data.get("blocos") or []})})
+                              "bases": sorted({b["especificacao"].get("base", DEFAULT_BASE) for b in data.get("blocos") or [] if b.get("tipo") != "texto"})})
             except (OSError, ValueError, KeyError):
                 continue
     items.sort(key=lambda item: -float(item["atualizado_em"] or 0))
@@ -1207,7 +1545,9 @@ def panel_get(payload: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("Este painel não existe mais.")
     data = json.loads(path.read_text(encoding="utf-8"))
     for block in data.get("blocos") or []:
-        _upgrade_spec(block.get("especificacao"))
+        if block.get("tipo") != "texto":
+            _upgrade_spec(block.get("especificacao"))
+    data.setdefault("filtros", [])
     return {"ok": True, "painel": data}
 
 
@@ -1224,13 +1564,23 @@ def panel_save(payload: dict[str, Any]) -> dict[str, Any]:
     for block in blocks:
         if not isinstance(block, dict):
             raise ValueError("Bloco inválido.")
+        if block.get("tipo") == "texto":
+            text = str(block.get("texto") or "")
+            if len(text) > 4000:
+                raise ValueError("O texto de um bloco pode ter até 4.000 caracteres.")
+            clean_blocks.append({"id": re.sub(r"[^a-z0-9]", "", str(block.get("id") or ""))[:16] or secrets.token_hex(6), "tipo": "texto",
+                                 "titulo": str(block.get("titulo") or "")[:140], "texto": text,
+                                 "largura": int(block["largura"]) if block.get("largura") in WIDTHS else 12})
+            continue
         spec, _notes = validate(_upgrade_spec(block.get("especificacao")))
         clean_blocks.append({"id": re.sub(r"[^a-z0-9]", "", str(block.get("id") or ""))[:16] or secrets.token_hex(6),
                              "especificacao": spec, "titulo": str(block.get("titulo") or "")[:140],
                              "pedido": str(block.get("pedido") or "")[:400], "largura": _width(block.get("largura"), spec)})
-    recorte = _clean_recorte(recorte_raw, get_base(clean_blocks[0]["especificacao"]["base"] if clean_blocks else DEFAULT_BASE))
+    data_blocks = [b for b in clean_blocks if b.get("tipo") != "texto"]
+    recorte = _clean_recorte(recorte_raw, get_base(data_blocks[0]["especificacao"]["base"] if data_blocks else DEFAULT_BASE))
+    fixed = _clean_panel_filters(panel.get("filtros"))
     panel_id = panel.get("id") if re.fullmatch(r"[a-f0-9]{16}", str(panel.get("id") or "")) else secrets.token_hex(8)
-    data = {"versao": 2, "id": panel_id, "nome": name, "recorte": recorte, "blocos": clean_blocks, "atualizado_em": time.time()}
+    data = {"versao": 3, "id": panel_id, "nome": name, "recorte": recorte, "blocos": clean_blocks, "filtros": fixed, "atualizado_em": time.time()}
     PANELS.mkdir(parents=True, exist_ok=True)
     target = _panel_path(panel_id)
     temporary = target.with_suffix(".tmp")
@@ -1351,10 +1701,66 @@ def _worker(job_id: str) -> None:
             pass
 
 
+GEO = STUDIO_ROOT / "geo"
+
+
+def geo(payload: dict[str, Any]) -> dict[str, Any]:
+    """Contornos dos municípios da UF (malha do IBGE), já projetados em caminhos SVG."""
+    import math
+    uf = str(payload.get("uf") or "").upper()
+    if uf not in tb.PREDEFINED_UF_CODES:
+        raise ValueError("UF inválida.")
+    GEO.mkdir(parents=True, exist_ok=True)
+    target = GEO / f"{uf}-v1.json"
+    if target.is_file():
+        return json.loads(target.read_text(encoding="utf-8"))
+    code = tb.PREDEFINED_UF_CODES[uf]
+    data = tb._sinan_json_request(f"https://servicodados.ibge.gov.br/api/v3/malhas/estados/{code}?formato=application/vnd.geo%2Bjson&qualidade=minima&intrarregiao=municipio",
+                                  "servicodados.ibge.gov.br", timeout=40, max_bytes=30_000_000)
+    features = data.get("features") or []
+    rings: dict[str, list] = {}
+    for feature in features:
+        town = str((feature.get("properties") or {}).get("codarea") or "")[:6]
+        geometry = feature.get("geometry") or {}
+        polygons = geometry.get("coordinates") or []
+        if geometry.get("type") == "Polygon":
+            polygons = [polygons]
+        for polygon in polygons:
+            for ring in polygon[:1]:  # só o contorno externo
+                rings.setdefault(town, []).append(ring)
+    points = [pt for town_rings in rings.values() for ring in town_rings for pt in ring]
+    if not points:
+        raise ValueError("O IBGE não devolveu a malha dos municípios desta UF.")
+    min_x, max_x = min(p[0] for p in points), max(p[0] for p in points)
+    min_y, max_y = min(p[1] for p in points), max(p[1] for p in points)
+    factor = math.cos(math.radians((min_y + max_y) / 2))
+    width = 1000.0
+    scale = width / max(1e-9, (max_x - min_x) * factor)
+    height = (max_y - min_y) * scale
+    paths = {}
+    for town, town_rings in rings.items():
+        parts = []
+        for ring in town_rings:
+            coords, last = [], None
+            for lon, lat in ring:
+                point = (round((lon - min_x) * factor * scale, 1), round((max_y - lat) * scale, 1))
+                if point != last:
+                    coords.append(point); last = point
+            if len(coords) > 2:
+                parts.append("M" + "L".join(f"{x:g},{y:g}" for x, y in coords) + "Z")
+        if parts:
+            paths[town] = "".join(parts)
+    result = {"ok": True, "uf": uf, "largura": width, "altura": round(height, 1), "municipios": paths, "fonte": "Malha municipal do IBGE (qualidade mínima)"}
+    target.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+    return result
+
+
 ACTIONS = {
+    "studio_geo": geo,
     "studio_bases": bases,
     "studio_catalog": catalog,
     "studio_interpret": interpret,
+    "studio_parse_dsl": parse_dsl,
     "studio_run_start": run_start,
     "studio_run_status": run_status,
     "studio_panel_list": panel_list,

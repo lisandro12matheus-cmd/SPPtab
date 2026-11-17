@@ -54,7 +54,7 @@ $preferenceActions = ['report_defaults_get', 'report_defaults_save', 'report_def
 $sigtapActions = ['sigtap_catalog', 'sigtap_zip_prepare', 'sigtap_search', 'sigtap_column_values', 'sigtap_options', 'sigtap_detail', 'sigtap_aggregates', 'sigtap_compare'];
 // TabulaStudio (protótipo): só existe quando engine/studio.py está presente, como um pacote opcional.
 $studioActions = is_file(__DIR__ . DIRECTORY_SEPARATOR . 'engine' . DIRECTORY_SEPARATOR . 'studio.py')
-    ? ['studio_bases', 'studio_catalog', 'studio_interpret', 'studio_run_start', 'studio_run_status', 'studio_panel_list', 'studio_panel_get', 'studio_panel_save', 'studio_panel_delete']
+    ? ['studio_geo', 'studio_bases', 'studio_catalog', 'studio_interpret', 'studio_parse_dsl', 'studio_run_start', 'studio_run_status', 'studio_panel_list', 'studio_panel_get', 'studio_panel_save', 'studio_panel_delete']
     : [];
 if (!in_array($action, [...$dataActions, ...$tabulationActions, ...$preferenceActions, ...$sigtapActions, ...$studioActions], true)) {
     respond(['ok' => false, 'error' => 'Ação não reconhecida.'], 400);
