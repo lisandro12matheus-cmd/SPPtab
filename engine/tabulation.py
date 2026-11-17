@@ -3307,9 +3307,15 @@ def _pqavs_collect_tuberculosis(_file_year: int):
 
 # ---------------------------------------------------------------------------
 # Doença de Chagas: forma aguda (SINAN, CHAGBRaa.dbc) e crônica (e-SUS
-# Notifica, DCCRBRaa.dbc, desde 2023). A base crônica grava rótulos de texto
-# sem acento em vez de códigos, datas DD/MM/AAAA e, no campo CNES, às vezes um
-# número de 15 dígitos (CNS) que nunca deve ser exibido.
+# Notifica, DCCRBRaa.dbc, desde 2023). A base crônica já veio de duas formas:
+# as primeiras exportações gravavam rótulos de texto sem acento, datas
+# DD/MM/AAAA e um campo CNES (às vezes com um CNS de 15 dígitos, que nunca deve
+# ser exibido); as atuais (2023 a 2025 republicadas) gravam códigos numéricos,
+# datas AAAAMMDD e não trazem CNES. Os códigos seguem os .cnv do TabWin
+# (ESUSNOTIFICA/AUXILIAR/TAB_ESUSNOTIFICA_DCCR.zip) e a Nota Informativa da
+# base (ESUSNOTIFICA/DOCS/Nota_informativa_dcc_18_09_26.pdf); o leitor
+# converte cada código para o rótulo de texto antigo, que é a chave usada no
+# restante do relatório.
 # ---------------------------------------------------------------------------
 CHAGAS_REPORT_ID="chagas-aguda-cronica"
 CHAGAS_FIRST_YEAR=2017
@@ -3319,17 +3325,39 @@ CHAGAS_ACUTE_ROUTES={"1":"Transfusional","2":"Vetorial","3":"Vertical","4":"Acid
 CHAGAS_ACUTE_EVOLUTION={"1":"Vivo","2":"Óbito por doença de Chagas aguda","3":"Óbito por outras causas","9":"Ignorado","":"Não informado"}
 CHAGAS_CHRONIC_FORMS={"indeterminada":"Indeterminada","cardiaca leve/moderada":"Cardíaca leve/moderada","cardiaca avancada":"Cardíaca avançada","digestiva":"Digestiva","cardiodigestiva":"Cardiodigestiva","em investigacao":"Em investigação","":"Não preenchida"}
 CHAGAS_CHRONIC_SUSPICION={"triagem para doador de orgaos/tecidos":"Triagem para doador de órgãos/tecidos","receptor em transplante de orgaos/tecidos":"Receptor em transplante de órgãos/tecidos","banco de sangue":"Banco de sangue","pre-natal":"Pré-natal","rastreamento na aps":"Rastreamento na APS","rastreamento/busca ativa":"Rastreamento/busca ativa","busca ativa em registros (prontuarios, etc.)":"Busca ativa em registros (prontuários etc.)","busca ativa de familiares":"Busca ativa de familiares","busca ativa a partir do triatomineo na ud":"Busca ativa a partir do triatomíneo no domicílio","demanda espontanea - ubs":"Demanda espontânea · UBS","demanda espontanea: hospital ou servico especializado":"Demanda espontânea · hospital ou serviço especializado","servicos de assistencia em hiv/aids":"Serviço de assistência em HIV/aids","comite investigacao de obito":"Comitê de investigação de óbito","outros":"Outros","":"Não informado"}
-CHAGAS_CHRONIC_CLOSING={"permanece em acompanhamento clinico":"Em acompanhamento clínico","obito por d. chagas":"Óbito por doença de Chagas","obito por outras causas":"Óbito por outras causas","abandono":"Abandono","em aberto":"Em aberto","":"Não preenchido"}
+CHAGAS_CHRONIC_CLOSING={"permanece em acompanhamento clinico":"Em acompanhamento clínico","obito por d. chagas":"Óbito por doença de Chagas","obito por outras causas":"Óbito por outras causas","abandono":"Abandono","cancelado/excluir":"Cancelado/excluído","em aberto":"Em aberto","":"Não preenchido"}
+# Numeric codes of the current DCCR export -> the text keys above (forma.cnv, MO_SUSPEIT.cnv, st_encerra.cnv, sim_nao.cnv).
+CHAGAS_CHRONIC_FORM_CODES={"1":"indeterminada","2":"cardiaca leve/moderada","3":"cardiaca avancada","4":"digestiva","5":"cardiodigestiva","6":"em investigacao"}
+CHAGAS_CHRONIC_SUSPICION_CODES={"1":"triagem para doador de orgaos/tecidos","2":"receptor em transplante de orgaos/tecidos","3":"banco de sangue","4":"pre-natal","5":"rastreamento na aps","6":"rastreamento/busca ativa","7":"busca ativa em registros (prontuarios, etc.)","8":"busca ativa de familiares","9":"busca ativa a partir do triatomineo na ud","10":"demanda espontanea - ubs","11":"demanda espontanea: hospital ou servico especializado","12":"servicos de assistencia em hiv/aids","13":"comite investigacao de obito","14":"outros"}
+CHAGAS_CHRONIC_CLOSING_CODES={"1":"permanece em acompanhamento clinico","2":"obito por d. chagas","3":"obito por outras causas","4":"abandono","5":"cancelado/excluir","9":"em aberto"}
+CHAGAS_CHRONIC_YES_NO_CODES={"1":"sim","2":"nao"}
 
 def _chagas_text(value: Any) -> str:
     raw=repair_mojibake_text(str(value or "")).strip()
     return "".join(char for char in unicodedata.normalize("NFKD",raw) if not unicodedata.combining(char)).casefold()
 
+def _chagas_coded(value: Any, codes: dict[str,str]) -> str:
+    """Text key of a DCCR category, whether the file stores the old text label or the current numeric code."""
+    text=_chagas_text(value)
+    if re.fullmatch(r"\d+",text):
+        code=str(int(text))
+        return codes.get(code,f"codigo {code}")
+    return text
+
+def _chagas_chronic_label(value: str, labels: dict[str,str]) -> str:
+    if value in labels: return labels[value]
+    match=re.fullmatch(r"codigo (\d+)",value)
+    if match: return f"Código {match.group(1)}"
+    return _report_label(value).capitalize()
+
 def _chagas_br_date(value: Any):
-    match=re.fullmatch(r"(\d{2})/(\d{2})/(\d{4})",str(value or "").strip())
-    if not match: return None
-    try: return date(int(match.group(3)),int(match.group(2)),int(match.group(1)))
-    except ValueError: return None
+    """DCCR dates: DD/MM/AAAA in the first exports, AAAAMMDD in the current ones."""
+    raw=str(value or "").strip()
+    match=re.fullmatch(r"(\d{2})/(\d{2})/(\d{4})",raw)
+    if match:
+        try: return date(int(match.group(3)),int(match.group(2)),int(match.group(1)))
+        except ValueError: return None
+    return _pqavs_date(raw) if re.fullmatch(r"\d{8}",raw) else None
 
 def _chagas_cnes(value: Any) -> str:
     code=re.sub(r"\D","",str(value or ""))
@@ -3370,12 +3398,12 @@ def _chagas_collect_chronic(file_year: int):
         raw_notification,notifying,resident,unit,sex,age,diagnosis_year,suspicion,form,bnz,nfx,active_search,closing,raw_closing=values
         notification=_chagas_br_date(raw_notification)
         if notification is None or notification.year!=file_year: return ()
-        form=_chagas_text(form); closing=_chagas_text(closing)
-        bnz=_chagas_text(bnz)=="sim"; nfx=_chagas_text(nfx)=="sim"
+        form=_chagas_coded(form,CHAGAS_CHRONIC_FORM_CODES); closing=_chagas_coded(closing,CHAGAS_CHRONIC_CLOSING_CODES)
+        bnz=_chagas_coded(bnz,CHAGAS_CHRONIC_YES_NO_CODES)=="sim"; nfx=_chagas_coded(nfx,CHAGAS_CHRONIC_YES_NO_CODES)=="sim"
         increments={"chronicNotified":1,"chronicCardiac":int(form in {"cardiaca leve/moderada","cardiaca avancada"}),"chronicDigestive":int(form in {"digestiva","cardiodigestiva"}),"chronicBlank":int(form==""),"chronicTreated":int(bnz or nfx),"chronicDeaths":int(closing=="obito por d. chagas")}
         closed=_chagas_br_date(raw_closing)
         sex_text=_chagas_text(sex)
-        item={"type":"C","notified":notification.isoformat(),"closed":closed.isoformat() if closed else "","unit":_chagas_cnes(unit),"sex":"F" if sex_text.startswith("f") else "M" if sex_text.startswith("m") else "","age":_chagas_age(age),"resident":_pqavs_municipality(resident),"form":form,"closing":closing,"suspicion":_chagas_text(suspicion)[:80],"treatment":" + ".join(name for flag,name in ((bnz,"Benznidazol"),(nfx,"Nifurtimox")) if flag),"activeSearch":_chagas_text(active_search),"diagnosisYear":_pqavs_year(diagnosis_year)}
+        item={"type":"C","notified":notification.isoformat(),"closed":closed.isoformat() if closed else "","unit":_chagas_cnes(unit),"sex":"F" if sex_text.startswith("f") else "M" if sex_text.startswith("m") else "","age":_chagas_age(age),"resident":_pqavs_municipality(resident),"form":form,"closing":closing,"suspicion":_chagas_coded(suspicion,CHAGAS_CHRONIC_SUSPICION_CODES)[:80],"treatment":" + ".join(name for flag,name in ((bnz,"Benznidazol"),(nfx,"Nifurtimox")) if flag),"activeSearch":_chagas_coded(active_search,CHAGAS_CHRONIC_YES_NO_CODES),"diagnosisYear":_pqavs_year(diagnosis_year)}
         output=[]
         for basis,raw in (("n",notifying),("r",resident)):
             municipality=_pqavs_municipality(raw)
@@ -3461,7 +3489,10 @@ PQAVS_SOURCES={
     "DOINF":("dbc",_sim_collect_infant),
 }
 
-PQAVS_COLLECTOR_VERSIONS={"SIFC":3,"HANS":4,"TUBE":4,"DENG":2,"CHIK":2,"CHAG":1,"DCCR":1,"DOMAT":1,"DOFET":2,"DOINF":1}
+# Fields a collector reads when present and receives as "" when the file no longer has them.
+PQAVS_OPTIONAL_FIELDS={"DCCR":{"CNES"}}
+
+PQAVS_COLLECTOR_VERSIONS={"SIFC":3,"HANS":4,"TUBE":4,"DENG":2,"CHIK":2,"CHAG":1,"DCCR":2,"DOMAT":1,"DOFET":2,"DOINF":1}
 
 def _pqavs_source_target(prefix: str, year: int, uf: str):
     identity={"version":2,"prefix":prefix,"year":year,"uf":uf}
@@ -3536,12 +3567,17 @@ def _pqavs_source(prefix: str, year: int, uf: str, progress=None):
                         dbf=Path(decompress(dbc))
                         if progress: progress(34,f"Lendo {_national_dbc_name(prefix,year)} e somando por município")
                         _,_,_,layout=dbf_layout(dbf)
+                        optional=PQAVS_OPTIONAL_FIELDS.get(prefix,set())
+                        absent=[name for name in fields if name not in layout and name not in optional]
+                        if absent: raise ValueError(f"A base {prefix} {year} não contém os campos: "+", ".join(absent))
                         available=[name for name in fields if name in layout]
-                        if len(available)!=len(fields): raise ValueError(f"A base {prefix} {year} não contém os campos: "+", ".join(name for name in fields if name not in layout))
                         processed=[0]
                         def scan(done,total):
                             if progress: progress(min(88,35+int(53*done/max(1,total))),f"Lendo {prefix} {year} · {done:,} de {total:,} registros".replace(",","."))
-                        for values in iter_dbf_fields(dbf,list(fields),processed_counter=processed,scan_callback=scan):
+                        for values in iter_dbf_fields(dbf,available,processed_counter=processed,scan_callback=scan):
+                            if len(available)!=len(fields):
+                                found=dict(zip(available,values))
+                                values=tuple(found.get(name,"") for name in fields)
                             add(collect(values))
                         scanned=processed[0]
                     finally:
@@ -3661,9 +3697,9 @@ def _chagas_detail(items, year: int, month: int):
     sexes={"M":"Masculino","F":"Feminino","I":"Ignorado"}
     rows=[]
     for item in items:
-        unit=item.get("unit") or ""
         acute=item.get("type")=="A"
-        base={"code":str(month),"unitName":names.get(unit) or (f"CNES {unit}" if unit else "Unidade não informada"),"unitCode":f"CNES {unit}" if unit else "","notified":_pqavs_br_date(item.get("notified")),"notifiedSort":item.get("notified") or "","person":" · ".join(part for part in (sexes.get(item.get("sex") or "",""),item.get("age") or "") if part) or "—","resident":place(item.get("resident") or "")}
+        unit=item.get("unit") or ""
+        base={"code":str(month),"unitName":names.get(unit) or (f"CNES {unit}" if unit else "Unidade não informada" if acute else "Unidade não divulgada na base pública"),"unitCode":f"CNES {unit}" if unit else "","notified":_pqavs_br_date(item.get("notified")),"notifiedSort":item.get("notified") or "","person":" · ".join(part for part in (sexes.get(item.get("sex") or "",""),item.get("age") or "") if part) or "—","resident":place(item.get("resident") or "")}
         if acute:
             classification=item.get("classification") or ""
             treated=item.get("treated")
@@ -3673,7 +3709,7 @@ def _chagas_detail(items, year: int, month: int):
         else:
             form=item.get("form") or ""
             diagnosis=item.get("diagnosisYear")
-            base.update({"form":"Crônica · e-SUS Notifica","status":CHAGAS_CHRONIC_FORMS.get(form,_report_label(form).capitalize())+(f" · diagnóstico {diagnosis}" if diagnosis else ""),"route":CHAGAS_CHRONIC_SUSPICION.get(item.get("suspicion") or "",_report_label(item.get("suspicion") or "").capitalize()),"treatment":item.get("treatment") or "Sem prescrição informada","outcome":CHAGAS_CHRONIC_CLOSING.get(item.get("closing") or "",_report_label(item.get("closing") or "").capitalize()),"order":0})
+            base.update({"form":"Crônica · e-SUS Notifica","status":_chagas_chronic_label(form,CHAGAS_CHRONIC_FORMS)+(f" · diagnóstico {diagnosis}" if diagnosis else ""),"route":_chagas_chronic_label(item.get("suspicion") or "",CHAGAS_CHRONIC_SUSPICION),"treatment":item.get("treatment") or "Sem prescrição informada","outcome":_chagas_chronic_label(item.get("closing") or "",CHAGAS_CHRONIC_CLOSING),"order":0})
         rows.append(base)
     rows.sort(key=lambda row:(row["form"],row.pop("order"),row["notifiedSort"]))
     columns=[
@@ -3727,6 +3763,7 @@ def _predefined_chagas_impl(payload: dict[str,Any], progress=None):
         for key in keys: row[key]+=int(bucket.get(key) or 0)
         items.extend(bucket.get("items") or [])
     cnes_lookup_failures=0
+    chronic_without_unit=sum(1 for item in items if item.get("type")=="C" and not item.get("unit"))
     if management_selected:
         cnes_codes=sorted({item.get("unit") for item in items if re.fullmatch(r"\d{7}",str(item.get("unit") or ""))})
         metadata,_,cnes_lookup_failures=_sinan_cnes_unit_metadata(cnes_codes,year,month,progress)
@@ -3772,6 +3809,7 @@ def _predefined_chagas_impl(payload: dict[str,Any], progress=None):
         labels={"MUNICIPAL":"Gestão municipal","ESTADUAL":"Gestão estadual","DUPLA":"Dupla gestão","NAO_INFORMADA":"Gestão não informada"}
         notes.insert(0,"Gestão da unidade notificadora: " + ", ".join(labels[value] for value in sorted(management_selected)) + ". A classificação usa o CNES da competência quando disponível e o cadastro atual como alternativa.")
         notes.append("Registros sem CNES válido ou sem classificação de gestão não entram neste recorte.")
+        if chronic_without_unit: notes.append(f"A base pública atual da forma crônica não traz o CNES da unidade notificadora; por isso {chronic_without_unit} notificação(ões) crônica(s) do mês ficaram fora deste recorte de gestão.")
         if cnes_lookup_failures: notes.append(f"O CNES não respondeu para {cnes_lookup_failures} unidade(s); registros sem gestão confirmada foram excluídos do filtro.")
     total=row["acuteNotified"]+row["chronicNotified"]
     applied_filters=[{"label":"Município considerado","value":basis_label}]
