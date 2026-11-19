@@ -1,0 +1,659 @@
+{
+  "id": "cnes-leitos",
+  "versao": 1,
+  "nome": "CNES · Leitos",
+  "nome_curto": "CNES · leitos",
+  "categoria": "Rede de saúde",
+  "fonte": "CNES (arquivos mensais LT do DATASUS)",
+  "descricao": "Leitos existentes, SUS e não SUS nos estabelecimentos do município, por tipo e especialidade do leito (inclusive UTI), tipo de estabelecimento, gestão e natureza jurídica.",
+  "carregador": "cnes_lt",
+  "primeiro_ano": 2008,
+  "uf_inteira": true,
+  "unidade_contagem": "registros de leitos",
+  "cor": "#3d6b4f",
+  "campos": [
+    "mes",
+    "tipo_leito",
+    "leito",
+    "tipo_unidade",
+    "gestao",
+    "natureza",
+    "estabelecimento"
+  ],
+  "valores": [
+    "existentes",
+    "sus",
+    "nao_sus"
+  ],
+  "notas": [
+    "Fonte: CNES, arquivos mensais LT (leitos) do DATASUS ({ano}), pelo município do estabelecimento.",
+    "O CNES é a fotografia do cadastro em cada competência: sem agrupar por mês, o bloco mostra a competência mais recente do período escolhido; agrupado por mês, mostra a evolução (os meses não se somam)."
+  ],
+  "palavras_neutras": [
+    "casos",
+    "notificados",
+    "notificadas",
+    "pessoas",
+    "fichas",
+    "cadastrados"
+  ],
+  "dimensoes": {
+    "mes": {
+      "rotulo": "Competência do cadastro",
+      "agrupa": true,
+      "tipo": "mes",
+      "apelidos": [
+        "mes"
+      ]
+    },
+    "tipo_leito": {
+      "rotulo": "Tipo de leito",
+      "agrupa": true,
+      "valores": {
+        "1": "Cirúrgico",
+        "2": "Clínico",
+        "3": "Complementar (UTI, UCI, isolamento)",
+        "4": "Obstétrico",
+        "5": "Pediátrico",
+        "6": "Outras especialidades",
+        "7": "Hospital dia",
+        "9": "Não informado"
+      },
+      "apelidos": [
+        "tipo de leito"
+      ],
+      "frases_agrupar": [
+        "por tipo de leito"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "leitos complementares",
+            "complementares"
+          ],
+          "valores": [
+            "3"
+          ],
+          "rotulo": "Complementar"
+        },
+        {
+          "frases": [
+            "obstetricos",
+            "leitos obstetricos"
+          ],
+          "valores": [
+            "4"
+          ],
+          "rotulo": "Obstétrico"
+        },
+        {
+          "frases": [
+            "pediatricos",
+            "leitos pediatricos"
+          ],
+          "valores": [
+            "5"
+          ],
+          "rotulo": "Pediátrico"
+        },
+        {
+          "frases": [
+            "clinicos",
+            "leitos clinicos"
+          ],
+          "valores": [
+            "2"
+          ],
+          "rotulo": "Clínico"
+        },
+        {
+          "frases": [
+            "cirurgicos",
+            "leitos cirurgicos"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Cirúrgico"
+        }
+      ]
+    },
+    "leito": {
+      "rotulo": "Especialidade do leito",
+      "agrupa": true,
+      "valores": "dicionario:leito",
+      "apelidos": [
+        "especialidade do leito",
+        "especialidade"
+      ],
+      "frases_agrupar": [
+        "por especialidade",
+        "por especialidade do leito"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "uti",
+            "utis",
+            "terapia intensiva"
+          ],
+          "valores": [
+            "51",
+            "52",
+            "74",
+            "75",
+            "76",
+            "77",
+            "78",
+            "79",
+            "80",
+            "81",
+            "82",
+            "83",
+            "85",
+            "86"
+          ],
+          "rotulo": "UTI (adulto, infantil, neonatal, queimados, coronariana e covid)"
+        },
+        {
+          "frases": [
+            "uti neonatal"
+          ],
+          "valores": [
+            "80",
+            "81",
+            "82"
+          ],
+          "rotulo": "UTI neonatal"
+        },
+        {
+          "frases": [
+            "uti adulto"
+          ],
+          "valores": [
+            "74",
+            "75",
+            "76",
+            "51"
+          ],
+          "rotulo": "UTI adulto"
+        },
+        {
+          "frases": [
+            "uti infantil",
+            "uti pediatrica"
+          ],
+          "valores": [
+            "77",
+            "78",
+            "79",
+            "52"
+          ],
+          "rotulo": "UTI infantil"
+        }
+      ]
+    },
+    "tipo_unidade": {
+      "rotulo": "Tipo de estabelecimento",
+      "agrupa": true,
+      "valores": "dicionario:tipo_unidade",
+      "apelidos": [
+        "tipo de estabelecimento",
+        "tipo de unidade",
+        "tipo"
+      ],
+      "frases_agrupar": [
+        "por tipo de estabelecimento",
+        "por tipo de unidade",
+        "por tipo"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "hospitais",
+            "hospital geral",
+            "hospitais gerais"
+          ],
+          "valores": [
+            "05",
+            "07"
+          ],
+          "rotulo": "Hospitais (geral e especializado)"
+        },
+        {
+          "frases": [
+            "ubs",
+            "unidades basicas",
+            "postos de saude",
+            "centros de saude",
+            "atencao basica"
+          ],
+          "valores": [
+            "01",
+            "02"
+          ],
+          "rotulo": "Postos e centros de saúde / UBS"
+        },
+        {
+          "frases": [
+            "caps",
+            "centros de atencao psicossocial"
+          ],
+          "valores": [
+            "70"
+          ],
+          "rotulo": "CAPS"
+        },
+        {
+          "frases": [
+            "upa",
+            "upas",
+            "pronto atendimento"
+          ],
+          "valores": [
+            "73"
+          ],
+          "rotulo": "Pronto atendimento / UPA"
+        },
+        {
+          "frases": [
+            "clinicas",
+            "ambulatorios especializados",
+            "clinicas especializadas"
+          ],
+          "valores": [
+            "36"
+          ],
+          "rotulo": "Clínicas / centros de especialidade"
+        },
+        {
+          "frases": [
+            "consultorios",
+            "consultorios isolados"
+          ],
+          "valores": [
+            "22"
+          ],
+          "rotulo": "Consultórios isolados"
+        },
+        {
+          "frases": [
+            "laboratorios",
+            "sadt",
+            "apoio diagnostico"
+          ],
+          "valores": [
+            "39"
+          ],
+          "rotulo": "Unidades de apoio diagnose e terapia (SADT)"
+        },
+        {
+          "frases": [
+            "policlinicas"
+          ],
+          "valores": [
+            "04"
+          ],
+          "rotulo": "Policlínicas"
+        }
+      ]
+    },
+    "gestao": {
+      "rotulo": "Gestão",
+      "agrupa": true,
+      "valores": {
+        "M": "Municipal",
+        "E": "Estadual",
+        "D": "Dupla",
+        "9": "Não informada"
+      },
+      "apelidos": [
+        "gestao",
+        "tipo de gestao"
+      ],
+      "frases_agrupar": [
+        "por gestao",
+        "por tipo de gestao"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "gestao municipal",
+            "municipais"
+          ],
+          "valores": [
+            "M"
+          ],
+          "rotulo": "Gestão municipal"
+        },
+        {
+          "frases": [
+            "gestao estadual",
+            "estaduais"
+          ],
+          "valores": [
+            "E"
+          ],
+          "rotulo": "Gestão estadual"
+        }
+      ],
+      "cores": {
+        "M": "#0f7c8a",
+        "E": "#7753a6",
+        "D": "#e08a2c",
+        "9": "#d9dee3"
+      }
+    },
+    "natureza": {
+      "rotulo": "Natureza jurídica (detalhada)",
+      "agrupa": true,
+      "valores": "dicionario:natureza",
+      "muitos_valores": true,
+      "apelidos": [
+        "natureza juridica"
+      ],
+      "frases_agrupar": [
+        "por natureza juridica detalhada"
+      ]
+    },
+    "natureza_grupo": {
+      "rotulo": "Natureza jurídica (grupo)",
+      "agrupa": true,
+      "derivada": "prefixo:1",
+      "origem": "natureza",
+      "valores": {
+        "1": "Administração pública",
+        "2": "Entidades empresariais",
+        "3": "Entidades sem fins lucrativos",
+        "4": "Pessoas físicas",
+        "5": "Organizações internacionais",
+        "0": "Não informada"
+      },
+      "apelidos": [
+        "natureza",
+        "esfera"
+      ],
+      "frases_agrupar": [
+        "por natureza",
+        "por natureza juridica",
+        "publicos e privados",
+        "por esfera"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "publicos",
+            "publicas",
+            "rede publica",
+            "administracao publica"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Administração pública"
+        },
+        {
+          "frases": [
+            "privados",
+            "privadas",
+            "empresas",
+            "rede privada"
+          ],
+          "valores": [
+            "2"
+          ],
+          "rotulo": "Entidades empresariais"
+        },
+        {
+          "frases": [
+            "filantropicos",
+            "filantropicas",
+            "sem fins lucrativos"
+          ],
+          "valores": [
+            "3"
+          ],
+          "rotulo": "Entidades sem fins lucrativos"
+        }
+      ],
+      "cores": {
+        "1": "#0f7c8a",
+        "2": "#e08a2c",
+        "3": "#7753a6",
+        "4": "#9fb1c4",
+        "5": "#5b6b8c",
+        "0": "#d9dee3"
+      }
+    },
+    "estabelecimento": {
+      "rotulo": "Estabelecimento (CNES)",
+      "agrupa": true,
+      "valores": "dicionario:cnes",
+      "muitos_valores": true,
+      "apelidos": [
+        "estabelecimento",
+        "unidade",
+        "cnes"
+      ],
+      "frases_agrupar": [
+        "por estabelecimento",
+        "por unidade",
+        "por cnes"
+      ]
+    }
+  },
+  "medidas": {
+    "leitos": {
+      "rotulo": "Leitos existentes",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "leitos existentes",
+        "leitos",
+        "quantos leitos",
+        "numero de leitos",
+        "total de leitos"
+      ],
+      "padrao": true,
+      "valor": "existentes"
+    },
+    "leitos_sus": {
+      "rotulo": "Leitos SUS",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "leitos sus",
+        "leitos do sus",
+        "leitos para o sus"
+      ],
+      "valor": "sus"
+    },
+    "leitos_nao_sus": {
+      "rotulo": "Leitos não SUS",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "leitos nao sus",
+        "leitos privados"
+      ],
+      "valor": "nao_sus"
+    },
+    "pct_sus": {
+      "rotulo": "% de leitos SUS",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 1,
+      "valor_numerador": "sus",
+      "valor_denominador": "existentes",
+      "rotulo_num": "leitos SUS",
+      "rotulo_den": "leitos existentes",
+      "frases": [
+        "% de leitos sus",
+        "percentual sus",
+        "proporcao de leitos sus"
+      ]
+    },
+    "leitos_por_mil": {
+      "rotulo": "Leitos SUS por mil hab.",
+      "tipo": "taxa_populacao",
+      "fator": 1000,
+      "casas": 2,
+      "valor": "sus",
+      "frases": [
+        "leitos sus por mil habitantes",
+        "leitos por mil habitantes",
+        "leitos por habitante",
+        "por mil habitantes"
+      ],
+      "rotulo_num": "leitos SUS"
+    }
+  },
+  "sugestoes": [
+    "leitos por tipo",
+    "leitos de UTI por estabelecimento",
+    "leitos SUS por mil habitantes por município no mapa",
+    "% de leitos SUS por natureza",
+    "leitos por mês"
+  ],
+  "modelos": [
+    {
+      "id": "leitos",
+      "nome": "Leitos · capacidade instalada",
+      "descricao": "Leitos existentes e SUS, UTI, tipos, estabelecimentos e evolução.",
+      "blocos": [
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "leitos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "leitos_sus"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "leitos_por_mil"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "leitos"
+          ],
+          "filtros": [
+            {
+              "campo": "leito",
+              "valores": [
+                "51",
+                "52",
+                "74",
+                "75",
+                "76",
+                "77",
+                "78",
+                "79",
+                "80",
+                "81",
+                "82",
+                "83",
+                "85",
+                "86"
+              ],
+              "rotulo": "UTI"
+            }
+          ],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [
+            "tipo_leito"
+          ],
+          "colunas": [],
+          "medidas": [
+            "leitos",
+            "leitos_sus"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "tabela"
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "natureza_grupo"
+          ],
+          "colunas": [],
+          "medidas": [
+            "leitos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "rosca"
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "estabelecimento"
+          ],
+          "colunas": [],
+          "medidas": [
+            "leitos",
+            "leitos_sus",
+            "pct_sus"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "tabela",
+            "ordenar": "desc",
+            "limite": 15
+          },
+          "largura": 12
+        },
+        {
+          "linhas": [
+            "mes"
+          ],
+          "colunas": [],
+          "medidas": [
+            "leitos",
+            "leitos_sus"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "linha"
+          },
+          "largura": 12
+        }
+      ]
+    }
+  ]
+}

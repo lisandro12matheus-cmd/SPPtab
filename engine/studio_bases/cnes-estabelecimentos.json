@@ -1,0 +1,555 @@
+{
+  "id": "cnes-estabelecimentos",
+  "versao": 1,
+  "nome": "CNES · Estabelecimentos de saúde",
+  "nome_curto": "CNES · estabelecimentos",
+  "categoria": "Rede de saúde",
+  "fonte": "CNES (arquivos mensais ST do DATASUS)",
+  "descricao": "Estabelecimentos de saúde cadastrados no município, por tipo de unidade, gestão, vínculo com o SUS, natureza jurídica, turno de atendimento e pessoa física ou jurídica.",
+  "carregador": "cnes_st",
+  "primeiro_ano": 2008,
+  "uf_inteira": true,
+  "unidade_contagem": "estabelecimentos",
+  "cor": "#3d6b4f",
+  "campos": [
+    "mes",
+    "tipo_unidade",
+    "gestao",
+    "vinculo_sus",
+    "natureza",
+    "pessoa",
+    "turno",
+    "estabelecimento"
+  ],
+  "notas": [
+    "Fonte: CNES, arquivos mensais ST (estabelecimentos) do DATASUS ({ano}), pelo município do estabelecimento.",
+    "O CNES é a fotografia do cadastro em cada competência: sem agrupar por mês, o bloco mostra a competência mais recente do período escolhido; agrupado por mês, mostra a evolução (os meses não se somam)."
+  ],
+  "palavras_neutras": [
+    "casos",
+    "notificados",
+    "notificadas",
+    "pessoas",
+    "fichas",
+    "cadastrados",
+    "cadastro"
+  ],
+  "dimensoes": {
+    "mes": {
+      "rotulo": "Competência do cadastro",
+      "agrupa": true,
+      "tipo": "mes",
+      "apelidos": [
+        "mes"
+      ]
+    },
+    "tipo_unidade": {
+      "rotulo": "Tipo de estabelecimento",
+      "agrupa": true,
+      "valores": "dicionario:tipo_unidade",
+      "apelidos": [
+        "tipo de estabelecimento",
+        "tipo de unidade",
+        "tipo"
+      ],
+      "frases_agrupar": [
+        "por tipo de estabelecimento",
+        "por tipo de unidade",
+        "por tipo"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "hospitais",
+            "hospital geral",
+            "hospitais gerais"
+          ],
+          "valores": [
+            "05",
+            "07"
+          ],
+          "rotulo": "Hospitais (geral e especializado)"
+        },
+        {
+          "frases": [
+            "ubs",
+            "unidades basicas",
+            "postos de saude",
+            "centros de saude",
+            "atencao basica"
+          ],
+          "valores": [
+            "01",
+            "02"
+          ],
+          "rotulo": "Postos e centros de saúde / UBS"
+        },
+        {
+          "frases": [
+            "caps",
+            "centros de atencao psicossocial"
+          ],
+          "valores": [
+            "70"
+          ],
+          "rotulo": "CAPS"
+        },
+        {
+          "frases": [
+            "upa",
+            "upas",
+            "pronto atendimento"
+          ],
+          "valores": [
+            "73"
+          ],
+          "rotulo": "Pronto atendimento / UPA"
+        },
+        {
+          "frases": [
+            "clinicas",
+            "ambulatorios especializados",
+            "clinicas especializadas"
+          ],
+          "valores": [
+            "36"
+          ],
+          "rotulo": "Clínicas / centros de especialidade"
+        },
+        {
+          "frases": [
+            "consultorios",
+            "consultorios isolados"
+          ],
+          "valores": [
+            "22"
+          ],
+          "rotulo": "Consultórios isolados"
+        },
+        {
+          "frases": [
+            "laboratorios",
+            "sadt",
+            "apoio diagnostico"
+          ],
+          "valores": [
+            "39"
+          ],
+          "rotulo": "Unidades de apoio diagnose e terapia (SADT)"
+        },
+        {
+          "frases": [
+            "policlinicas"
+          ],
+          "valores": [
+            "04"
+          ],
+          "rotulo": "Policlínicas"
+        }
+      ]
+    },
+    "gestao": {
+      "rotulo": "Gestão",
+      "agrupa": true,
+      "valores": {
+        "M": "Municipal",
+        "E": "Estadual",
+        "D": "Dupla",
+        "9": "Não informada"
+      },
+      "apelidos": [
+        "gestao",
+        "tipo de gestao"
+      ],
+      "frases_agrupar": [
+        "por gestao",
+        "por tipo de gestao"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "gestao municipal",
+            "municipais"
+          ],
+          "valores": [
+            "M"
+          ],
+          "rotulo": "Gestão municipal"
+        },
+        {
+          "frases": [
+            "gestao estadual",
+            "estaduais"
+          ],
+          "valores": [
+            "E"
+          ],
+          "rotulo": "Gestão estadual"
+        }
+      ],
+      "cores": {
+        "M": "#0f7c8a",
+        "E": "#7753a6",
+        "D": "#e08a2c",
+        "9": "#d9dee3"
+      }
+    },
+    "natureza": {
+      "rotulo": "Natureza jurídica (detalhada)",
+      "agrupa": true,
+      "valores": "dicionario:natureza",
+      "muitos_valores": true,
+      "apelidos": [
+        "natureza juridica"
+      ],
+      "frases_agrupar": [
+        "por natureza juridica detalhada"
+      ]
+    },
+    "natureza_grupo": {
+      "rotulo": "Natureza jurídica (grupo)",
+      "agrupa": true,
+      "derivada": "prefixo:1",
+      "origem": "natureza",
+      "valores": {
+        "1": "Administração pública",
+        "2": "Entidades empresariais",
+        "3": "Entidades sem fins lucrativos",
+        "4": "Pessoas físicas",
+        "5": "Organizações internacionais",
+        "0": "Não informada"
+      },
+      "apelidos": [
+        "natureza",
+        "esfera"
+      ],
+      "frases_agrupar": [
+        "por natureza",
+        "por natureza juridica",
+        "publicos e privados",
+        "por esfera"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "publicos",
+            "publicas",
+            "rede publica",
+            "administracao publica"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Administração pública"
+        },
+        {
+          "frases": [
+            "privados",
+            "privadas",
+            "empresas",
+            "rede privada"
+          ],
+          "valores": [
+            "2"
+          ],
+          "rotulo": "Entidades empresariais"
+        },
+        {
+          "frases": [
+            "filantropicos",
+            "filantropicas",
+            "sem fins lucrativos"
+          ],
+          "valores": [
+            "3"
+          ],
+          "rotulo": "Entidades sem fins lucrativos"
+        }
+      ],
+      "cores": {
+        "1": "#0f7c8a",
+        "2": "#e08a2c",
+        "3": "#7753a6",
+        "4": "#9fb1c4",
+        "5": "#5b6b8c",
+        "0": "#d9dee3"
+      }
+    },
+    "estabelecimento": {
+      "rotulo": "Estabelecimento (CNES)",
+      "agrupa": true,
+      "valores": "dicionario:cnes",
+      "muitos_valores": true,
+      "apelidos": [
+        "estabelecimento",
+        "unidade",
+        "cnes"
+      ],
+      "frases_agrupar": [
+        "por estabelecimento",
+        "por unidade",
+        "por cnes"
+      ]
+    },
+    "vinculo_sus": {
+      "rotulo": "Atende o SUS",
+      "agrupa": true,
+      "valores": {
+        "1": "Atende o SUS",
+        "0": "Não atende o SUS",
+        "9": "Não informado"
+      },
+      "apelidos": [
+        "vinculo com o sus",
+        "atende sus"
+      ],
+      "frases_agrupar": [
+        "por vinculo com o sus",
+        "sus e nao sus"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "que atendem o sus",
+            "atendem sus",
+            "vinculados ao sus",
+            "do sus"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Atende o SUS"
+        },
+        {
+          "frases": [
+            "nao sus",
+            "sem vinculo com o sus",
+            "que nao atendem o sus"
+          ],
+          "valores": [
+            "0"
+          ],
+          "rotulo": "Não atende o SUS"
+        }
+      ],
+      "cores": {
+        "1": "#0f7c8a",
+        "0": "#c9d1d7"
+      }
+    },
+    "pessoa": {
+      "rotulo": "Pessoa física ou jurídica",
+      "agrupa": true,
+      "valores": {
+        "1": "Pessoa física",
+        "3": "Pessoa jurídica",
+        "9": "Não informada"
+      },
+      "apelidos": [
+        "pessoa fisica ou juridica"
+      ],
+      "frases_agrupar": [
+        "por pessoa fisica ou juridica"
+      ],
+      "poucos_valores": true
+    },
+    "turno": {
+      "rotulo": "Turno de atendimento",
+      "agrupa": true,
+      "valores": {
+        "01": "Só manhã",
+        "02": "Só tarde",
+        "03": "Manhã e tarde",
+        "04": "Manhã, tarde e noite",
+        "05": "Intermitente",
+        "06": "Contínuo 24 horas",
+        "07": "Só noite",
+        "99": "Não informado"
+      },
+      "apelidos": [
+        "turno",
+        "turno de atendimento"
+      ],
+      "frases_agrupar": [
+        "por turno",
+        "por turno de atendimento"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "24 horas",
+            "24h",
+            "funcionamento continuo"
+          ],
+          "valores": [
+            "06"
+          ],
+          "rotulo": "Contínuo 24 horas"
+        }
+      ]
+    }
+  },
+  "medidas": {
+    "estabelecimentos": {
+      "rotulo": "Estabelecimentos",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "estabelecimentos",
+        "quantos estabelecimentos",
+        "unidades de saude",
+        "unidades",
+        "numero de estabelecimentos"
+      ],
+      "padrao": true
+    },
+    "estabelecimentos_sus": {
+      "rotulo": "Estabelecimentos que atendem o SUS",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "estabelecimentos sus",
+        "unidades sus"
+      ],
+      "onde": [
+        {
+          "campo": "vinculo_sus",
+          "valores": [
+            "1"
+          ]
+        }
+      ]
+    },
+    "pct_sus": {
+      "rotulo": "% que atende o SUS",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 1,
+      "numerador": {
+        "campo": "vinculo_sus",
+        "valores": [
+          "1"
+        ]
+      },
+      "rotulo_num": "atendem o SUS",
+      "rotulo_den": "estabelecimentos",
+      "frases": [
+        "% sus",
+        "percentual sus",
+        "proporcao que atende o sus"
+      ]
+    },
+    "estab_por_10mil": {
+      "rotulo": "Estabelecimentos por 10 mil hab.",
+      "tipo": "taxa_populacao",
+      "fator": 10000,
+      "casas": 2,
+      "frases": [
+        "por 10 mil habitantes",
+        "estabelecimentos por habitante"
+      ],
+      "rotulo_num": "estabelecimentos"
+    }
+  },
+  "sugestoes": [
+    "estabelecimentos por tipo",
+    "UBS por gestão",
+    "estabelecimentos que atendem o SUS por natureza",
+    "estabelecimentos por mês",
+    "hospitais por município no mapa"
+  ],
+  "modelos": [
+    {
+      "id": "rede",
+      "nome": "Rede de saúde · estabelecimentos",
+      "descricao": "Total, SUS, tipos de unidade, gestão, natureza e evolução do cadastro.",
+      "blocos": [
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "estabelecimentos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 4
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "pct_sus"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 4
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "estab_por_10mil"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 4
+        },
+        {
+          "linhas": [
+            "tipo_unidade"
+          ],
+          "colunas": [],
+          "medidas": [
+            "estabelecimentos",
+            "estabelecimentos_sus"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "tabela",
+            "ordenar": "desc",
+            "limite": 15
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "natureza_grupo"
+          ],
+          "colunas": [],
+          "medidas": [
+            "estabelecimentos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "rosca"
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "mes"
+          ],
+          "colunas": [
+            "vinculo_sus"
+          ],
+          "medidas": [
+            "estabelecimentos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras_empilhadas"
+          },
+          "largura": 12
+        }
+      ]
+    }
+  ]
+}

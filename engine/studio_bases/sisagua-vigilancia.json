@@ -1,0 +1,578 @@
+{
+  "id": "sisagua-vigilancia",
+  "versao": 1,
+  "nome": "SISAGUA · Vigilância da qualidade da água",
+  "nome_curto": "SISAGUA · água",
+  "categoria": "Vigilância ambiental",
+  "fonte": "SISAGUA (arquivo anual de vigilância · parâmetros básicos, portal de dados abertos do Ministério da Saúde)",
+  "descricao": "Análises de vigilância da água para consumo humano no município, por mês, parâmetro (turbidez, cloro residual, pH, cor, fluoreto), forma de abastecimento, motivo e procedência da coleta, zona, solução de abastecimento e conformidade com o padrão de potabilidade.",
+  "carregador": "sisagua",
+  "primeiro_ano": 2014,
+  "uf_inteira": true,
+  "unidade_contagem": "análises",
+  "cor": "#1f77b4",
+  "campos": [
+    "mes",
+    "parametro",
+    "abastecimento",
+    "motivo",
+    "procedencia",
+    "zona",
+    "conformidade",
+    "solucao"
+  ],
+  "notas": [
+    "Fonte: SISAGUA, arquivo anual de vigilância (parâmetros básicos) do portal de dados abertos ({ano}), pelo município e mês da coleta. Coliformes e E. coli ficam em outro arquivo e não entram nesta base.",
+    "Fora do padrão segue a Portaria GM/MS 888/2021: cloro residual livre entre 0,2 e 5 mg/L, cloro residual combinado a partir de 2 mg/L, dióxido de cloro a partir de 0,2 mg/L, turbidez até 5 uT, cor aparente até 15 uH, pH entre 6 e 9 e fluoreto até 1,5 mg/L. Resultado abaixo do limite de quantificação conta como dentro do padrão, exceto no cloro (abaixo do mínimo).",
+    "Análises de residual de agente desinfetante (RAD) = cloro livre, cloro combinado e dióxido de cloro, sem as coletas por surto e desastre, como no relatório pronto do PQA-VS."
+  ],
+  "palavras_neutras": [
+    "casos",
+    "notificados",
+    "notificadas",
+    "pessoas",
+    "fichas",
+    "amostras",
+    "agua",
+    "qualidade da agua",
+    "vigilancia"
+  ],
+  "dimensoes": {
+    "mes": {
+      "rotulo": "Mês da coleta",
+      "agrupa": true,
+      "tipo": "mes",
+      "apelidos": [
+        "mes"
+      ]
+    },
+    "parametro": {
+      "rotulo": "Parâmetro",
+      "agrupa": true,
+      "valores": {
+        "turbidez": "Turbidez",
+        "cloro_livre": "Cloro residual livre",
+        "cloro_combinado": "Cloro residual combinado",
+        "dioxido": "Dióxido de cloro",
+        "ph": "pH",
+        "cor": "Cor aparente",
+        "fluoreto": "Fluoreto"
+      },
+      "apelidos": [
+        "parametro"
+      ],
+      "frases_agrupar": [
+        "por parametro"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "turbidez"
+          ],
+          "valores": [
+            "turbidez"
+          ],
+          "rotulo": "Turbidez"
+        },
+        {
+          "frases": [
+            "cloro residual livre",
+            "cloro livre"
+          ],
+          "valores": [
+            "cloro_livre"
+          ],
+          "rotulo": "Cloro residual livre"
+        },
+        {
+          "frases": [
+            "cloro residual",
+            "cloro",
+            "rad",
+            "agente desinfetante",
+            "residual de desinfetante"
+          ],
+          "valores": [
+            "cloro_livre",
+            "cloro_combinado",
+            "dioxido"
+          ],
+          "rotulo": "Residual de agente desinfetante (cloro livre, combinado e dióxido)"
+        },
+        {
+          "frases": [
+            "fluoreto",
+            "fluor",
+            "fluoretacao"
+          ],
+          "valores": [
+            "fluoreto"
+          ],
+          "rotulo": "Fluoreto"
+        },
+        {
+          "frases": [
+            "cor aparente",
+            "cor"
+          ],
+          "valores": [
+            "cor"
+          ],
+          "rotulo": "Cor aparente"
+        },
+        {
+          "frases": [
+            "ph"
+          ],
+          "valores": [
+            "ph"
+          ],
+          "rotulo": "pH"
+        }
+      ],
+      "cores": {
+        "turbidez": "#8a5a2b",
+        "cloro_livre": "#1f77b4",
+        "cloro_combinado": "#5b9bd5",
+        "dioxido": "#9fc5e8",
+        "ph": "#14a391",
+        "cor": "#e08a2c",
+        "fluoreto": "#7753a6"
+      }
+    },
+    "abastecimento": {
+      "rotulo": "Forma de abastecimento",
+      "agrupa": true,
+      "valores": {
+        "SAA": "SAA · sistema de abastecimento",
+        "SAC": "SAC · solução alternativa coletiva",
+        "SAI": "SAI · solução alternativa individual",
+        "NI": "Não informada"
+      },
+      "apelidos": [
+        "forma de abastecimento",
+        "abastecimento"
+      ],
+      "frases_agrupar": [
+        "por forma de abastecimento",
+        "por abastecimento",
+        "saa e sac"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "saa",
+            "sistema de abastecimento",
+            "rede publica"
+          ],
+          "valores": [
+            "SAA"
+          ],
+          "rotulo": "SAA"
+        },
+        {
+          "frases": [
+            "sac",
+            "solucao alternativa coletiva",
+            "solucoes alternativas"
+          ],
+          "valores": [
+            "SAC"
+          ],
+          "rotulo": "SAC"
+        }
+      ],
+      "cores": {
+        "SAA": "#1f77b4",
+        "SAC": "#e08a2c",
+        "SAI": "#7753a6",
+        "NI": "#d9dee3"
+      }
+    },
+    "motivo": {
+      "rotulo": "Motivo da coleta",
+      "agrupa": true,
+      "valores": {
+        "rotina": "Rotina",
+        "surto": "Surto",
+        "desastre": "Desastre",
+        "denuncia": "Denúncia",
+        "outro": "Outro"
+      },
+      "apelidos": [
+        "motivo da coleta",
+        "motivo"
+      ],
+      "frases_agrupar": [
+        "por motivo",
+        "por motivo da coleta"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "rotina",
+            "de rotina"
+          ],
+          "valores": [
+            "rotina"
+          ],
+          "rotulo": "Rotina"
+        },
+        {
+          "frases": [
+            "surto",
+            "surtos"
+          ],
+          "valores": [
+            "surto"
+          ],
+          "rotulo": "Surto"
+        },
+        {
+          "frases": [
+            "desastre",
+            "desastres",
+            "enchente"
+          ],
+          "valores": [
+            "desastre"
+          ],
+          "rotulo": "Desastre"
+        }
+      ]
+    },
+    "procedencia": {
+      "rotulo": "Procedência da coleta",
+      "agrupa": true,
+      "valores": {
+        "distribuicao": "Sistema de distribuição",
+        "intradomiciliar": "Intradomiciliar / intrapredial",
+        "alternativa": "Solução alternativa",
+        "eta": "Estação de tratamento",
+        "outra": "Outra"
+      },
+      "apelidos": [
+        "procedencia"
+      ],
+      "frases_agrupar": [
+        "por procedencia",
+        "por procedencia da coleta"
+      ]
+    },
+    "zona": {
+      "rotulo": "Zona",
+      "agrupa": true,
+      "valores": {
+        "urbana": "Urbana",
+        "rural": "Rural",
+        "ni": "Não informada"
+      },
+      "apelidos": [
+        "zona"
+      ],
+      "frases_agrupar": [
+        "por zona",
+        "urbana e rural"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "zona rural",
+            "rural",
+            "comunidades rurais"
+          ],
+          "valores": [
+            "rural"
+          ],
+          "rotulo": "Rural"
+        },
+        {
+          "frases": [
+            "zona urbana",
+            "urbana"
+          ],
+          "valores": [
+            "urbana"
+          ],
+          "rotulo": "Urbana"
+        }
+      ],
+      "cores": {
+        "urbana": "#1f77b4",
+        "rural": "#14a391",
+        "ni": "#d9dee3"
+      }
+    },
+    "conformidade": {
+      "rotulo": "Conformidade com o padrão",
+      "agrupa": true,
+      "valores": {
+        "dentro": "Dentro do padrão",
+        "fora": "Fora do padrão",
+        "sem_resultado": "Sem resultado"
+      },
+      "apelidos": [
+        "conformidade",
+        "padrao de potabilidade"
+      ],
+      "frases_agrupar": [
+        "por conformidade",
+        "dentro e fora do padrao"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "fora do padrao",
+            "insatisfatorias",
+            "nao conformes",
+            "irregulares"
+          ],
+          "valores": [
+            "fora"
+          ],
+          "rotulo": "Fora do padrão"
+        },
+        {
+          "frases": [
+            "dentro do padrao",
+            "satisfatorias",
+            "conformes"
+          ],
+          "valores": [
+            "dentro"
+          ],
+          "rotulo": "Dentro do padrão"
+        }
+      ],
+      "cores": {
+        "dentro": "#14a391",
+        "fora": "#a8431e",
+        "sem_resultado": "#d9dee3"
+      }
+    },
+    "solucao": {
+      "rotulo": "Solução de abastecimento",
+      "agrupa": true,
+      "valores": "dicionario:solucao",
+      "muitos_valores": true,
+      "apelidos": [
+        "solucao de abastecimento",
+        "sistema",
+        "solucao"
+      ],
+      "frases_agrupar": [
+        "por solucao",
+        "por solucao de abastecimento",
+        "por sistema"
+      ]
+    }
+  },
+  "medidas": {
+    "analises": {
+      "rotulo": "Análises",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "analises",
+        "quantas analises",
+        "numero de analises",
+        "amostras analisadas",
+        "coletas"
+      ],
+      "padrao": true
+    },
+    "analises_rad": {
+      "rotulo": "Análises de residual de agente desinfetante (RAD)",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "analises de rad",
+        "analises de cloro residual",
+        "rad realizadas",
+        "analises de residual"
+      ],
+      "onde": [
+        {
+          "campo": "parametro",
+          "valores": [
+            "cloro_livre",
+            "cloro_combinado",
+            "dioxido"
+          ]
+        },
+        {
+          "campo": "motivo",
+          "valores": [
+            "rotina",
+            "denuncia",
+            "outro"
+          ]
+        }
+      ],
+      "nota": "RAD = cloro livre, cloro combinado e dióxido de cloro, sem coletas por surto e desastre."
+    },
+    "fora_padrao": {
+      "rotulo": "Análises fora do padrão",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "analises fora do padrao",
+        "fora do padrao",
+        "resultados insatisfatorios"
+      ],
+      "onde": [
+        {
+          "campo": "conformidade",
+          "valores": [
+            "fora"
+          ]
+        }
+      ]
+    },
+    "pct_fora": {
+      "rotulo": "% de análises fora do padrão",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 1,
+      "numerador": {
+        "campo": "conformidade",
+        "valores": [
+          "fora"
+        ]
+      },
+      "exclui": {
+        "campo": "conformidade",
+        "valores": [
+          "sem_resultado"
+        ]
+      },
+      "rotulo_num": "fora do padrão",
+      "rotulo_den": "análises com resultado",
+      "frases": [
+        "% fora do padrao",
+        "percentual fora do padrao",
+        "proporcao fora do padrao",
+        "% insatisfatorio"
+      ]
+    }
+  },
+  "sugestoes": [
+    "análises de cloro residual por mês",
+    "% fora do padrão por parâmetro",
+    "turbidez fora do padrão por solução de abastecimento",
+    "análises por forma de abastecimento",
+    "análises na zona rural por parâmetro"
+  ],
+  "modelos": [
+    {
+      "id": "agua",
+      "nome": "Qualidade da água · vigilância",
+      "descricao": "Análises, RAD, % fora do padrão, série mensal, parâmetros, abastecimento e soluções.",
+      "blocos": [
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "analises"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 4
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "analises_rad"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 4
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "pct_fora"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 4
+        },
+        {
+          "linhas": [
+            "mes"
+          ],
+          "colunas": [
+            "parametro"
+          ],
+          "medidas": [
+            "analises"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras_empilhadas"
+          },
+          "largura": 12
+        },
+        {
+          "linhas": [
+            "parametro"
+          ],
+          "colunas": [],
+          "medidas": [
+            "analises",
+            "fora_padrao",
+            "pct_fora"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "tabela"
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "abastecimento"
+          ],
+          "colunas": [],
+          "medidas": [
+            "analises"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "rosca"
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "solucao"
+          ],
+          "colunas": [],
+          "medidas": [
+            "analises",
+            "pct_fora"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "tabela",
+            "ordenar": "desc",
+            "limite": 15
+          },
+          "largura": 12
+        }
+      ]
+    }
+  ]
+}

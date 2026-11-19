@@ -483,6 +483,22 @@ def interpret(payload: dict[str, Any]) -> dict[str, Any]:
             recognized.append({"trecho": phrase, "tipo": "medida", "texto": f"Medida: {base.measures[measure]['rotulo']}"})
     # "percentual de doses aplicadas fora", "% com raça/cor válida nas notificações": a contagem é o
     # assunto ou o denominador do percentual, não uma segunda medida.
+    # "percentual de leitos SUS": a contagem citada depois de "percentual de" é o numerador de uma
+    # medida de proporção da base, que passa a ser a medida pedida.
+    for measure in [m for m in seen_measures if base.measures[m]["tipo"] == "soma"]:
+        before = text.text[:seen_measures[measure]].rstrip()
+        if not re.search(r"(?:percentual de|percentual|proporcao de|% de|%)$", before):
+            continue
+        info = base.measures[measure]
+        for other, candidate in base.measures.items():
+            numerator = candidate.get("numerador")
+            conditions = numerator if isinstance(numerator, list) else [numerator] if numerator else []
+            same_value = info.get("valor") and candidate.get("valor_numerador") == info.get("valor")
+            same_condition = info.get("onde") and conditions == list(info.get("onde") or [])
+            if candidate["tipo"] == "proporcao" and other not in seen_measures and (same_value or same_condition):
+                seen_measures[other] = seen_measures.pop(measure)
+                recognized.append({"trecho": "percentual", "tipo": "medida", "texto": f"Medida: {candidate['rotulo']}"})
+                break
     # "valor gasto com internações": a contagem é o assunto do valor, não outra medida.
     if any(base.measures[m]["tipo"] != "soma" or base.measures[m].get("valor") for m in seen_measures):
         for measure in [m for m in seen_measures if base.measures[m]["tipo"] == "soma" and not base.measures[m].get("valor")]:
@@ -1487,6 +1503,8 @@ def _compute(base: Base, spec: dict[str, Any], ctx: dict[str, Any], notes: list[
         info = infos[measure]
         total = sum(b.get(measure + ":s", 0) for b in buckets) if info.get("onde") or info.get("valor") else sum(b.get("w", 0) for b in buckets)
         if info["tipo"] == "soma":
+            if info.get("fator"):  # ex.: horas ÷ 40 = profissionais equivalentes a 40 h semanais
+                return rnd(total * info["fator"], measure)
             return rnd(total, measure) if isinstance(total, float) else total
         if info["tipo"] in {"proporcao", "razao"}:
             den = sum(b.get(measure + ":d", 0) for b in buckets); num = sum(b.get(measure + ":n", 0) for b in buckets)
@@ -1547,7 +1565,7 @@ def _compute(base: Base, spec: dict[str, Any], ctx: dict[str, Any], notes: list[
                 if info["tipo"] in {"proporcao", "razao"}:
                     components[m] = {"num": bucket.get(m + ":n", 0), "den": bucket.get(m + ":d", 0), "rotulo_num": info.get("rotulo_num", ""), "rotulo_den": info.get("rotulo_den", "")}
                 elif info["tipo"] == "taxa_populacao" and pop_for(None):
-                    components[m] = {"num": bucket.get(m + ":s", 0) if info.get("onde") else bucket.get("w", 0), "den": pop_for(None), "rotulo_num": info.get("rotulo_num") or base.data["unidade_contagem"], "rotulo_den": "habitantes"}
+                    components[m] = {"num": bucket.get(m + ":s", 0) if info.get("onde") or info.get("valor") else bucket.get("w", 0), "den": pop_for(None), "rotulo_num": info.get("rotulo_num") or base.data["unidade_contagem"], "rotulo_den": "habitantes"}
 
     # Cálculos sobre a medida: % do total, variação mensal, acumulado.
     transform = spec.get("transformacao") or ""
@@ -1797,7 +1815,7 @@ def panel_delete(payload: dict[str, Any]) -> dict[str, Any]:
 
 JOBS = STUDIO_ROOT / "jobs"
 RESULT_LIFETIME = 30 * 60
-RESULT_FORMAT = 8  # muda quando o formato do resultado muda, para não reaproveitar cálculos antigos
+RESULT_FORMAT = 9  # muda quando o formato do resultado muda, para não reaproveitar cálculos antigos
 STALE_AFTER = 20 * 60
 
 

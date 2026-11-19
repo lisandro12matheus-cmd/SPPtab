@@ -867,8 +867,11 @@ class AnnualCubeSource(SinascSource):
         folders = [f for f in (STUDIO_CACHE / self.folder).glob(f"{year}-*-f{self.fmt}") if (f / "pronto.json").is_file()]
         return max(folders, key=lambda f: f.stat().st_mtime) if folders else None
 
+    def _lifetime(self, year: int) -> float:
+        return self.lifetime_current if year == time.localtime().tm_year else 30 * 86400
+
     def _build(self, year: int, progress=None) -> tuple[Path, str]:
-        lifetime = self.lifetime_current if year == time.localtime().tm_year else 30 * 86400
+        lifetime = self._lifetime(year)
         ready = self._ready_folder(year)
         if ready and time.time() - (ready / "pronto.json").stat().st_mtime < lifetime:
             return ready, json.loads((ready / "pronto.json").read_text(encoding="utf-8")).get("atualizado", "")
@@ -882,6 +885,7 @@ class AnnualCubeSource(SinascSource):
             folder.mkdir(parents=True, exist_ok=True)
             by_uf: dict[str, dict[str, dict[tuple, int]]] = {}
             self.updated_at = ""
+            self.names_by_uf: dict[str, dict[str, str]] = {}
             read = 0
             for town, key in self.rows(year, progress):
                 read += 1
@@ -892,7 +896,7 @@ class AnnualCubeSource(SinascSource):
                 bucket[key] = bucket.get(key, 0) + 1
             if progress: progress(f"Salvando o {self.label} organizado por município neste computador")
             for uf in tb.PREDEFINED_UF_CODES:
-                payload = {"formato": self.fmt, "ano": year, "uf": uf,
+                payload = {"formato": self.fmt, "ano": year, "uf": uf, "nomes": self.names_by_uf.get(uf, {}),
                            "municipios": {mun: [[*key, count] for key, count in rows.items()] for mun, rows in by_uf.get(uf, {}).items()}}
                 temporary = folder / f"{uf}.tmp"
                 with gzip.open(temporary, "wt", encoding="utf-8") as output:
@@ -1202,10 +1206,13 @@ class DatasusMonthlySource(SinascSource):
             return payload
 
     def published_months(self, recorte: dict[str, Any]) -> list[int]:
-        ready = sorted(m for m in range(1, 13) if self._cube_path(recorte["uf"], recorte["ano"], m).is_file())
+        # Oferece o ano todo (até o mês corrente): o que o DATASUS ainda não publicou vira nota no cálculo.
+        ready = [m for m in range(1, 13) if self._cube_path(recorte["uf"], recorte["ano"], m).is_file()]
         if not ready:
-            raise FileNotFoundError(f"competências do {self.system.upper()} ainda não organizadas")
-        return ready
+            raise FileNotFoundError(f"competências do {self.system.upper() or self.kind} ainda não organizadas")
+        now = time.localtime()
+        last = 12 if recorte["ano"] < now.tm_year else max(max(ready), now.tm_mon - 1)
+        return list(range(1, last + 1))
 
     def all_municipalities(self, recorte: dict[str, Any], progress=None) -> list[str]:
         towns = set()
@@ -1332,3 +1339,250 @@ class SiaSource(DatasusMonthlySource):
 MONTHS_PT = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"]
 SOURCES["sih"] = SihSource()
 SOURCES["sia"] = SiaSource()
+
+
+# ---------------------------------------------------------------------------
+# CNES · cadastro mensal (ST estabelecimentos, LT leitos, PF profissionais)
+# ---------------------------------------------------------------------------
+# O CNES é uma fotografia do mês, não um fluxo: somar meses não faz sentido. Sem agrupar por mês,
+# o bloco usa só a competência mais recente do período; agrupado por mês, mostra a evolução.
+# Do arquivo de profissionais só ficam contagens e horas por CBO e estabelecimento: nomes, CPF e
+# CNS nunca são lidos.
+
+CNES_DIRECTORY = "/dissemin/publicos/CNES/200508_/Dados"
+
+
+class CnesSource(DatasusMonthlySource):
+    folder_name = "cnes"
+    archive = "SIA"
+
+    def _ensure_file(self, uf: str, year: int, month: int, progress=None) -> Path | None:
+        from ftplib import FTP, error_perm
+        folder = STUDIO_CACHE / "cnes" / "arquivos"
+        folder.mkdir(parents=True, exist_ok=True)
+        name = f"{self.kind}{uf}{year % 100:02d}{month:02d}.dbc"
+        target = folder / name
+        absent = folder / (name + ".ausente")
+        if target.is_file() and target.stat().st_size > 0:
+            return target
+        if absent.is_file() and time.time() - absent.stat().st_mtime < 12 * 3600:
+            return None
+        with tb.interprocess_lock(folder / (name + ".lock")):
+            if target.is_file() and target.stat().st_size > 0:
+                return target
+            remote = f"{CNES_DIRECTORY}/{self.kind}/{name}"
+            ftp = FTP("ftp.datasus.gov.br", timeout=60)
+            try:
+                ftp.login(); ftp.set_pasv(True)
+                try:
+                    size = ftp.size(remote)
+                except error_perm as exc:
+                    if "550" in str(exc):
+                        absent.write_text(str(time.time()), encoding="utf-8")
+                        return None
+                    raise
+                if progress: progress(f"Baixando {name} do CNES/DATASUS (só na primeira vez)")
+                temporary = target.with_suffix(".part")
+                with temporary.open("wb") as stream:
+                    ftp.retrbinary("RETR " + remote, stream.write, blocksize=1024 * 1024)
+                if size and temporary.stat().st_size != size:
+                    temporary.unlink(missing_ok=True)
+                    raise ValueError(f"O arquivo {name} chegou incompleto do DATASUS.")
+                temporary.replace(target)
+                absent.unlink(missing_ok=True)
+                return target
+            finally:
+                try: ftp.close()
+                except OSError: pass
+
+    def _cube_path(self, uf: str, year: int, month: int) -> Path:
+        return self._folder(uf) / f"{self.kind}-{year}{month:02d}-f{self.fmt}.json.gz"
+
+    def dictionaries(self, recorte: dict[str, Any]) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        try:
+            tb.ensure_archive("SIA")
+        except Exception:
+            return out
+        out["cnes"] = {code.strip().zfill(7): (name.strip().title() or f"CNES {code}") for code, name in self._mapping(f"DBF/CADGER{recorte['uf']}.dbf", "FANTASIA").items() if code.strip()}
+        units = self._mapping("CNV/TP_ESTAB.CNV")
+        if units:
+            out["tipo_unidade"] = {f"{n:02d}": re.sub(r"^\d+\s*[-–]?\s*", "", tb.cnv_label(units, f"{n:02d}")).strip().capitalize() for n in range(1, 100) if tb.cnv_label(units, f"{n:02d}") != f"{n:02d}"}
+        natures = self._mapping("CNV/NATJUR.CNV")
+        if natures:
+            out["natureza"] = {code: re.sub(r"^\d+\s+", "", re.sub(r"^\d+\s*[-–]?\s*", "", label)).strip() for code, label in natures.items() if code != "\x00ranges" and len(code) == 4}
+        out["cbo"] = {code.strip(): f"{code.strip()} · {name.strip()}" for code, name in self._mapping("DBF/CBO.dbf").items() if code.strip()}
+        return out
+
+    def load(self, recorte: dict[str, Any], spec: dict[str, Any], base, notes: list[str], progress=None, municipalities: list[str] | None = None) -> dict[str, Any]:
+        uses_month = "mes" in (spec.get("linhas") or []) + (spec.get("colunas") or [])
+        if not uses_month:
+            # Fotografia: a competência mais recente do período que já foi publicada.
+            chosen = None
+            for month in sorted(recorte["meses"], reverse=True):
+                if self._ensure_file(recorte["uf"], recorte["ano"], month, progress) is not None:
+                    chosen = month
+                    break
+            if chosen is None:
+                raise ValueError("O DATASUS ainda não publicou o CNES deste período.")
+            recorte = {**recorte, "meses": [chosen]}
+            notes.insert(0, f"Cadastro do CNES na competência {chosen:02d}/{recorte['ano']} (fotografia do mês; para ver a evolução, agrupe por mês).")
+        else:
+            notes.insert(0, "Cada mês é a fotografia do cadastro naquela competência; o total do período não soma meses.")
+        ctx = super().load(recorte, spec, base, notes, progress, municipalities)
+        return ctx
+
+    def note(self, recorte, outside):
+        return f"Arquivos {self.kind}{recorte['uf']} do CNES/DATASUS, pelo município do estabelecimento."
+
+
+class CnesStSource(CnesSource):
+    kind, fmt, n_values, record_word = "ST", 1, 0, "estabelecimentos"
+    fields = ["CNES", "CODUFMUN", "TP_UNID", "TPGESTAO", "VINC_SUS", "NAT_JUR", "PF_PJ", "TURNO_AT"]
+
+    def row(self, month, row, uf):
+        town = re.sub(r"\D", "", row["CODUFMUN"])[:6]
+        if len(town) != 6:
+            return None
+        key = (month, row["TP_UNID"].strip().zfill(2) or "99", _code(row["TPGESTAO"].strip().upper(), "M E D"), _code(row["VINC_SUS"], "0 1"),
+               (row["NAT_JUR"].strip() or "0000").zfill(4), _code(row["PF_PJ"], "1 3"), row["TURNO_AT"].strip().zfill(2) if row["TURNO_AT"].strip() else "99",
+               re.sub(r"\D", "", row["CNES"]).zfill(7))
+        return town, key, []
+
+
+class CnesLtSource(CnesSource):
+    kind, fmt, n_values, record_word = "LT", 1, 3, "registros de leitos"
+    fields = ["CNES", "CODUFMUN", "TP_LEITO", "CODLEITO", "TP_UNID", "TPGESTAO", "NAT_JUR", "QT_EXIST", "QT_SUS", "QT_NSUS"]
+
+    def dictionaries(self, recorte: dict[str, Any]) -> dict[str, Any]:
+        out = super().dictionaries(recorte)
+        try:
+            tb.ensure_archive("SIH")
+            beds = tb.relation_mapping("SIH", {"relation": "CNV/LEITOS.CNV"}) or {}
+        except Exception:
+            beds = {}
+        if beds:
+            out["leito"] = {f"{n:02d}": re.sub(r"^\d+-", "", tb.cnv_label(beds, f"{n:02d}")) for n in range(1, 100) if tb.cnv_label(beds, f"{n:02d}") != f"{n:02d}"}
+        return out
+
+    def row(self, month, row, uf):
+        town = re.sub(r"\D", "", row["CODUFMUN"])[:6]
+        if len(town) != 6:
+            return None
+        key = (month, _code(row["TP_LEITO"], "1 2 3 4 5 6 7"), row["CODLEITO"].strip().zfill(2) or "99", row["TP_UNID"].strip().zfill(2) or "99",
+               _code(row["TPGESTAO"].strip().upper(), "M E D"), (row["NAT_JUR"].strip() or "0000").zfill(4), re.sub(r"\D", "", row["CNES"]).zfill(7))
+        return town, key, [int(_sih_number(row["QT_EXIST"])), int(_sih_number(row["QT_SUS"])), int(_sih_number(row["QT_NSUS"]))]
+
+
+class CnesPfSource(CnesSource):
+    kind, fmt, n_values, record_word = "PF", 1, 4, "vínculos"
+    fields = ["CNES", "CODUFMUN", "CBO", "TP_UNID", "TPGESTAO", "PROF_SUS", "NAT_JUR", "HORA_AMB", "HORAHOSP", "HORAOUTR"]
+
+    def row(self, month, row, uf):
+        town = re.sub(r"\D", "", row["CODUFMUN"])[:6]
+        if len(town) != 6:
+            return None
+        amb, hosp, other = (int(_sih_number(row[f])) for f in ("HORA_AMB", "HORAHOSP", "HORAOUTR"))
+        key = (month, row["CBO"].strip() or "0", row["TP_UNID"].strip().zfill(2) or "99", _code(row["TPGESTAO"].strip().upper(), "M E D"),
+               _code(row["PROF_SUS"], "0 1"), (row["NAT_JUR"].strip() or "0000").zfill(4), re.sub(r"\D", "", row["CNES"]).zfill(7))
+        return town, key, [amb, hosp, other, amb + hosp + other]
+
+
+SOURCES["cnes_st"] = CnesStSource()
+SOURCES["cnes_lt"] = CnesLtSource()
+SOURCES["cnes_pf"] = CnesPfSource()
+
+
+# ---------------------------------------------------------------------------
+# SISAGUA · vigilância da qualidade da água (parâmetros básicos)
+# ---------------------------------------------------------------------------
+# Padrões da Portaria GM/MS 888/2021 (Anexo XX) usados para "fora do padrão". MENOR_LQ (abaixo do
+# limite de quantificação) conta como dentro do padrão, exceto no cloro residual, onde fica abaixo
+# do mínimo de 0,2 mg/L.
+SISAGUA_PARAMETERS = {"turbidez": "turbidez", "cloro residual livre": "cloro_livre", "cloro residual combinado": "cloro_combinado",
+                      "dioxido de cloro": "dioxido", "ph": "ph", "cor aparente": "cor", "fluoreto": "fluoreto"}
+SISAGUA_LIMITS = {"turbidez": (None, 5.0), "cloro_livre": (0.2, 5.0), "cloro_combinado": (2.0, None), "dioxido": (0.2, None), "ph": (6.0, 9.0), "cor": (None, 15.0), "fluoreto": (None, 1.5)}
+
+
+def _sisagua_conformity(parameter: str, raw: str) -> str:
+    raw = raw.strip().upper()
+    low, high = SISAGUA_LIMITS[parameter]
+    if not raw:
+        return "sem_resultado"
+    if raw.startswith("MENOR"):
+        return "fora" if low is not None else "dentro"
+    if raw.startswith("MAIOR"):
+        return "fora" if high is not None else "dentro"
+    try:
+        value = float(raw.replace(",", "."))
+    except ValueError:
+        return "sem_resultado"
+    if (low is not None and value < low) or (high is not None and value > high):
+        return "fora"
+    return "dentro"
+
+
+class SisaguaSource(AnnualCubeSource):
+    """Análises de vigilância (parâmetros básicos) do SISAGUA, pelo município da coleta."""
+
+    folder = "sisagua"
+    fmt = 1
+    label = "SISAGUA (vigilância · parâmetros básicos)"
+
+    def _lifetime(self, year: int) -> float:
+        # O ano anterior ainda recebe digitações: o arquivo é republicado com frequência.
+        return 24 * 3600 if year >= time.localtime().tm_year - 1 else 30 * 86400
+
+    def dictionaries(self, recorte: dict[str, Any]) -> dict[str, Any]:
+        folder = self._ready_folder(recorte["ano"])
+        if folder is None:
+            return {}
+        with gzip.open(folder / f"{recorte['uf']}.json.gz", "rt", encoding="utf-8") as stream:
+            return {"solucao": json.load(stream).get("nomes") or {}}
+
+    def rows(self, year: int, progress=None):
+        archive, updated_at = tb._sisagua_archive_download(year, (lambda _p, stage: progress(stage)) if progress else None)
+        self.updated_at = updated_at
+        cache: dict[str, str | None] = {}
+        try:
+            with zipfile.ZipFile(archive) as bundle:
+                member = next(item for item in bundle.infolist() if not item.is_dir() and item.filename.lower().endswith(".csv"))
+                with bundle.open(member) as raw:
+                    reader = csv.reader(io.TextIOWrapper(raw, encoding="latin-1", errors="replace", newline=""), delimiter=";")
+                    fields = {name.strip().strip('"').upper(): i for i, name in enumerate(next(reader, []))}
+                    need = ["SG_UF", "CO_MUNICIPIO_IBGE", "NU_MES", "TP_MOTIVO_COLETA", "TP_ABASTECIMENTO", "NU_SOLUCAO_ABASTECIMENTO", "NO_SOLUCAO_ABASTECIMENTO",
+                            "TP_PROCEDENCIA_COLETA", "TP_ZONA", "PARAMETRO", "RESULTADO"]
+                    missing = [n for n in need if n not in fields]
+                    if missing:
+                        raise ValueError("O arquivo do SISAGUA não tem as colunas " + ", ".join(missing) + ".")
+                    idx = [fields[n] for n in need]
+                    width = max(idx)
+                    for number, row in enumerate(reader, 1):
+                        if progress and number % 200000 == 0:
+                            progress(f"Organizando o SISAGUA {year} por município · {number:,} análises lidas (só na primeira vez do dia)".replace(",", "."))
+                        if len(row) <= width:
+                            continue
+                        (uf, town, month, motive, supply, solution, solution_name, origin, zone, parameter, result) = (row[i] for i in idx)
+                        if parameter not in cache:
+                            cache[parameter] = SISAGUA_PARAMETERS.get(tb._sisagua_fold(parameter).split(" (")[0])
+                        param = cache[parameter]
+                        town = re.sub(r"\D", "", town)[:6]
+                        if not param or len(town) != 6 or not month.strip().isdigit() or not 1 <= int(month) <= 12:
+                            continue
+                        motive_key = {"rotina": "rotina", "surto": "surto", "desastre": "desastre", "denuncia": "denuncia"}.get(tb._sisagua_fold(motive), "outro")
+                        supply = supply.strip().upper() or "NI"
+                        solution = solution.strip()[:20] or "NI"
+                        uf = uf.strip().upper()
+                        names = self.names_by_uf.setdefault(uf, {})
+                        if solution not in names:
+                            names[solution] = (solution_name.strip().title() or solution)[:120]
+                        origin_key = {"sistema de distribuicao": "distribuicao", "intra-domiciliar / intra-predial": "intradomiciliar", "solucao alternativa": "alternativa",
+                                      "estacao de tratamento de agua": "eta"}.get(tb._sisagua_fold(origin), "outra")
+                        key = (int(month), param, supply, motive_key, origin_key, {"urbana": "urbana", "rural": "rural"}.get(tb._sisagua_fold(zone), "ni"),
+                               _sisagua_conformity(param, result), solution)
+                        yield town, key
+        finally:
+            archive.unlink(missing_ok=True)
+
+
+SOURCES["sisagua"] = SisaguaSource()

@@ -1,5 +1,5 @@
 {
- "sobre": "Perguntas escritas como usuários de secretarias e da vigilância escreveriam (sem acento, com abreviações e ambiguidades). Recorte padrão: Belém/PA, 2025, ano inteiro. Ver bateria.py para o formato de 'espera'. Histórico: rodada 1 (19/11/2026) acertou 41 de 65 antes dos ajustes; o grupo ajuste-2 foi escrito depois como controle e acertou 25 de 31 (80,6%) antes de qualquer ajuste, e depois foi usado para corrigir regras. Para uma nova medida honesta, acrescente perguntas novas com \"grupo\": \"controle\" e rode antes de mexer no interpretador. Rodada 3 (19/11/2026): 22 perguntas novas de SIM e SRAG (grupo ajuste-3) acertaram 22 de 22 antes de qualquer ajuste; ressalva: foram escritas por quem montou as bases. Rodada 4 (19/11/2026): 14 perguntas novas do SIH (grupo ajuste-4) acertaram 12 de 14 (85,7%) antes dos ajustes. Rodada 5 (19/11/2026): 14 perguntas novas do SIA (grupo ajuste-5) acertaram 13 de 14 (92,9%) antes dos ajustes.",
+ "sobre": "Perguntas escritas como usuários de secretarias e da vigilância escreveriam (sem acento, com abreviações e ambiguidades). Recorte padrão: Belém/PA, 2025, ano inteiro. Ver bateria.py para o formato de 'espera'. Histórico: rodada 1 (19/11/2026) acertou 41 de 65 antes dos ajustes; o grupo ajuste-2 foi escrito depois como controle e acertou 25 de 31 (80,6%) antes de qualquer ajuste, e depois foi usado para corrigir regras. Para uma nova medida honesta, acrescente perguntas novas com \"grupo\": \"controle\" e rode antes de mexer no interpretador. Rodada 3 (19/11/2026): 22 perguntas novas de SIM e SRAG (grupo ajuste-3) acertaram 22 de 22 antes de qualquer ajuste; ressalva: foram escritas por quem montou as bases. Rodada 4 (19/11/2026): 14 perguntas novas do SIH (grupo ajuste-4) acertaram 12 de 14 (85,7%) antes dos ajustes. Rodada 5 (19/11/2026): 14 perguntas novas do SIA (grupo ajuste-5) acertaram 13 de 14 (92,9%) antes dos ajustes. Rodada 6 (19/11/2026): 16 perguntas novas do CNES (grupo ajuste-6) acertaram 13 de 16 (81,2%) antes dos ajustes. Rodada 7 (19/11/2026): 10 perguntas novas do SISAGUA (grupo ajuste-7) acertaram 10 de 10 antes de qualquer ajuste (escritas por quem montou a base).",
  "perguntas": [
   {
    "base": "pni-residentes",
@@ -2287,6 +2287,392 @@
     "linhas": [
      "categoria_profissional"
     ]
+   }
+  },
+  {
+   "grupo": "ajuste-6",
+   "base": "cnes-estabelecimentos",
+   "texto": "quantos estabelecimentos de saude temos",
+   "espera": {
+    "medidas": [
+     "estabelecimentos"
+    ],
+    "linhas": [],
+    "filtros": {}
+   }
+  },
+  {
+   "grupo": "ajuste-6",
+   "base": "cnes-estabelecimentos",
+   "texto": "estabelecimentos que atendem o sus por tipo",
+   "espera": {
+    "linhas": [
+     "tipo_unidade"
+    ],
+    "filtros": {
+     "vinculo_sus": [
+      "1"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-6",
+   "base": "cnes-estabelecimentos",
+   "texto": "hospitais por natureza juridica",
+   "espera": {
+    "linhas": [
+     "natureza_grupo"
+    ],
+    "filtros": {
+     "tipo_unidade": [
+      "05",
+      "07"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-6",
+   "base": "cnes-estabelecimentos",
+   "texto": "caps por municipio",
+   "espera": {
+    "linhas": [
+     "municipio"
+    ],
+    "filtros": {
+     "tipo_unidade": [
+      "70"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-6",
+   "base": "cnes-estabelecimentos",
+   "texto": "estabelecimentos 24 horas",
+   "espera": {
+    "filtros": {
+     "turno": [
+      "06"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-6",
+   "base": "cnes-leitos",
+   "texto": "total de leitos por tipo de leito",
+   "espera": {
+    "medidas": [
+     "leitos"
+    ],
+    "linhas": [
+     "tipo_leito"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-6",
+   "base": "cnes-leitos",
+   "texto": "leitos de uti neonatal por estabelecimento",
+   "espera": {
+    "linhas": [
+     "estabelecimento"
+    ],
+    "filtros": {
+     "leito": [
+      "80",
+      "81",
+      "82"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-6",
+   "base": "cnes-leitos",
+   "texto": "percentual de leitos sus por natureza",
+   "espera": {
+    "medidas": [
+     "pct_sus"
+    ],
+    "linhas": [
+     "natureza_grupo"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-6",
+   "base": "cnes-leitos",
+   "texto": "leitos obstetricos por mes",
+   "espera": {
+    "linhas": [
+     "mes"
+    ],
+    "filtros": {
+     "tipo_leito": [
+      "4"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-6",
+   "base": "cnes-leitos",
+   "texto": "leitos privados por especialidade",
+   "espera": {
+    "medidas": [
+     "leitos_nao_sus"
+    ],
+    "linhas": [
+     "leito"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-6",
+   "base": "cnes-profissionais",
+   "texto": "quantos medicos temos",
+   "espera": {
+    "filtros": {
+     "categoria_profissional": [
+      "2251",
+      "2252",
+      "2253",
+      "2231"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-6",
+   "base": "cnes-profissionais",
+   "texto": "enfermeiros por estabelecimento",
+   "espera": {
+    "linhas": [
+     "estabelecimento"
+    ],
+    "filtros": {
+     "categoria_profissional": [
+      "2235"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-6",
+   "base": "cnes-profissionais",
+   "texto": "agentes comunitarios de saude por mes",
+   "espera": {
+    "linhas": [
+     "mes"
+    ],
+    "filtros": {
+     "categoria_profissional": [
+      "5151"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-6",
+   "base": "cnes-profissionais",
+   "texto": "carga horaria dos dentistas por tipo de estabelecimento",
+   "espera": {
+    "medidas": [
+     "horas_total"
+    ],
+    "linhas": [
+     "tipo_unidade"
+    ],
+    "filtros": {
+     "categoria_profissional": [
+      "2232"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-6",
+   "base": "cnes-profissionais",
+   "texto": "medicos por mil habitantes",
+   "espera": {
+    "medidas": [
+     "medicos_por_mil"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-6",
+   "base": "cnes-profissionais",
+   "texto": "profissionais do sus por categoria",
+   "espera": {
+    "linhas": [
+     "categoria_profissional"
+    ],
+    "filtros": {
+     "atende_sus": [
+      "1"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-7",
+   "base": "sisagua-vigilancia",
+   "texto": "quantas analises de agua foram feitas por mes",
+   "espera": {
+    "medidas": [
+     "analises"
+    ],
+    "linhas": [
+     "mes"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-7",
+   "base": "sisagua-vigilancia",
+   "texto": "percentual de analises fora do padrao por mes",
+   "espera": {
+    "medidas": [
+     "pct_fora"
+    ],
+    "linhas": [
+     "mes"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-7",
+   "base": "sisagua-vigilancia",
+   "texto": "analises de turbidez por zona",
+   "espera": {
+    "linhas": [
+     "zona"
+    ],
+    "filtros": {
+     "parametro": [
+      "turbidez"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-7",
+   "base": "sisagua-vigilancia",
+   "texto": "cloro residual fora do padrao por solucao",
+   "espera": {
+    "linhas": [
+     "solucao"
+    ],
+    "filtros": {
+     "parametro": [
+      "cloro_livre",
+      "cloro_combinado",
+      "dioxido"
+     ]
+    },
+    "outros_filtros": true
+   }
+  },
+  {
+   "grupo": "ajuste-7",
+   "base": "sisagua-vigilancia",
+   "texto": "fluoreto por mes",
+   "espera": {
+    "linhas": [
+     "mes"
+    ],
+    "filtros": {
+     "parametro": [
+      "fluoreto"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-7",
+   "base": "sisagua-vigilancia",
+   "texto": "coletas por motivo",
+   "espera": {
+    "linhas": [
+     "motivo"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-7",
+   "base": "sisagua-vigilancia",
+   "texto": "analises em solucoes alternativas coletivas por parametro",
+   "espera": {
+    "linhas": [
+     "parametro"
+    ],
+    "filtros": {
+     "abastecimento": [
+      "SAC"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-7",
+   "base": "sisagua-vigilancia",
+   "texto": "analises de rad por municipio no mapa",
+   "espera": {
+    "medidas": [
+     "analises_rad"
+    ],
+    "linhas": [
+     "municipio"
+    ],
+    "visual": "mapa"
+   }
+  },
+  {
+   "grupo": "ajuste-7",
+   "base": "sisagua-vigilancia",
+   "texto": "ph fora do padrao",
+   "espera": {
+    "filtros": {
+     "parametro": [
+      "ph"
+     ],
+     "conformidade": [
+      "fora"
+     ]
+    },
+    "ou": [
+     {
+      "medidas": [
+       "analises"
+      ]
+     },
+     {
+      "medidas": [
+       "fora_padrao"
+      ],
+      "filtros": {
+       "parametro": [
+        "ph"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-7",
+   "base": "sisagua-vigilancia",
+   "texto": "analises na zona rural",
+   "espera": {
+    "filtros": {
+     "zona": [
+      "rural"
+     ]
+    }
    }
   }
  ]

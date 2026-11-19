@@ -1,0 +1,702 @@
+{
+  "id": "cnes-profissionais",
+  "versao": 1,
+  "nome": "CNES · Profissionais (vínculos)",
+  "nome_curto": "CNES · profissionais",
+  "categoria": "Rede de saúde",
+  "fonte": "CNES (arquivos mensais PF do DATASUS)",
+  "descricao": "Vínculos de profissionais nos estabelecimentos do município, por ocupação (CBO) e categoria profissional, atendimento ao SUS, tipo de estabelecimento, gestão e natureza, com carga horária.",
+  "carregador": "cnes_pf",
+  "primeiro_ano": 2008,
+  "uf_inteira": true,
+  "unidade_contagem": "vínculos",
+  "cor": "#3d6b4f",
+  "campos": [
+    "mes",
+    "cbo",
+    "tipo_unidade",
+    "gestao",
+    "atende_sus",
+    "natureza",
+    "estabelecimento"
+  ],
+  "valores": [
+    "horas_ambulatoriais",
+    "horas_hospitalares",
+    "horas_outras",
+    "horas_total"
+  ],
+  "notas": [
+    "Fonte: CNES, arquivos mensais PF (profissionais) do DATASUS ({ano}), pelo município do estabelecimento. O Studio guarda só contagens e horas: nomes, CPF e CNS não são lidos.",
+    "Cada linha do CNES é um vínculo: uma pessoa que trabalha em dois estabelecimentos conta duas vezes. Profissionais equivalentes = horas semanais ÷ 40.",
+    "O CNES é a fotografia do cadastro em cada competência: sem agrupar por mês, o bloco mostra a competência mais recente do período escolhido; agrupado por mês, mostra a evolução (os meses não se somam)."
+  ],
+  "palavras_neutras": [
+    "casos",
+    "notificados",
+    "notificadas",
+    "pessoas",
+    "fichas",
+    "cadastrados",
+    "trabalhadores"
+  ],
+  "dimensoes": {
+    "mes": {
+      "rotulo": "Competência do cadastro",
+      "agrupa": true,
+      "tipo": "mes",
+      "apelidos": [
+        "mes"
+      ]
+    },
+    "cbo": {
+      "rotulo": "Ocupação (CBO)",
+      "agrupa": true,
+      "valores": "dicionario:cbo",
+      "muitos_valores": true,
+      "apelidos": [
+        "cbo",
+        "ocupacao"
+      ],
+      "frases_agrupar": [
+        "por cbo",
+        "por ocupacao"
+      ]
+    },
+    "categoria_profissional": {
+      "rotulo": "Categoria profissional (família da CBO)",
+      "agrupa": true,
+      "derivada": "prefixo:4",
+      "origem": "cbo",
+      "valores": {
+        "2251": "Médicos clínicos",
+        "2252": "Médicos em especialidades cirúrgicas",
+        "2253": "Médicos em medicina diagnóstica e terapêutica",
+        "2231": "Médicos (CBO antiga)",
+        "2235": "Enfermeiros",
+        "2232": "Cirurgiões-dentistas",
+        "3222": "Técnicos e auxiliares de enfermagem",
+        "2236": "Fisioterapeutas",
+        "2515": "Psicólogos",
+        "2516": "Assistentes sociais",
+        "2237": "Nutricionistas",
+        "2234": "Farmacêuticos",
+        "2238": "Fonoaudiólogos",
+        "2239": "Terapeutas ocupacionais",
+        "5151": "Agentes comunitários de saúde e de combate às endemias",
+        "2212": "Biomédicos",
+        "2211": "Biólogos",
+        "4222": "Telefonistas e operadores de atendimento",
+        "3522": "Agentes indígenas de saúde",
+        "2394": "Coordenadores pedagógicos",
+        "2241": "Profissionais de educação física",
+        "2233": "Médicos veterinários",
+        "5152": "Agentes de saúde pública (microscopistas)",
+        "0": "Sem profissional informado",
+        "3241": "Técnicos em radiologia e imagem",
+        "3242": "Técnicos de laboratório",
+        "3224": "Técnicos em saúde bucal"
+      },
+      "apelidos": [
+        "categoria profissional",
+        "profissao"
+      ],
+      "frases_agrupar": [
+        "por categoria profissional",
+        "por categoria",
+        "por profissao",
+        "por tipo de profissional"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "medicos",
+            "medicas"
+          ],
+          "valores": [
+            "2251",
+            "2252",
+            "2253",
+            "2231"
+          ],
+          "rotulo": "Médicos (CBO 2251, 2252, 2253, 2231)"
+        },
+        {
+          "frases": [
+            "enfermeiros",
+            "enfermeiras"
+          ],
+          "valores": [
+            "2235"
+          ],
+          "rotulo": "Enfermeiros"
+        },
+        {
+          "frases": [
+            "dentistas",
+            "cirurgioes-dentistas"
+          ],
+          "valores": [
+            "2232"
+          ],
+          "rotulo": "Cirurgiões-dentistas"
+        },
+        {
+          "frases": [
+            "tecnicos de enfermagem",
+            "auxiliares de enfermagem"
+          ],
+          "valores": [
+            "3222"
+          ],
+          "rotulo": "Técnicos e auxiliares de enfermagem"
+        },
+        {
+          "frases": [
+            "agentes comunitarios",
+            "acs",
+            "agentes comunitarios de saude"
+          ],
+          "valores": [
+            "5151"
+          ],
+          "rotulo": "Agentes comunitários de saúde e de endemias"
+        },
+        {
+          "frases": [
+            "fisioterapeutas"
+          ],
+          "valores": [
+            "2236"
+          ],
+          "rotulo": "Fisioterapeutas"
+        },
+        {
+          "frases": [
+            "psicologos"
+          ],
+          "valores": [
+            "2515"
+          ],
+          "rotulo": "Psicólogos"
+        },
+        {
+          "frases": [
+            "farmaceuticos"
+          ],
+          "valores": [
+            "2234"
+          ],
+          "rotulo": "Farmacêuticos"
+        }
+      ]
+    },
+    "atende_sus": {
+      "rotulo": "Atende o SUS",
+      "agrupa": true,
+      "valores": {
+        "1": "Atende o SUS",
+        "0": "Não atende o SUS",
+        "9": "Não informado"
+      },
+      "apelidos": [
+        "atende sus"
+      ],
+      "frases_agrupar": [
+        "por atendimento ao sus",
+        "sus e nao sus"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "que atendem o sus",
+            "atendem sus",
+            "do sus"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Atende o SUS"
+        }
+      ],
+      "cores": {
+        "1": "#0f7c8a",
+        "0": "#c9d1d7"
+      }
+    },
+    "tipo_unidade": {
+      "rotulo": "Tipo de estabelecimento",
+      "agrupa": true,
+      "valores": "dicionario:tipo_unidade",
+      "apelidos": [
+        "tipo de estabelecimento",
+        "tipo de unidade",
+        "tipo"
+      ],
+      "frases_agrupar": [
+        "por tipo de estabelecimento",
+        "por tipo de unidade",
+        "por tipo"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "hospitais",
+            "hospital geral",
+            "hospitais gerais"
+          ],
+          "valores": [
+            "05",
+            "07"
+          ],
+          "rotulo": "Hospitais (geral e especializado)"
+        },
+        {
+          "frases": [
+            "ubs",
+            "unidades basicas",
+            "postos de saude",
+            "centros de saude",
+            "atencao basica"
+          ],
+          "valores": [
+            "01",
+            "02"
+          ],
+          "rotulo": "Postos e centros de saúde / UBS"
+        },
+        {
+          "frases": [
+            "caps",
+            "centros de atencao psicossocial"
+          ],
+          "valores": [
+            "70"
+          ],
+          "rotulo": "CAPS"
+        },
+        {
+          "frases": [
+            "upa",
+            "upas",
+            "pronto atendimento"
+          ],
+          "valores": [
+            "73"
+          ],
+          "rotulo": "Pronto atendimento / UPA"
+        },
+        {
+          "frases": [
+            "clinicas",
+            "ambulatorios especializados",
+            "clinicas especializadas"
+          ],
+          "valores": [
+            "36"
+          ],
+          "rotulo": "Clínicas / centros de especialidade"
+        },
+        {
+          "frases": [
+            "consultorios",
+            "consultorios isolados"
+          ],
+          "valores": [
+            "22"
+          ],
+          "rotulo": "Consultórios isolados"
+        },
+        {
+          "frases": [
+            "laboratorios",
+            "sadt",
+            "apoio diagnostico"
+          ],
+          "valores": [
+            "39"
+          ],
+          "rotulo": "Unidades de apoio diagnose e terapia (SADT)"
+        },
+        {
+          "frases": [
+            "policlinicas"
+          ],
+          "valores": [
+            "04"
+          ],
+          "rotulo": "Policlínicas"
+        }
+      ]
+    },
+    "gestao": {
+      "rotulo": "Gestão",
+      "agrupa": true,
+      "valores": {
+        "M": "Municipal",
+        "E": "Estadual",
+        "D": "Dupla",
+        "9": "Não informada"
+      },
+      "apelidos": [
+        "gestao",
+        "tipo de gestao"
+      ],
+      "frases_agrupar": [
+        "por gestao",
+        "por tipo de gestao"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "gestao municipal",
+            "municipais"
+          ],
+          "valores": [
+            "M"
+          ],
+          "rotulo": "Gestão municipal"
+        },
+        {
+          "frases": [
+            "gestao estadual",
+            "estaduais"
+          ],
+          "valores": [
+            "E"
+          ],
+          "rotulo": "Gestão estadual"
+        }
+      ],
+      "cores": {
+        "M": "#0f7c8a",
+        "E": "#7753a6",
+        "D": "#e08a2c",
+        "9": "#d9dee3"
+      }
+    },
+    "natureza": {
+      "rotulo": "Natureza jurídica (detalhada)",
+      "agrupa": true,
+      "valores": "dicionario:natureza",
+      "muitos_valores": true,
+      "apelidos": [
+        "natureza juridica"
+      ],
+      "frases_agrupar": [
+        "por natureza juridica detalhada"
+      ]
+    },
+    "natureza_grupo": {
+      "rotulo": "Natureza jurídica (grupo)",
+      "agrupa": true,
+      "derivada": "prefixo:1",
+      "origem": "natureza",
+      "valores": {
+        "1": "Administração pública",
+        "2": "Entidades empresariais",
+        "3": "Entidades sem fins lucrativos",
+        "4": "Pessoas físicas",
+        "5": "Organizações internacionais",
+        "0": "Não informada"
+      },
+      "apelidos": [
+        "natureza",
+        "esfera"
+      ],
+      "frases_agrupar": [
+        "por natureza",
+        "por natureza juridica",
+        "publicos e privados",
+        "por esfera"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "publicos",
+            "publicas",
+            "rede publica",
+            "administracao publica"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Administração pública"
+        },
+        {
+          "frases": [
+            "privados",
+            "privadas",
+            "empresas",
+            "rede privada"
+          ],
+          "valores": [
+            "2"
+          ],
+          "rotulo": "Entidades empresariais"
+        },
+        {
+          "frases": [
+            "filantropicos",
+            "filantropicas",
+            "sem fins lucrativos"
+          ],
+          "valores": [
+            "3"
+          ],
+          "rotulo": "Entidades sem fins lucrativos"
+        }
+      ],
+      "cores": {
+        "1": "#0f7c8a",
+        "2": "#e08a2c",
+        "3": "#7753a6",
+        "4": "#9fb1c4",
+        "5": "#5b6b8c",
+        "0": "#d9dee3"
+      }
+    },
+    "estabelecimento": {
+      "rotulo": "Estabelecimento (CNES)",
+      "agrupa": true,
+      "valores": "dicionario:cnes",
+      "muitos_valores": true,
+      "apelidos": [
+        "estabelecimento",
+        "unidade",
+        "cnes"
+      ],
+      "frases_agrupar": [
+        "por estabelecimento",
+        "por unidade",
+        "por cnes"
+      ]
+    }
+  },
+  "medidas": {
+    "vinculos": {
+      "rotulo": "Vínculos de profissionais",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "vinculos",
+        "profissionais",
+        "quantos profissionais",
+        "numero de profissionais",
+        "trabalhadores"
+      ],
+      "padrao": true
+    },
+    "equivalentes_40h": {
+      "rotulo": "Profissionais equivalentes a 40 h",
+      "tipo": "soma",
+      "casas": 1,
+      "frases": [
+        "equivalentes 40 horas",
+        "profissionais equivalentes",
+        "equivalente 40h",
+        "fte"
+      ],
+      "valor": "horas_total",
+      "fator": 0.025,
+      "nota": "Profissionais equivalentes = horas semanais (ambulatoriais + hospitalares + outras) ÷ 40."
+    },
+    "horas_total": {
+      "rotulo": "Carga horária semanal (horas)",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "carga horaria",
+        "horas semanais",
+        "horas"
+      ],
+      "valor": "horas_total"
+    },
+    "horas_ambulatoriais": {
+      "rotulo": "Horas ambulatoriais",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "horas ambulatoriais"
+      ],
+      "valor": "horas_ambulatoriais"
+    },
+    "horas_hospitalares": {
+      "rotulo": "Horas hospitalares",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "horas hospitalares"
+      ],
+      "valor": "horas_hospitalares"
+    },
+    "pct_sus": {
+      "rotulo": "% de vínculos que atendem o SUS",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 1,
+      "numerador": {
+        "campo": "atende_sus",
+        "valores": [
+          "1"
+        ]
+      },
+      "rotulo_num": "atendem o SUS",
+      "rotulo_den": "vínculos",
+      "frases": [
+        "% sus",
+        "percentual sus",
+        "proporcao sus"
+      ]
+    },
+    "medicos_por_mil": {
+      "rotulo": "Vínculos de médicos por mil hab.",
+      "tipo": "taxa_populacao",
+      "fator": 1000,
+      "casas": 2,
+      "onde": [
+        {
+          "campo": "categoria_profissional",
+          "valores": [
+            "2251",
+            "2252",
+            "2253",
+            "2231"
+          ]
+        }
+      ],
+      "frases": [
+        "medicos por mil habitantes",
+        "medicos por habitante"
+      ],
+      "rotulo_num": "vínculos de médicos"
+    }
+  },
+  "sugestoes": [
+    "profissionais por categoria",
+    "médicos por estabelecimento",
+    "enfermeiros que atendem o SUS por tipo de estabelecimento",
+    "profissionais equivalentes a 40 h por categoria",
+    "médicos por mil habitantes por município no mapa"
+  ],
+  "modelos": [
+    {
+      "id": "profissionais",
+      "nome": "Força de trabalho · profissionais",
+      "descricao": "Vínculos, equivalentes 40 h, SUS, categorias, estabelecimentos e médicos por habitante.",
+      "blocos": [
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "vinculos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "equivalentes_40h"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "pct_sus"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "medicos_por_mil"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [
+            "categoria_profissional"
+          ],
+          "colunas": [],
+          "medidas": [
+            "vinculos",
+            "equivalentes_40h"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "tabela",
+            "ordenar": "desc",
+            "limite": 15
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "tipo_unidade"
+          ],
+          "colunas": [],
+          "medidas": [
+            "vinculos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras_horizontais",
+            "ordenar": "desc",
+            "limite": 10
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "estabelecimento"
+          ],
+          "colunas": [],
+          "medidas": [
+            "vinculos",
+            "equivalentes_40h"
+          ],
+          "filtros": [
+            {
+              "campo": "categoria_profissional",
+              "valores": [
+                "2251",
+                "2252",
+                "2253",
+                "2231"
+              ],
+              "rotulo": "Médicos"
+            }
+          ],
+          "visual": {
+            "tipo": "tabela",
+            "ordenar": "desc",
+            "limite": 15
+          },
+          "largura": 12
+        }
+      ]
+    }
+  ]
+}
