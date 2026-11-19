@@ -594,7 +594,11 @@
           "frases": [
             "nasceram fora",
             "nascidos fora do municipio",
-            "nasceram em outro municipio"
+            "nasceram em outro municipio",
+            "partos fora",
+            "fora do municipio de residencia",
+            "fora do municipio",
+            "em outro municipio"
           ],
           "valores": [
             "1"

@@ -1,0 +1,1266 @@
+{
+  "id": "sinan-violencia",
+  "versao": 1,
+  "nome": "SINAN · Violência interpessoal e autoprovocada",
+  "nome_curto": "SINAN · violência",
+  "categoria": "Vigilância",
+  "fonte": "SINAN (arquivos nacionais VIOL do DATASUS)",
+  "descricao": "Notificações de violência interpessoal e autoprovocada feitas no município, por mês, tipo de violência, meio de agressão, vínculo com o autor, local de ocorrência, sexo do autor, repetição, sexo, idade, raça/cor, orientação sexual e identidade de gênero. Inclui o PQA-VS indicador 14 (raça/cor válida).",
+  "carregador": "sinan_dbc",
+  "primeiro_ano": 2015,
+  "uf_inteira": true,
+  "unidade_contagem": "notificações",
+  "cor": "#9c3d6b",
+  "campos": [
+    "mes",
+    "tipo_violencia",
+    "meio",
+    "vinculo",
+    "local_ocorrencia",
+    "autor_sexo",
+    "repeticao",
+    "deficiencia",
+    "orientacao_sexual",
+    "identidade_genero",
+    "residencia",
+    "sexo",
+    "faixa_etaria",
+    "racacor"
+  ],
+  "extracao": {
+    "arquivos": [
+      {
+        "prefixo": "VIOL"
+      }
+    ],
+    "anos_arquivo": [
+      0
+    ],
+    "ano_da_ficha": "NU_ANO",
+    "data": [
+      "DT_NOTIFIC"
+    ],
+    "municipio": [
+      "ID_MUNICIP"
+    ],
+    "campos": {
+      "sexo": {
+        "de": "CS_SEXO",
+        "tipo": "sexo"
+      },
+      "faixa_etaria": {
+        "de": "NU_IDADE_N",
+        "tipo": "idade_sinan"
+      },
+      "racacor": {
+        "de": "CS_RACA",
+        "mapa": {
+          "": "b"
+        },
+        "validos": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "9",
+          "b"
+        ],
+        "padrao": "b"
+      },
+      "tipo_violencia": {
+        "tipo": "lista",
+        "itens": {
+          "fisica": "VIOL_FISIC",
+          "psicologica": "VIOL_PSICO",
+          "sexual": "VIOL_SEXU",
+          "negligencia": "VIOL_NEGLI",
+          "autoprovocada": "LES_AUTOP",
+          "tortura": "VIOL_TORT",
+          "financeira": "VIOL_FINAN",
+          "trafico": "VIOL_TRAF",
+          "trabalho_infantil": "VIOL_INFAN",
+          "intervencao_legal": "VIOL_LEGAL",
+          "outra": "VIOL_OUTR"
+        }
+      },
+      "meio": {
+        "tipo": "lista",
+        "itens": {
+          "forca": "AG_FORCA",
+          "ameaca": "AG_AMEACA",
+          "perfurocortante": "AG_CORTE",
+          "contundente": "AG_OBJETO",
+          "arma_fogo": "AG_FOGO",
+          "enforcamento": "AG_ENFOR",
+          "envenenamento": "AG_ENVEN",
+          "quente": "AG_QUENTE",
+          "outro": "AG_OUTROS"
+        }
+      },
+      "vinculo": {
+        "tipo": "lista",
+        "itens": {
+          "conjuge": "REL_CONJ",
+          "ex_conjuge": "REL_EXCON",
+          "namorado": "REL_NAMO",
+          "ex_namorado": "REL_EXNAM",
+          "pai": "REL_PAI",
+          "mae": "REL_MAE",
+          "padrasto": "REL_PAD",
+          "madrasta": "REL_MAD",
+          "filho": "REL_FILHO",
+          "irmao": "REL_IRMAO",
+          "conhecido": "REL_CONHEC",
+          "desconhecido": "REL_DESCO",
+          "cuidador": "REL_CUIDA",
+          "patrao": "REL_PATRAO",
+          "institucional": "REL_INST",
+          "policial": "REL_POL",
+          "propria": "REL_PROPRI",
+          "outro": "REL_OUTROS"
+        }
+      },
+      "local_ocorrencia": {
+        "de": "LOCAL_OCOR",
+        "validos": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "99"
+        ],
+        "padrao": "99"
+      },
+      "autor_sexo": {
+        "de": "AUTOR_SEXO",
+        "validos": [
+          "1",
+          "2",
+          "3"
+        ]
+      },
+      "repeticao": {
+        "de": "OUT_VEZES",
+        "validos": [
+          "1",
+          "2"
+        ]
+      },
+      "deficiencia": {
+        "de": "DEF_TRANS",
+        "validos": [
+          "1",
+          "2"
+        ]
+      },
+      "orientacao_sexual": {
+        "de": "ORIENT_SEX",
+        "validos": [
+          "1",
+          "2",
+          "3",
+          "8"
+        ]
+      },
+      "identidade_genero": {
+        "de": "IDENT_GEN",
+        "validos": [
+          "1",
+          "2",
+          "3",
+          "8"
+        ]
+      },
+      "residencia": {
+        "tipo": "igual",
+        "de": [
+          "ID_MN_RESI",
+          "ID_MUNICIP"
+        ]
+      }
+    }
+  },
+  "notas": [
+    "Fonte: SINAN, arquivo nacional VIOL do DATASUS, pelo município que notificou e mês da notificação no ano da ficha ({ano}), como no PQA-VS. Bases preliminares mudam a cada atualização.",
+    "Tipo de violência, meio de agressão e vínculo com o autor admitem várias marcações na mesma ficha: as categorias não somam o total de notificações.",
+    "PQA-VS indicador 14: notificações com raça/cor Branca, Preta, Amarela, Parda ou Indígena ÷ todas as notificações × 100. Ignorado e em branco não são válidos. Meta 95%."
+  ],
+  "palavras_neutras": [
+    "casos",
+    "notificados",
+    "notificadas",
+    "pessoas",
+    "fichas",
+    "violencia",
+    "violencias",
+    "casos de violencia"
+  ],
+  "dimensoes": {
+    "mes": {
+      "rotulo": "Mês da notificação",
+      "agrupa": true,
+      "tipo": "mes",
+      "apelidos": [
+        "mes"
+      ]
+    },
+    "tipo_violencia": {
+      "rotulo": "Tipo de violência",
+      "agrupa": true,
+      "derivada": "lista",
+      "valores": {
+        "fisica": "Física",
+        "psicologica": "Psicológica / moral",
+        "sexual": "Sexual",
+        "negligencia": "Negligência / abandono",
+        "autoprovocada": "Lesão autoprovocada",
+        "tortura": "Tortura",
+        "financeira": "Financeira / econômica",
+        "trafico": "Tráfico de seres humanos",
+        "trabalho_infantil": "Trabalho infantil",
+        "intervencao_legal": "Intervenção legal",
+        "outra": "Outra",
+        "nenhum": "Nenhuma marcada"
+      },
+      "apelidos": [
+        "tipo de violencia",
+        "tipo"
+      ],
+      "frases_agrupar": [
+        "por tipo de violencia",
+        "por tipo",
+        "tipos de violencia"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "violencia fisica",
+            "agressao fisica"
+          ],
+          "valores": [
+            "fisica"
+          ],
+          "rotulo": "Violência física"
+        },
+        {
+          "frases": [
+            "violencia sexual",
+            "estupro",
+            "abuso sexual"
+          ],
+          "valores": [
+            "sexual"
+          ],
+          "rotulo": "Violência sexual"
+        },
+        {
+          "frases": [
+            "violencia psicologica",
+            "violencia moral"
+          ],
+          "valores": [
+            "psicologica"
+          ],
+          "rotulo": "Violência psicológica / moral"
+        },
+        {
+          "frases": [
+            "negligencia",
+            "abandono"
+          ],
+          "valores": [
+            "negligencia"
+          ],
+          "rotulo": "Negligência / abandono"
+        },
+        {
+          "frases": [
+            "autoprovocada",
+            "autoprovocadas",
+            "lesao autoprovocada",
+            "tentativa de suicidio",
+            "automutilacao"
+          ],
+          "valores": [
+            "autoprovocada"
+          ],
+          "rotulo": "Lesão autoprovocada"
+        }
+      ],
+      "nota": "Uma notificação pode ter mais de uma marcação: as categorias não somam o total."
+    },
+    "meio": {
+      "rotulo": "Meio de agressão",
+      "agrupa": true,
+      "derivada": "lista",
+      "valores": {
+        "forca": "Força corporal / espancamento",
+        "ameaca": "Ameaça",
+        "perfurocortante": "Objeto perfurocortante",
+        "contundente": "Objeto contundente",
+        "arma_fogo": "Arma de fogo",
+        "enforcamento": "Enforcamento",
+        "envenenamento": "Envenenamento / intoxicação",
+        "quente": "Substância ou objeto quente",
+        "outro": "Outro",
+        "nenhum": "Nenhuma marcada"
+      },
+      "apelidos": [
+        "meio de agressao",
+        "meio",
+        "instrumento"
+      ],
+      "frases_agrupar": [
+        "por meio de agressao",
+        "por meio",
+        "por instrumento"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "arma de fogo",
+            "armas de fogo",
+            "tiro"
+          ],
+          "valores": [
+            "arma_fogo"
+          ],
+          "rotulo": "Arma de fogo"
+        },
+        {
+          "frases": [
+            "arma branca",
+            "faca",
+            "perfurocortante"
+          ],
+          "valores": [
+            "perfurocortante"
+          ],
+          "rotulo": "Objeto perfurocortante"
+        },
+        {
+          "frases": [
+            "enforcamento"
+          ],
+          "valores": [
+            "enforcamento"
+          ],
+          "rotulo": "Enforcamento"
+        },
+        {
+          "frases": [
+            "envenenamento",
+            "intoxicacao"
+          ],
+          "valores": [
+            "envenenamento"
+          ],
+          "rotulo": "Envenenamento / intoxicação"
+        }
+      ],
+      "nota": "Uma notificação pode ter mais de uma marcação: as categorias não somam o total."
+    },
+    "vinculo": {
+      "rotulo": "Vínculo com o autor",
+      "agrupa": true,
+      "derivada": "lista",
+      "valores": {
+        "conjuge": "Cônjuge",
+        "ex_conjuge": "Ex-cônjuge",
+        "namorado": "Namorado(a)",
+        "ex_namorado": "Ex-namorado(a)",
+        "pai": "Pai",
+        "mae": "Mãe",
+        "padrasto": "Padrasto",
+        "madrasta": "Madrasta",
+        "filho": "Filho(a)",
+        "irmao": "Irmão(ã)",
+        "conhecido": "Amigo / conhecido",
+        "desconhecido": "Desconhecido(a)",
+        "cuidador": "Cuidador(a)",
+        "patrao": "Patrão / chefe",
+        "institucional": "Relação institucional",
+        "policial": "Policial / agente da lei",
+        "propria": "A própria pessoa",
+        "outro": "Outro",
+        "nenhum": "Não informado"
+      },
+      "apelidos": [
+        "vinculo",
+        "autor",
+        "agressor",
+        "relacao com o autor"
+      ],
+      "frases_agrupar": [
+        "por vinculo",
+        "por autor",
+        "por agressor",
+        "por vinculo com o autor",
+        "quem agrediu"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "parceiro intimo",
+            "parceiro",
+            "companheiro",
+            "violencia por parceiro"
+          ],
+          "valores": [
+            "conjuge",
+            "ex_conjuge",
+            "namorado",
+            "ex_namorado"
+          ],
+          "rotulo": "Parceiro(a) íntimo(a) ou ex",
+          "nota": "Parceiro íntimo = cônjuge, ex-cônjuge, namorado(a) ou ex-namorado(a)."
+        },
+        {
+          "frases": [
+            "familiar",
+            "familiares",
+            "violencia intrafamiliar",
+            "violencia domestica"
+          ],
+          "valores": [
+            "pai",
+            "mae",
+            "padrasto",
+            "madrasta",
+            "filho",
+            "irmao"
+          ],
+          "rotulo": "Familiar",
+          "nota": "Familiar = pai, mãe, padrasto, madrasta, filho(a) ou irmão(ã)."
+        },
+        {
+          "frases": [
+            "desconhecido",
+            "desconhecidos"
+          ],
+          "valores": [
+            "desconhecido"
+          ],
+          "rotulo": "Desconhecido(a)"
+        }
+      ],
+      "nota": "Uma notificação pode ter mais de uma marcação: as categorias não somam o total."
+    },
+    "local_ocorrencia": {
+      "rotulo": "Local de ocorrência",
+      "agrupa": true,
+      "valores": {
+        "1": "Residência",
+        "2": "Habitação coletiva",
+        "3": "Escola",
+        "4": "Local de prática esportiva",
+        "5": "Bar ou similar",
+        "6": "Via pública",
+        "7": "Comércio / serviços",
+        "8": "Indústria / construção",
+        "9": "Outro",
+        "99": "Ignorado"
+      },
+      "apelidos": [
+        "local de ocorrencia",
+        "local"
+      ],
+      "frases_agrupar": [
+        "por local de ocorrencia",
+        "por local",
+        "onde aconteceu"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "em casa",
+            "na residencia",
+            "domiciliar"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Na residência"
+        },
+        {
+          "frases": [
+            "via publica",
+            "na rua"
+          ],
+          "valores": [
+            "6"
+          ],
+          "rotulo": "Via pública"
+        },
+        {
+          "frases": [
+            "na escola"
+          ],
+          "valores": [
+            "3"
+          ],
+          "rotulo": "Escola"
+        }
+      ]
+    },
+    "autor_sexo": {
+      "rotulo": "Sexo do autor",
+      "agrupa": true,
+      "valores": {
+        "1": "Masculino",
+        "2": "Feminino",
+        "3": "Ambos os sexos",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "sexo do autor",
+        "sexo do agressor"
+      ],
+      "frases_agrupar": [
+        "por sexo do autor",
+        "por sexo do agressor"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "autor homem",
+            "agressor homem",
+            "autor masculino"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Autor do sexo masculino"
+        }
+      ],
+      "cores": {
+        "1": "#2f78dc",
+        "2": "#c2477a",
+        "3": "#7753a6",
+        "9": "#a3adb5"
+      }
+    },
+    "repeticao": {
+      "rotulo": "Violência de repetição",
+      "agrupa": true,
+      "valores": {
+        "1": "Sim",
+        "2": "Não",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "repeticao",
+        "recorrente"
+      ],
+      "frases_agrupar": [
+        "por repeticao"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "de repeticao",
+            "recorrente",
+            "repetida",
+            "outras vezes"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Violência de repetição"
+        }
+      ],
+      "cores": {
+        "1": "#a8431e",
+        "2": "#14a391",
+        "9": "#a3adb5"
+      }
+    },
+    "deficiencia": {
+      "rotulo": "Deficiência ou transtorno",
+      "agrupa": true,
+      "valores": {
+        "1": "Sim",
+        "2": "Não",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "deficiencia",
+        "transtorno"
+      ],
+      "frases_agrupar": [
+        "por deficiencia"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "pessoas com deficiencia",
+            "com deficiencia",
+            "com transtorno"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Com deficiência ou transtorno"
+        }
+      ],
+      "cores": {
+        "1": "#a8431e",
+        "2": "#14a391",
+        "9": "#a3adb5"
+      }
+    },
+    "orientacao_sexual": {
+      "rotulo": "Orientação sexual",
+      "agrupa": true,
+      "valores": {
+        "1": "Heterossexual",
+        "2": "Homossexual (gay/lésbica)",
+        "3": "Bissexual",
+        "8": "Não se aplica",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "orientacao sexual"
+      ],
+      "frases_agrupar": [
+        "por orientacao sexual"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "lgb",
+            "homossexuais e bissexuais",
+            "gays e lesbicas"
+          ],
+          "valores": [
+            "2",
+            "3"
+          ],
+          "rotulo": "Homossexuais e bissexuais"
+        }
+      ],
+      "cores": {
+        "1": "#9fb1c4",
+        "2": "#c2477a",
+        "3": "#7753a6",
+        "8": "#d9dee3",
+        "9": "#a3adb5"
+      }
+    },
+    "identidade_genero": {
+      "rotulo": "Identidade de gênero",
+      "agrupa": true,
+      "valores": {
+        "1": "Travesti",
+        "2": "Mulher transexual",
+        "3": "Homem transexual",
+        "8": "Não se aplica",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "identidade de genero"
+      ],
+      "frases_agrupar": [
+        "por identidade de genero"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "pessoas trans",
+            "transexuais",
+            "travestis",
+            "trans"
+          ],
+          "valores": [
+            "1",
+            "2",
+            "3"
+          ],
+          "rotulo": "Pessoas trans e travestis"
+        }
+      ],
+      "cores": {
+        "1": "#c2477a",
+        "2": "#e07aa5",
+        "3": "#2f78dc",
+        "8": "#d9dee3",
+        "9": "#a3adb5"
+      }
+    },
+    "residencia": {
+      "rotulo": "Residência da vítima",
+      "agrupa": true,
+      "valores": {
+        "0": "Mora no município",
+        "1": "Mora em outro município"
+      },
+      "apelidos": [
+        "residencia"
+      ],
+      "frases_agrupar": [
+        "por residencia"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "moradores",
+            "residentes"
+          ],
+          "valores": [
+            "0"
+          ],
+          "rotulo": "Moradores do município"
+        },
+        {
+          "frases": [
+            "de fora",
+            "nao residentes",
+            "de outro municipio"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Moradores de outro município"
+        }
+      ],
+      "cores": {
+        "0": "#14a391",
+        "1": "#e08a2c"
+      }
+    },
+    "sexo": {
+      "rotulo": "Sexo",
+      "agrupa": true,
+      "valores": {
+        "1": "Masculino",
+        "2": "Feminino",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "sexo"
+      ],
+      "frases_agrupar": [
+        "por sexo",
+        "homens e mulheres"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "homens",
+            "masculino",
+            "meninos"
+          ],
+          "valores": [
+            "1"
+          ]
+        },
+        {
+          "frases": [
+            "mulheres",
+            "feminino",
+            "meninas"
+          ],
+          "valores": [
+            "2"
+          ]
+        }
+      ],
+      "cores": {
+        "1": "#2f78dc",
+        "2": "#c2477a",
+        "9": "#a3adb5"
+      }
+    },
+    "faixa_etaria": {
+      "rotulo": "Faixa etária",
+      "agrupa": true,
+      "sequencial": true,
+      "apelidos": [
+        "faixa etaria",
+        "idade"
+      ],
+      "valores": {
+        "lt1": "Menor de 1 ano",
+        "a1_4": "1 a 4 anos",
+        "a5_9": "5 a 9 anos",
+        "a10_19": "10 a 19 anos",
+        "a20_39": "20 a 39 anos",
+        "a40_59": "40 a 59 anos",
+        "a60": "60 anos ou mais",
+        "ign": "Ignorada"
+      },
+      "frases_agrupar": [
+        "por faixa etaria",
+        "por idade",
+        "faixas etarias"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "criancas",
+            "menores de 10 anos"
+          ],
+          "valores": [
+            "lt1",
+            "a1_4",
+            "a5_9"
+          ],
+          "rotulo": "Crianças (0 a 9 anos)",
+          "nota": "Crianças = 0 a 9 anos."
+        },
+        {
+          "frases": [
+            "menores de 15 anos"
+          ],
+          "valores": [
+            "lt1",
+            "a1_4",
+            "a5_9"
+          ],
+          "rotulo": "Menores de 10 anos",
+          "nota": "As faixas do Studio vão de 5 a 9 e de 10 a 19 anos; “menores de 15” foi aproximado para menores de 10."
+        },
+        {
+          "frases": [
+            "adolescentes",
+            "jovens"
+          ],
+          "valores": [
+            "a10_19"
+          ],
+          "rotulo": "10 a 19 anos"
+        },
+        {
+          "frases": [
+            "idosos",
+            "60 anos ou mais"
+          ],
+          "valores": [
+            "a60"
+          ],
+          "rotulo": "60 anos ou mais",
+          "nota": "Idosos = 60 anos ou mais (Estatuto da Pessoa Idosa)."
+        }
+      ]
+    },
+    "racacor": {
+      "rotulo": "Raça/cor",
+      "agrupa": true,
+      "valores": {
+        "1": "Branca",
+        "2": "Preta",
+        "3": "Amarela",
+        "4": "Parda",
+        "5": "Indígena",
+        "9": "Ignorada",
+        "b": "Em branco"
+      },
+      "apelidos": [
+        "raca",
+        "cor"
+      ],
+      "frases_agrupar": [
+        "por raca/cor",
+        "por raca cor",
+        "por raca",
+        "por cor"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "indigenas",
+            "indigena"
+          ],
+          "valores": [
+            "5"
+          ]
+        },
+        {
+          "frases": [
+            "negros",
+            "negras",
+            "populacao negra"
+          ],
+          "valores": [
+            "2",
+            "4"
+          ],
+          "rotulo": "Pretos e pardos"
+        }
+      ],
+      "cores": {
+        "1": "#e0a85e",
+        "2": "#5b3a29",
+        "3": "#e8c39a",
+        "4": "#a8643a",
+        "5": "#14a391",
+        "9": "#a3adb5",
+        "b": "#d9dee3"
+      }
+    }
+  },
+  "medidas": {
+    "notificacoes": {
+      "rotulo": "Notificações",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "notificacoes",
+        "notificados",
+        "quantos casos",
+        "registros",
+        "fichas",
+        "casos"
+      ],
+      "padrao": true
+    },
+    "fisica": {
+      "rotulo": "Violência física",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "notificacoes de violencia fisica"
+      ],
+      "onde": [
+        {
+          "campo": "tipo_violencia",
+          "valores": [
+            "fisica"
+          ]
+        }
+      ]
+    },
+    "sexual": {
+      "rotulo": "Violência sexual",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "notificacoes de violencia sexual"
+      ],
+      "onde": [
+        {
+          "campo": "tipo_violencia",
+          "valores": [
+            "sexual"
+          ]
+        }
+      ]
+    },
+    "psicologica": {
+      "rotulo": "Violência psicológica / moral",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "notificacoes de violencia psicologica"
+      ],
+      "onde": [
+        {
+          "campo": "tipo_violencia",
+          "valores": [
+            "psicologica"
+          ]
+        }
+      ]
+    },
+    "negligencia": {
+      "rotulo": "Negligência / abandono",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "notificacoes de negligencia"
+      ],
+      "onde": [
+        {
+          "campo": "tipo_violencia",
+          "valores": [
+            "negligencia"
+          ]
+        }
+      ]
+    },
+    "autoprovocada": {
+      "rotulo": "Lesões autoprovocadas",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "lesoes autoprovocadas",
+        "notificacoes de lesao autoprovocada"
+      ],
+      "onde": [
+        {
+          "campo": "tipo_violencia",
+          "valores": [
+            "autoprovocada"
+          ]
+        }
+      ]
+    },
+    "pct_raca_valida": {
+      "rotulo": "% com raça/cor válida (indicador 14)",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 1,
+      "meta": 95,
+      "numerador": {
+        "campo": "racacor",
+        "valores": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      },
+      "rotulo_num": "com raça/cor válida",
+      "rotulo_den": "notificações",
+      "frases": [
+        "raca/cor valida",
+        "raca cor valida",
+        "% raca/cor",
+        "preenchimento de raca/cor",
+        "completude de raca/cor",
+        "indicador 14"
+      ],
+      "nota": "PQA-VS indicador 14: notificações com raça/cor Branca, Preta, Amarela, Parda ou Indígena ÷ todas as notificações × 100. Meta 95%."
+    },
+    "pct_repeticao": {
+      "rotulo": "% de violência de repetição",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 1,
+      "numerador": {
+        "campo": "repeticao",
+        "valores": [
+          "1"
+        ]
+      },
+      "exclui": {
+        "campo": "repeticao",
+        "valores": [
+          "9"
+        ]
+      },
+      "rotulo_num": "de repetição",
+      "rotulo_den": "com a informação",
+      "frases": [
+        "% de repeticao",
+        "percentual de repeticao",
+        "proporcao de repeticao"
+      ]
+    },
+    "pct_residencia": {
+      "rotulo": "% ocorridas na residência",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 1,
+      "numerador": {
+        "campo": "local_ocorrencia",
+        "valores": [
+          "1"
+        ]
+      },
+      "exclui": {
+        "campo": "local_ocorrencia",
+        "valores": [
+          "99"
+        ]
+      },
+      "rotulo_num": "na residência",
+      "rotulo_den": "com o local informado",
+      "frases": [
+        "% na residencia",
+        "percentual na residencia",
+        "proporcao na residencia"
+      ]
+    }
+  },
+  "atalhos": [
+    {
+      "frases": [
+        "indicador 14",
+        "completude da raca/cor"
+      ],
+      "medidas": [
+        "pct_raca_valida"
+      ],
+      "fraco": true
+    }
+  ],
+  "sugestoes": [
+    "% com raça/cor válida por mês",
+    "notificações por tipo de violência",
+    "violência sexual por faixa etária",
+    "violência contra mulheres por vínculo com o autor",
+    "lesões autoprovocadas por mês",
+    "notificações por local de ocorrência"
+  ],
+  "modelos": [
+    {
+      "id": "violencia",
+      "nome": "Violência · notificações e raça/cor (PQA-VS 14)",
+      "descricao": "Notificações, completude de raça/cor (indicador 14), tipos de violência, vínculo com o autor, local e perfil das vítimas.",
+      "blocos": [
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "notificacoes"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "pct_raca_valida"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "sexual"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "autoprovocada"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [
+            "mes"
+          ],
+          "colunas": [],
+          "medidas": [
+            "notificacoes",
+            "pct_raca_valida"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "combinado"
+          },
+          "largura": 8
+        },
+        {
+          "linhas": [
+            "racacor"
+          ],
+          "colunas": [],
+          "medidas": [
+            "notificacoes"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "rosca"
+          },
+          "largura": 4
+        },
+        {
+          "linhas": [
+            "tipo_violencia"
+          ],
+          "colunas": [],
+          "medidas": [
+            "notificacoes"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras_horizontais",
+            "ordenar": "desc"
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "vinculo"
+          ],
+          "colunas": [],
+          "medidas": [
+            "notificacoes"
+          ],
+          "filtros": [
+            {
+              "campo": "sexo",
+              "valores": [
+                "2"
+              ],
+              "rotulo": "Feminino"
+            }
+          ],
+          "visual": {
+            "tipo": "barras_horizontais",
+            "ordenar": "desc",
+            "limite": 8
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "faixa_etaria"
+          ],
+          "colunas": [
+            "sexo"
+          ],
+          "medidas": [
+            "notificacoes"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras_empilhadas"
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "local_ocorrencia"
+          ],
+          "colunas": [],
+          "medidas": [
+            "notificacoes"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras_horizontais",
+            "ordenar": "desc"
+          },
+          "largura": 6
+        }
+      ]
+    }
+  ]
+}

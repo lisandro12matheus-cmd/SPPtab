@@ -1,0 +1,797 @@
+{
+  "id": "sinan-chagas",
+  "versao": 1,
+  "nome": "SINAN · Doença de Chagas (aguda e crônica)",
+  "nome_curto": "SINAN · Chagas",
+  "categoria": "Vigilância",
+  "fonte": "SINAN (arquivo CHAG) e e-SUS Notifica (arquivo DCCR), arquivos nacionais do DATASUS",
+  "descricao": "Notificações de doença de Chagas de moradores do município: forma aguda (classificação, modo provável de transmissão, evolução) e crônica (desde 2023), por mês da notificação, sexo, idade e raça/cor.",
+  "carregador": "sinan_dbc",
+  "primeiro_ano": 2017,
+  "uf_inteira": true,
+  "unidade_contagem": "notificações",
+  "cor": "#6b7a2a",
+  "campos": [
+    "mes",
+    "forma",
+    "classificacao",
+    "transmissao",
+    "evolucao",
+    "sexo",
+    "faixa_etaria",
+    "racacor"
+  ],
+  "extracao": {
+    "arquivos": [
+      {
+        "prefixo": "CHAG",
+        "ano_da_ficha": "NU_ANO",
+        "municipio": [
+          "ID_MN_RESI"
+        ],
+        "constantes": {
+          "forma": "aguda"
+        },
+        "campos": {
+          "classificacao": {
+            "de": "CLASSI_FIN",
+            "mapa": {
+              "": "0"
+            },
+            "validos": [
+              "0",
+              "1",
+              "2",
+              "8"
+            ],
+            "padrao": "0"
+          },
+          "transmissao": {
+            "de": "CON_PROVAV",
+            "mapa": {
+              "": "0"
+            },
+            "validos": [
+              "0",
+              "1",
+              "2",
+              "3",
+              "4",
+              "5",
+              "6",
+              "9"
+            ],
+            "padrao": "0"
+          },
+          "evolucao": {
+            "de": "EVOLUCAO",
+            "mapa": {
+              "": "0"
+            },
+            "validos": [
+              "0",
+              "1",
+              "2",
+              "3",
+              "9"
+            ],
+            "padrao": "0"
+          }
+        }
+      },
+      {
+        "prefixo": "DCCR",
+        "municipio": [
+          "CD_MN_RESI"
+        ],
+        "constantes": {
+          "forma": "cronica",
+          "classificacao": "na",
+          "transmissao": "na",
+          "evolucao": "na"
+        }
+      }
+    ],
+    "anos_arquivo": [
+      0
+    ],
+    "data": [
+      "DT_NOTIFIC"
+    ],
+    "campos": {
+      "sexo": {
+        "de": "CS_SEXO",
+        "tipo": "sexo"
+      },
+      "faixa_etaria": {
+        "de": "NU_IDADE_N",
+        "tipo": "idade_sinan"
+      },
+      "racacor": {
+        "de": "CS_RACA",
+        "validos": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      }
+    }
+  },
+  "notas": [
+    "Fonte: arquivos nacionais do DATASUS — CHAG (SINAN, forma aguda, pelo ano da ficha) e DCCR (e-SUS Notifica, forma crônica, publicado desde 2023) — por município de residência e mês da notificação. Bases preliminares mudam a cada atualização.",
+    "Na forma crônica o Studio usa só a contagem, sexo, idade e raça/cor: desde 2023 o DATASUS publica esse arquivo com códigos numéricos ainda sem dicionário oficial para forma clínica e encerramento.",
+    "Aguda confirmada = classificação final confirmado (1). Transmissão oral e óbitos contam só entre os confirmados."
+  ],
+  "palavras_neutras": [
+    "casos",
+    "notificados",
+    "notificadas",
+    "pessoas",
+    "fichas",
+    "chagas",
+    "doenca de chagas"
+  ],
+  "dimensoes": {
+    "mes": {
+      "rotulo": "Mês da notificação",
+      "agrupa": true,
+      "tipo": "mes",
+      "apelidos": [
+        "mes"
+      ]
+    },
+    "forma": {
+      "rotulo": "Forma",
+      "agrupa": true,
+      "valores": {
+        "aguda": "Chagas aguda",
+        "cronica": "Chagas crônica"
+      },
+      "apelidos": [
+        "forma",
+        "fase"
+      ],
+      "frases_agrupar": [
+        "por forma",
+        "aguda e cronica",
+        "por fase"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "aguda",
+            "agudos",
+            "doenca de chagas aguda"
+          ],
+          "valores": [
+            "aguda"
+          ],
+          "rotulo": "Chagas aguda"
+        },
+        {
+          "frases": [
+            "cronica",
+            "cronicos"
+          ],
+          "valores": [
+            "cronica"
+          ],
+          "rotulo": "Chagas crônica"
+        }
+      ],
+      "cores": {
+        "aguda": "#6b7a2a",
+        "cronica": "#c2a14a"
+      }
+    },
+    "classificacao": {
+      "rotulo": "Classificação final (aguda)",
+      "agrupa": true,
+      "valores": {
+        "1": "Confirmado",
+        "2": "Descartado",
+        "8": "Inconclusivo",
+        "0": "Em investigação",
+        "na": "Não se aplica (crônica)"
+      },
+      "apelidos": [
+        "classificacao"
+      ],
+      "frases_agrupar": [
+        "por classificacao",
+        "por classificacao final"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "confirmados",
+            "confirmadas"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Confirmados"
+        },
+        {
+          "frases": [
+            "descartados"
+          ],
+          "valores": [
+            "2"
+          ],
+          "rotulo": "Descartados"
+        }
+      ],
+      "cores": {
+        "1": "#6b7a2a",
+        "2": "#a3adb5",
+        "8": "#c9d1d7",
+        "0": "#5b6b8c",
+        "na": "#e5e8ec"
+      }
+    },
+    "transmissao": {
+      "rotulo": "Modo provável de transmissão (aguda)",
+      "agrupa": true,
+      "valores": {
+        "1": "Transfusional",
+        "2": "Vetorial",
+        "3": "Vertical",
+        "4": "Acidental",
+        "5": "Oral",
+        "6": "Outro",
+        "9": "Ignorado",
+        "0": "Não informado",
+        "na": "Não se aplica (crônica)"
+      },
+      "apelidos": [
+        "transmissao",
+        "modo de transmissao"
+      ],
+      "frases_agrupar": [
+        "por transmissao",
+        "por modo de transmissao",
+        "por modo provavel de transmissao"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "transmissao oral",
+            "via oral",
+            "oral"
+          ],
+          "valores": [
+            "5"
+          ],
+          "rotulo": "Transmissão oral"
+        },
+        {
+          "frases": [
+            "vetorial",
+            "pelo barbeiro"
+          ],
+          "valores": [
+            "2"
+          ],
+          "rotulo": "Transmissão vetorial"
+        }
+      ]
+    },
+    "evolucao": {
+      "rotulo": "Evolução (aguda)",
+      "agrupa": true,
+      "valores": {
+        "1": "Vivo",
+        "2": "Óbito por Chagas aguda",
+        "3": "Óbito por outras causas",
+        "9": "Ignorado",
+        "0": "Não informado",
+        "na": "Não se aplica (crônica)"
+      },
+      "apelidos": [
+        "evolucao"
+      ],
+      "frases_agrupar": [
+        "por evolucao"
+      ],
+      "cores": {
+        "1": "#14a391",
+        "2": "#a8431e",
+        "3": "#5b6b8c",
+        "9": "#c9d1d7",
+        "0": "#d9dee3",
+        "na": "#e5e8ec"
+      }
+    },
+    "sexo": {
+      "rotulo": "Sexo",
+      "agrupa": true,
+      "valores": {
+        "1": "Masculino",
+        "2": "Feminino",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "sexo"
+      ],
+      "frases_agrupar": [
+        "por sexo",
+        "homens e mulheres"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "homens",
+            "masculino",
+            "meninos"
+          ],
+          "valores": [
+            "1"
+          ]
+        },
+        {
+          "frases": [
+            "mulheres",
+            "feminino",
+            "meninas"
+          ],
+          "valores": [
+            "2"
+          ]
+        }
+      ],
+      "cores": {
+        "1": "#2f78dc",
+        "2": "#c2477a",
+        "9": "#a3adb5"
+      }
+    },
+    "faixa_etaria": {
+      "rotulo": "Faixa etária",
+      "agrupa": true,
+      "sequencial": true,
+      "apelidos": [
+        "faixa etaria",
+        "idade"
+      ],
+      "valores": {
+        "lt1": "Menor de 1 ano",
+        "a1_4": "1 a 4 anos",
+        "a5_9": "5 a 9 anos",
+        "a10_19": "10 a 19 anos",
+        "a20_39": "20 a 39 anos",
+        "a40_59": "40 a 59 anos",
+        "a60": "60 anos ou mais",
+        "ign": "Ignorada"
+      },
+      "frases_agrupar": [
+        "por faixa etaria",
+        "por idade",
+        "faixas etarias"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "criancas",
+            "menores de 10 anos"
+          ],
+          "valores": [
+            "lt1",
+            "a1_4",
+            "a5_9"
+          ],
+          "rotulo": "Crianças (0 a 9 anos)",
+          "nota": "Crianças = 0 a 9 anos."
+        },
+        {
+          "frases": [
+            "menores de 15 anos"
+          ],
+          "valores": [
+            "lt1",
+            "a1_4",
+            "a5_9"
+          ],
+          "rotulo": "Menores de 10 anos",
+          "nota": "As faixas do Studio vão de 5 a 9 e de 10 a 19 anos; “menores de 15” foi aproximado para menores de 10."
+        },
+        {
+          "frases": [
+            "adolescentes",
+            "jovens"
+          ],
+          "valores": [
+            "a10_19"
+          ],
+          "rotulo": "10 a 19 anos"
+        },
+        {
+          "frases": [
+            "idosos",
+            "60 anos ou mais"
+          ],
+          "valores": [
+            "a60"
+          ],
+          "rotulo": "60 anos ou mais",
+          "nota": "Idosos = 60 anos ou mais (Estatuto da Pessoa Idosa)."
+        }
+      ]
+    },
+    "racacor": {
+      "rotulo": "Raça/cor",
+      "agrupa": true,
+      "valores": {
+        "1": "Branca",
+        "2": "Preta",
+        "3": "Amarela",
+        "4": "Parda",
+        "5": "Indígena",
+        "9": "Ignorada"
+      },
+      "apelidos": [
+        "raca",
+        "cor"
+      ],
+      "frases_agrupar": [
+        "por raca/cor",
+        "por raca cor",
+        "por raca",
+        "por cor"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "indigenas",
+            "indigena"
+          ],
+          "valores": [
+            "5"
+          ]
+        },
+        {
+          "frases": [
+            "negros",
+            "negras",
+            "populacao negra"
+          ],
+          "valores": [
+            "2",
+            "4"
+          ],
+          "rotulo": "Pretos e pardos"
+        }
+      ]
+    }
+  },
+  "medidas": {
+    "notificacoes": {
+      "rotulo": "Notificações",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "notificacoes",
+        "notificados",
+        "quantos casos",
+        "registros"
+      ],
+      "padrao": true
+    },
+    "aguda_notificada": {
+      "rotulo": "Chagas aguda notificada",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "aguda notificada",
+        "casos agudos notificados"
+      ],
+      "onde": [
+        {
+          "campo": "forma",
+          "valores": [
+            "aguda"
+          ]
+        }
+      ]
+    },
+    "aguda_confirmada": {
+      "rotulo": "Chagas aguda confirmada",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "aguda confirmada",
+        "casos agudos confirmados",
+        "casos confirmados"
+      ],
+      "onde": [
+        {
+          "campo": "forma",
+          "valores": [
+            "aguda"
+          ]
+        },
+        {
+          "campo": "classificacao",
+          "valores": [
+            "1"
+          ]
+        }
+      ]
+    },
+    "aguda_oral": {
+      "rotulo": "Aguda confirmada por transmissão oral",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "transmissao oral confirmada",
+        "casos por via oral"
+      ],
+      "onde": [
+        {
+          "campo": "forma",
+          "valores": [
+            "aguda"
+          ]
+        },
+        {
+          "campo": "classificacao",
+          "valores": [
+            "1"
+          ]
+        },
+        {
+          "campo": "transmissao",
+          "valores": [
+            "5"
+          ]
+        }
+      ]
+    },
+    "obitos_aguda": {
+      "rotulo": "Óbitos por Chagas aguda",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "obitos",
+        "obitos por chagas",
+        "mortes"
+      ],
+      "onde": [
+        {
+          "campo": "forma",
+          "valores": [
+            "aguda"
+          ]
+        },
+        {
+          "campo": "classificacao",
+          "valores": [
+            "1"
+          ]
+        },
+        {
+          "campo": "evolucao",
+          "valores": [
+            "2"
+          ]
+        }
+      ]
+    },
+    "cronica_notificada": {
+      "rotulo": "Chagas crônica notificada",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "cronica notificada",
+        "casos cronicos",
+        "notificacoes de chagas cronica"
+      ],
+      "onde": [
+        {
+          "campo": "forma",
+          "valores": [
+            "cronica"
+          ]
+        }
+      ]
+    },
+    "pct_confirmados": {
+      "rotulo": "% de confirmação entre as agudas encerradas",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 1,
+      "numerador": {
+        "campo": "classificacao",
+        "valores": [
+          "1"
+        ]
+      },
+      "denominador": [
+        {
+          "campo": "forma",
+          "valores": [
+            "aguda"
+          ]
+        },
+        {
+          "campo": "classificacao",
+          "valores": [
+            "1",
+            "2",
+            "8"
+          ]
+        }
+      ],
+      "rotulo_num": "confirmadas",
+      "rotulo_den": "agudas encerradas",
+      "frases": [
+        "% de confirmacao",
+        "percentual de confirmados",
+        "positividade"
+      ]
+    },
+    "pct_oral": {
+      "rotulo": "% de transmissão oral entre as agudas confirmadas",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 1,
+      "numerador": {
+        "campo": "transmissao",
+        "valores": [
+          "5"
+        ]
+      },
+      "denominador": [
+        {
+          "campo": "forma",
+          "valores": [
+            "aguda"
+          ]
+        },
+        {
+          "campo": "classificacao",
+          "valores": [
+            "1"
+          ]
+        }
+      ],
+      "rotulo_num": "por transmissão oral",
+      "rotulo_den": "agudas confirmadas",
+      "frases": [
+        "% de transmissao oral",
+        "percentual oral",
+        "proporcao de transmissao oral"
+      ]
+    }
+  },
+  "sugestoes": [
+    "aguda confirmada por mês",
+    "agudas confirmadas por modo de transmissão",
+    "notificações por forma e mês",
+    "crônica por faixa etária e sexo",
+    "aguda confirmada por município no mapa"
+  ],
+  "modelos": [
+    {
+      "id": "chagas",
+      "nome": "Doença de Chagas · aguda e crônica",
+      "descricao": "Agudas notificadas e confirmadas, transmissão oral, óbitos, série mensal, modo de transmissão e crônicas por perfil.",
+      "blocos": [
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "aguda_confirmada"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "pct_oral"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "obitos_aguda"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "cronica_notificada"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [
+            "mes"
+          ],
+          "colunas": [
+            "forma"
+          ],
+          "medidas": [
+            "notificacoes"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras_empilhadas"
+          },
+          "largura": 8
+        },
+        {
+          "linhas": [
+            "transmissao"
+          ],
+          "colunas": [],
+          "medidas": [
+            "aguda_confirmada"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "rosca"
+          },
+          "largura": 4
+        },
+        {
+          "linhas": [
+            "faixa_etaria"
+          ],
+          "colunas": [
+            "forma"
+          ],
+          "medidas": [
+            "notificacoes"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras_empilhadas"
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "classificacao"
+          ],
+          "colunas": [],
+          "medidas": [
+            "aguda_notificada"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras_horizontais",
+            "ordenar": "desc"
+          },
+          "largura": 6
+        }
+      ]
+    }
+  ]
+}

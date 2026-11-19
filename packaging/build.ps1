@@ -31,6 +31,8 @@ $AppIcon = Join-Path $AppRoot 'assets\spptab-icon.ico'
 $RouterSource = Join-Path $PackagingRoot 'router.php'
 $SetupOutput = Join-Path $OutputRoot 'SPPtab-Setup.exe'
 $PortableOutput = Join-Path $OutputRoot 'SPPtab-Portable.zip'
+$StudioOutput = Join-Path $OutputRoot 'SPPtab-Studio.zip'
+$StudioBuild = Join-Path $BuildRoot 'studio'
 
 if (-not (Test-Path -LiteralPath $Compiler -PathType Leaf)) { throw 'O compilador C# do Windows não está disponível neste computador.' }
 if (-not (Test-Path -LiteralPath $AppIcon -PathType Leaf)) { throw 'O ícone do TabulaSUS não foi encontrado em assets\spptab-icon.ico.' }
@@ -83,6 +85,20 @@ Get-ChildItem -LiteralPath $AppFiles -Directory -Recurse -Force | Where-Object {
 Get-ChildItem -LiteralPath (Join-Path $AppFiles 'engine\vendor\dbfread') -File -Filter 'test_*.py' -ErrorAction SilentlyContinue | Remove-Item -Force
 Remove-Item -LiteralPath (Join-Path $AppFiles 'engine\vendor\dbc_reader\bin\blast-dbf-darwin') -Force -ErrorAction SilentlyContinue
 Remove-Item -LiteralPath (Join-Path $AppFiles 'engine\vendor\dbc_reader\bin\blast-dbf-linux') -Force -ErrorAction SilentlyContinue
+
+# TabulaStudio é um pacote opcional (SPPtab-Studio.zip): sai do app principal e é instalado pelo
+# iniciador só por quem quiser. Sem estes arquivos o menu e a API simplesmente não mostram o Studio.
+Write-Host 'Separando o TabulaStudio (pacote opcional)…'
+$StudioRelative = @('studio.php', 'assets\studio.js', 'assets\studio.css', 'engine\studio.py', 'engine\studio_sources.py', 'engine\studio_bases')
+$StudioAppRoot = Join-Path $StudioBuild 'SPPtab\app'
+foreach ($item in $StudioRelative) {
+    $source = Join-Path $AppFiles $item
+    if (-not (Test-Path -LiteralPath $source)) { throw "O TabulaStudio está incompleto: $item" }
+    $target = Join-Path $StudioAppRoot $item
+    New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
+    Move-Item -LiteralPath $source -Destination $target
+}
+Get-ChildItem -LiteralPath (Join-Path $StudioAppRoot 'engine\studio_bases') -File | Where-Object { $_.Extension -ne '.json' } | Remove-Item -Force
 
 Write-Host 'Incluindo o runtime PHP e as bibliotecas Windows necessárias…'
 Copy-Item -LiteralPath (Join-Path $PhpSource 'php.exe') -Destination $PhpPayload -Force
@@ -207,6 +223,8 @@ finally {
 $portableCheck = [IO.Compression.ZipFile]::OpenRead($PortableOutput)
 try {
     $portableEntries = @($portableCheck.Entries | ForEach-Object { $_.FullName })
+    $studioLeak = @($portableEntries | Where-Object { $_ -match '^SPPtab/app/(studio\.php|assets/studio\.|engine/studio)' })
+    if ($studioLeak.Count -gt 0) { throw "O pacote principal não deve conter o TabulaStudio: $($studioLeak[0])" }
     foreach ($entry in $reportRequiredEntries) {
         $portableEntry = 'SPPtab/' + $entry
         if ($portableEntries -notcontains $portableEntry) { throw "A pasta portátil não contém o componente obrigatório: $portableEntry" }
@@ -266,3 +284,32 @@ $portableHash = (Get-FileHash -LiteralPath $PortableOutput -Algorithm SHA256).Ha
 Set-Content -LiteralPath (Join-Path $OutputRoot 'SPPtab-Portable-SHA256SUM.txt') -Value ($portableHash + '  ' + $portableFile.Name) -Encoding ASCII
 Write-Host ("Pasta portátil pronta: {0} ({1:N1} MB)" -f $PortableOutput, ($portableFile.Length / 1MB))
 Write-Host ("SHA-256 portátil: {0}" -f $portableHash)
+
+if (Test-Path -LiteralPath $StudioOutput) { Remove-Item -LiteralPath $StudioOutput -Force }
+$studioArchive = [IO.Compression.ZipFile]::Open($StudioOutput, [IO.Compression.ZipArchiveMode]::Create)
+try {
+    $studioPrefix = [IO.Path]::GetFullPath($StudioBuild).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+    foreach ($studioFile in (Get-ChildItem -LiteralPath $StudioBuild -File -Recurse -Force)) {
+        $entryName = $studioFile.FullName.Substring($studioPrefix.Length).Replace('\', '/')
+        [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($studioArchive, $studioFile.FullName, $entryName, [IO.Compression.CompressionLevel]::Optimal) | Out-Null
+    }
+}
+finally {
+    $studioArchive.Dispose()
+}
+$studioCheck = [IO.Compression.ZipFile]::OpenRead($StudioOutput)
+try {
+    $studioEntries = @($studioCheck.Entries | ForEach-Object { $_.FullName })
+    foreach ($entry in @('SPPtab/app/studio.php', 'SPPtab/app/assets/studio.js', 'SPPtab/app/assets/studio.css', 'SPPtab/app/engine/studio.py', 'SPPtab/app/engine/studio_sources.py')) {
+        if ($studioEntries -notcontains $entry) { throw "O pacote do TabulaStudio não contém: $entry" }
+    }
+    if (-not ($studioEntries | Where-Object { $_ -like 'SPPtab/app/engine/studio_bases/*.json' })) { throw 'O pacote do TabulaStudio não contém nenhuma base.' }
+}
+finally {
+    $studioCheck.Dispose()
+}
+$studioFileInfo = Get-Item -LiteralPath $StudioOutput
+$studioHash = (Get-FileHash -LiteralPath $StudioOutput -Algorithm SHA256).Hash
+Set-Content -LiteralPath (Join-Path $OutputRoot 'SPPtab-Studio-SHA256SUM.txt') -Value ($studioHash + '  ' + $studioFileInfo.Name) -Encoding ASCII
+Write-Host ("Pacote opcional TabulaStudio pronto: {0} ({1:N1} MB)" -f $StudioOutput, ($studioFileInfo.Length / 1MB))
+Write-Host ("SHA-256 TabulaStudio: {0}" -f $studioHash)

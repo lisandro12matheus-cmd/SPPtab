@@ -1,0 +1,1579 @@
+{
+ "sobre": "Perguntas escritas como usuários de secretarias e da vigilância escreveriam (sem acento, com abreviações e ambiguidades). Recorte padrão: Belém/PA, 2025, ano inteiro. Ver bateria.py para o formato de 'espera'. Histórico: rodada 1 (19/11/2026) acertou 41 de 65 antes dos ajustes; o grupo ajuste-2 foi escrito depois como controle e acertou 25 de 31 (80,6%) antes de qualquer ajuste, e depois foi usado para corrigir regras. Para uma nova medida honesta, acrescente perguntas novas com \"grupo\": \"controle\" e rode antes de mexer no interpretador.",
+ "perguntas": [
+  {
+   "base": "pni-residentes",
+   "texto": "cobertura da tríplice viral por mês",
+   "espera": {
+    "medidas": [
+     "cobertura"
+    ],
+    "linhas": [
+     "mes"
+    ],
+    "filtros": {
+     "vacina_indicador": "*"
+    }
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "pni-residentes",
+   "texto": "quantas doses de BCG foram aplicadas",
+   "espera": {
+    "medidas": [
+     "doses"
+    ],
+    "linhas": [],
+    "filtros": {
+     "vacina": [
+      "15"
+     ]
+    }
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "pni-residentes",
+   "texto": "doses da vacina da gripe por faixa etaria",
+   "espera": {
+    "medidas": [
+     "doses"
+    ],
+    "linhas": [
+     "faixa_etaria"
+    ],
+    "filtros": {
+     "vacina": "*"
+    }
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "pni-residentes",
+   "texto": "doses aplicadas em gestantes por vacina",
+   "espera": {
+    "medidas": [
+     "doses"
+    ],
+    "linhas": [
+     "vacina"
+    ],
+    "filtros": {
+     "condicao": [
+      "2"
+     ]
+    }
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "pni-residentes",
+   "texto": "indicador 4 do pqa-vs",
+   "espera": {
+    "medidas": [
+     "cobertura"
+    ],
+    "linhas": [
+     "vacina_indicador"
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "pni-residentes",
+   "texto": "cobertura de polio e penta por mes",
+   "espera": {
+    "medidas": [
+     "cobertura"
+    ],
+    "outros_filtros": true,
+    "ou": [
+     {
+      "medidas": [
+       "cobertura"
+      ],
+      "linhas": [
+       "mes"
+      ],
+      "colunas": [
+       "vacina_indicador"
+      ]
+     },
+     {
+      "medidas": [
+       "cobertura"
+      ],
+      "linhas": [
+       "mes"
+      ],
+      "filtros": {
+       "vacina_indicador": "*"
+      }
+     }
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "pni-residentes",
+   "texto": "percentual de doses aplicadas fora do municipio",
+   "espera": {
+    "medidas": [
+     "pct_fora"
+    ],
+    "linhas": []
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "pni-residentes",
+   "texto": "doses de hepatite b em menores de 1 ano",
+   "espera": {
+    "medidas": [
+     "doses"
+    ],
+    "filtros": {
+     "vacina": [
+      "9"
+     ],
+     "idade": "*"
+    }
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "pni-residentes",
+   "texto": "top 10 vacinas mais aplicadas",
+   "espera": {
+    "medidas": [
+     "doses"
+    ],
+    "linhas": [
+     "vacina"
+    ],
+    "limite": 10,
+    "ordenar": "desc"
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "pni-residentes",
+   "texto": "doses por sexo em pizza",
+   "espera": {
+    "medidas": [
+     "doses"
+    ],
+    "linhas": [
+     "sexo"
+    ],
+    "visual": "rosca"
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "pni-residentes",
+   "texto": "cobertura vacinal de Belém comparando com Ananindeua e Marituba",
+   "espera": {
+    "medidas": [
+     "cobertura"
+    ],
+    "linhas": [
+     "municipio"
+    ],
+    "comparar": [
+     "150080",
+     "150442"
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "pni-residentes",
+   "texto": "doses de febre amarela acumuladas no ano",
+   "espera": {
+    "medidas": [
+     "doses"
+    ],
+    "linhas": [
+     "mes"
+    ],
+    "transformacao": "acumulado",
+    "filtros": {
+     "vacina": "*"
+    }
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "pni-residentes",
+   "texto": "cobertura da triplice viral de janeiro a marco",
+   "espera": {
+    "medidas": [
+     "cobertura"
+    ],
+    "meses": [
+     1,
+     2,
+     3
+    ],
+    "filtros": {
+     "vacina_indicador": "*"
+    }
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinasc-nascidos",
+   "texto": "nascidos vivos por mes",
+   "espera": {
+    "medidas": [
+     "nascidos"
+    ],
+    "linhas": [
+     "mes"
+    ],
+    "filtros": {}
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinasc-nascidos",
+   "texto": "percentual de cesarea por mes",
+   "espera": {
+    "medidas": [
+     "pct_cesarea"
+    ],
+    "linhas": [
+     "mes"
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinasc-nascidos",
+   "texto": "partos cesáreos e normais",
+   "espera": {
+    "medidas": [
+     "nascidos"
+    ],
+    "linhas": [
+     "parto"
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinasc-nascidos",
+   "texto": "baixo peso ao nascer por raça/cor",
+   "espera": {
+    "linhas": [
+     "racacor"
+    ],
+    "ou": [
+     {
+      "medidas": [
+       "pct_baixo_peso"
+      ],
+      "filtros": {}
+     },
+     {
+      "medidas": [
+       "nascidos"
+      ],
+      "filtros": {
+       "peso": "*"
+      }
+     }
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinasc-nascidos",
+   "texto": "nascimentos de mães adolescentes",
+   "espera": {
+    "ou": [
+     {
+      "medidas": [
+       "nascidos"
+      ],
+      "filtros": {
+       "idade_mae": "*"
+      }
+     },
+     {
+      "medidas": [
+       "pct_maes_adolescentes"
+      ],
+      "filtros": {}
+     }
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinasc-nascidos",
+   "texto": "proporção de prematuros por escolaridade da mãe",
+   "espera": {
+    "medidas": [
+     "pct_prematuro"
+    ],
+    "linhas": [
+     "escmae"
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinasc-nascidos",
+   "texto": "maes com 7 ou mais consultas de pre-natal",
+   "espera": {
+    "ou": [
+     {
+      "medidas": [
+       "pct_7_consultas"
+      ],
+      "filtros": {}
+     },
+     {
+      "medidas": [
+       "nascidos"
+      ],
+      "filtros": {
+       "consultas": [
+        "4"
+       ]
+      }
+     }
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinasc-nascidos",
+   "texto": "taxa de natalidade dos municipios do para no mapa",
+   "espera": {
+    "medidas": [
+     "taxa_natalidade"
+    ],
+    "linhas": [
+     "municipio"
+    ],
+    "visual": "mapa",
+    "comparar": "uf"
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinasc-nascidos",
+   "texto": "nascidos vivos por sexo e tipo de parto",
+   "espera": {
+    "medidas": [
+     "nascidos"
+    ],
+    "linhas": [
+     "sexo"
+    ],
+    "colunas": [
+     "parto"
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinasc-nascidos",
+   "texto": "quantos bebes nasceram com anomalia congenita",
+   "espera": {
+    "medidas": [
+     "nascidos"
+    ],
+    "linhas": [],
+    "filtros": {
+     "anomalia": [
+      "1"
+     ]
+    }
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinasc-nascidos",
+   "texto": "nascidos vivos em 2024 por mês",
+   "espera": {
+    "medidas": [
+     "nascidos"
+    ],
+    "linhas": [
+     "mes"
+    ],
+    "ano": 2024
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-arboviroses",
+   "texto": "casos provaveis de dengue por semana epidemiologica",
+   "espera": {
+    "medidas": [
+     "provaveis"
+    ],
+    "linhas": [
+     "semana"
+    ],
+    "filtros": {
+     "agravo": [
+      "dengue"
+     ]
+    }
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-arboviroses",
+   "texto": "incidencia de dengue",
+   "espera": {
+    "medidas": [
+     "incidencia"
+    ],
+    "linhas": [],
+    "filtros": {
+     "agravo": [
+      "dengue"
+     ]
+    }
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-arboviroses",
+   "texto": "óbitos por chikungunya",
+   "espera": {
+    "medidas": [
+     "obitos"
+    ],
+    "filtros": {
+     "agravo": [
+      "chikungunya"
+     ]
+    }
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-arboviroses",
+   "texto": "dengue por faixa etária e sexo",
+   "espera": {
+    "linhas": [
+     "faixa_etaria"
+    ],
+    "colunas": [
+     "sexo"
+    ],
+    "filtros": {
+     "agravo": [
+      "dengue"
+     ]
+    }
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-arboviroses",
+   "texto": "letalidade da dengue por mes",
+   "espera": {
+    "medidas": [
+     "letalidade"
+    ],
+    "linhas": [
+     "mes"
+    ],
+    "filtros": {
+     "agravo": [
+      "dengue"
+     ]
+    }
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-arboviroses",
+   "texto": "casos confirmados de zika em gestantes",
+   "espera": {
+    "medidas": [
+     "confirmados"
+    ],
+    "filtros": {
+     "agravo": [
+      "zika"
+     ],
+     "gestante": [
+      "1"
+     ]
+    }
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-arboviroses",
+   "texto": "dengue com sinais de alarme por mes",
+   "espera": {
+    "linhas": [
+     "mes"
+    ],
+    "filtros": {
+     "agravo": [
+      "dengue"
+     ],
+     "classificacao": [
+      "alarme"
+     ]
+    }
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-arboviroses",
+   "texto": "hospitalizacoes por dengue de janeiro a abril",
+   "espera": {
+    "medidas": [
+     "hospitalizacoes"
+    ],
+    "filtros": {
+     "agravo": [
+      "dengue"
+     ]
+    },
+    "meses": [
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-arboviroses",
+   "texto": "curva epidemica da chikungunya",
+   "espera": {
+    "linhas": [
+     "semana"
+    ],
+    "filtros": {
+     "agravo": [
+      "chikungunya"
+     ]
+    }
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-arboviroses",
+   "texto": "incidencia de dengue por municipio em mapa",
+   "espera": {
+    "medidas": [
+     "incidencia"
+    ],
+    "linhas": [
+     "municipio"
+    ],
+    "visual": "mapa",
+    "filtros": {
+     "agravo": [
+      "dengue"
+     ]
+    }
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-arboviroses",
+   "texto": "dengue em fevereiro",
+   "espera": {
+    "filtros": {
+     "agravo": [
+      "dengue"
+     ]
+    },
+    "meses": [
+     2
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-tuberculose",
+   "texto": "casos novos de tuberculose por mês",
+   "espera": {
+    "linhas": [
+     "mes"
+    ],
+    "ou": [
+     {
+      "medidas": [
+       "casos_novos"
+      ],
+      "filtros": {}
+     },
+     {
+      "medidas": [
+       "notificacoes"
+      ],
+      "filtros": {
+       "tipo_entrada": [
+        "1",
+        "4",
+        "6"
+       ]
+      }
+     }
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-tuberculose",
+   "texto": "percentual de contatos examinados de tuberculose",
+   "espera": {
+    "medidas": [
+     "pct_contatos_examinados"
+    ],
+    "linhas": []
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-tuberculose",
+   "texto": "taxa de cura da tuberculose",
+   "espera": {
+    "medidas": [
+     "pct_cura"
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-tuberculose",
+   "texto": "coinfeccao tb-hiv por mes",
+   "espera": {
+    "linhas": [
+     "mes"
+    ],
+    "filtros": {
+     "hiv": [
+      "1"
+     ]
+    }
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-tuberculose",
+   "texto": "tuberculose na populacao privada de liberdade",
+   "espera": {
+    "filtros": {
+     "pop_liberdade": [
+      "1"
+     ]
+    }
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-tuberculose",
+   "texto": "casos de tuberculose por forma clinica",
+   "espera": {
+    "linhas": [
+     "forma"
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-tuberculose",
+   "texto": "abandono do tratamento por faixa etaria",
+   "espera": {
+    "linhas": [
+     "faixa_etaria"
+    ],
+    "ou": [
+     {
+      "medidas": [
+       "pct_abandono"
+      ],
+      "filtros": {}
+     },
+     {
+      "medidas": [
+       "notificacoes"
+      ],
+      "filtros": {
+       "encerramento": "*"
+      }
+     }
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-tuberculose",
+   "texto": "incidência de tuberculose por município",
+   "espera": {
+    "medidas": [
+     "incidencia"
+    ],
+    "linhas": [
+     "municipio"
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-hanseniase",
+   "texto": "casos novos de hanseníase multibacilares",
+   "espera": {
+    "filtros": {
+     "classificacao": [
+      "2"
+     ]
+    },
+    "outros_filtros": true,
+    "ou": [
+     {
+      "medidas": [
+       "casos_novos"
+      ]
+     },
+     {
+      "medidas": [
+       "notificacoes"
+      ],
+      "filtros": {
+       "classificacao": [
+        "2"
+       ],
+       "modo_entrada": [
+        "1"
+       ]
+      }
+     }
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-hanseniase",
+   "texto": "proporcao de contatos examinados de hanseniase",
+   "espera": {
+    "medidas": [
+     "pct_contatos_examinados"
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-hanseniase",
+   "texto": "grau 2 de incapacidade por mes",
+   "espera": {
+    "medidas": [
+     "grau2"
+    ],
+    "linhas": [
+     "mes"
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-hanseniase",
+   "texto": "taxa de detecção de hanseníase",
+   "espera": {
+    "medidas": [
+     "deteccao"
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-hanseniase",
+   "texto": "casos novos por modo de detecção",
+   "espera": {
+    "linhas": [
+     "modo_deteccao"
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-hanseniase",
+   "texto": "hanseniase em menores de 15 anos",
+   "espera": {
+    "filtros": {
+     "faixa_etaria": "*"
+    }
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-sifilis",
+   "texto": "sifilis congenita por mes",
+   "espera": {
+    "medidas": [
+     "congenita"
+    ],
+    "linhas": [
+     "mes"
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-sifilis",
+   "texto": "sífilis em gestantes por faixa etária",
+   "espera": {
+    "medidas": [
+     "gestantes"
+    ],
+    "linhas": [
+     "faixa_etaria"
+    ],
+    "filtros": {}
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-sifilis",
+   "texto": "razão de sífilis congênita por gestante",
+   "espera": {
+    "medidas": [
+     "razao_congenita"
+    ],
+    "linhas": []
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-sifilis",
+   "texto": "sifilis em gestante por raca/cor",
+   "espera": {
+    "linhas": [
+     "racacor"
+    ],
+    "ou": [
+     {
+      "medidas": [
+       "gestantes"
+      ],
+      "filtros": {}
+     },
+     {
+      "medidas": [
+       "casos"
+      ],
+      "filtros": {
+       "agravo": [
+        "gestante"
+       ]
+      }
+     }
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-sifilis",
+   "texto": "natimortos por sifilis",
+   "espera": {
+    "filtros": {
+     "diagnostico_final": [
+      "4"
+     ]
+    },
+    "outros_filtros": true
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-violencia",
+   "texto": "violencia contra a mulher por mes",
+   "espera": {
+    "linhas": [
+     "mes"
+    ],
+    "filtros": {
+     "sexo": [
+      "2"
+     ]
+    }
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-violencia",
+   "texto": "violência sexual contra crianças",
+   "espera": {
+    "filtros": {
+     "tipo_violencia": [
+      "sexual"
+     ],
+     "faixa_etaria": "*"
+    },
+    "ou": [
+     {
+      "medidas": [
+       "notificacoes"
+      ]
+     },
+     {
+      "medidas": [
+       "sexual"
+      ],
+      "filtros": {
+       "faixa_etaria": "*"
+      }
+     }
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-violencia",
+   "texto": "lesoes autoprovocadas por faixa etaria",
+   "espera": {
+    "medidas": [
+     "autoprovocada"
+    ],
+    "linhas": [
+     "faixa_etaria"
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-violencia",
+   "texto": "notificações de violência por tipo",
+   "espera": {
+    "medidas": [
+     "notificacoes"
+    ],
+    "linhas": [
+     "tipo_violencia"
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-violencia",
+   "texto": "violencia por parceiro intimo",
+   "espera": {
+    "filtros": {
+     "vinculo": "*"
+    }
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-violencia",
+   "texto": "percentual de raça/cor válida nas notificações de violência",
+   "espera": {
+    "medidas": [
+     "pct_raca_valida"
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-violencia",
+   "texto": "violencia com arma de fogo por local de ocorrencia",
+   "espera": {
+    "linhas": [
+     "local_ocorrencia"
+    ],
+    "filtros": {
+     "meio": [
+      "arma_fogo"
+     ]
+    }
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-chagas",
+   "texto": "casos confirmados de chagas aguda por mes",
+   "espera": {
+    "medidas": [
+     "aguda_confirmada"
+    ],
+    "linhas": [
+     "mes"
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-chagas",
+   "texto": "chagas aguda por transmissao oral",
+   "espera": {
+    "ou": [
+     {
+      "medidas": [
+       "aguda_oral"
+      ],
+      "filtros": {}
+     },
+     {
+      "filtros": {
+       "transmissao": [
+        "5"
+       ],
+       "forma": [
+        "aguda"
+       ]
+      }
+     },
+     {
+      "medidas": [
+       "aguda_notificada"
+      ],
+      "filtros": {
+       "transmissao": [
+        "5"
+       ]
+      }
+     }
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-chagas",
+   "texto": "obitos por doenca de chagas",
+   "espera": {
+    "medidas": [
+     "obitos_aguda"
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "base": "sinan-chagas",
+   "texto": "chagas cronica por sexo",
+   "espera": {
+    "linhas": [
+     "sexo"
+    ],
+    "ou": [
+     {
+      "medidas": [
+       "cronica_notificada"
+      ],
+      "filtros": {}
+     },
+     {
+      "medidas": [
+       "notificacoes"
+      ],
+      "filtros": {
+       "forma": [
+        "cronica"
+       ]
+      }
+     }
+    ]
+   },
+   "grupo": "ajuste"
+  },
+  {
+   "grupo": "ajuste-2",
+   "base": "pni-residentes",
+   "texto": "quantas doses de vacina contra hpv foram aplicadas por sexo",
+   "espera": {
+    "medidas": [
+     "doses"
+    ],
+    "linhas": [
+     "sexo"
+    ],
+    "filtros": {
+     "vacina": "*"
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-2",
+   "base": "pni-residentes",
+   "texto": "cobertura vacinal da pneumo 10 nos ultimos meses por mes",
+   "espera": {
+    "medidas": [
+     "cobertura"
+    ],
+    "linhas": [
+     "mes"
+    ],
+    "filtros": {
+     "vacina_indicador": "*"
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-2",
+   "base": "pni-residentes",
+   "texto": "doses de reforço por vacina",
+   "espera": {
+    "medidas": [
+     "doses"
+    ],
+    "linhas": [
+     "vacina"
+    ],
+    "filtros": {
+     "dose": "*"
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-2",
+   "base": "pni-residentes",
+   "texto": "vacinas aplicadas em idosos",
+   "espera": {
+    "medidas": [
+     "doses"
+    ],
+    "outros_filtros": true,
+    "ou": [
+     {
+      "filtros": {
+       "idade": "*"
+      }
+     },
+     {
+      "filtros": {
+       "faixa_etaria": "*"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-2",
+   "base": "pni-residentes",
+   "texto": "doses por mil habitantes por mes",
+   "espera": {
+    "medidas": [
+     "doses_por_mil"
+    ],
+    "linhas": [
+     "mes"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-2",
+   "base": "sinasc-nascidos",
+   "texto": "quantos nascimentos tiveram em março",
+   "espera": {
+    "medidas": [
+     "nascidos"
+    ],
+    "meses": [
+     3
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-2",
+   "base": "sinasc-nascidos",
+   "texto": "percentual de cesareas por idade da mae",
+   "espera": {
+    "medidas": [
+     "pct_cesarea"
+    ],
+    "linhas": [
+     "idade_mae"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-2",
+   "base": "sinasc-nascidos",
+   "texto": "nascidos vivos prematuros por mes",
+   "espera": {
+    "medidas": [
+     "nascidos"
+    ],
+    "linhas": [
+     "mes"
+    ],
+    "filtros": {
+     "gestacao": "*"
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-2",
+   "base": "sinasc-nascidos",
+   "texto": "partos fora do municipio de residencia",
+   "espera": {
+    "outros_filtros": true,
+    "ou": [
+     {
+      "filtros": {
+       "local_ocorrencia": "*"
+      }
+     },
+     {
+      "medidas": [
+       "pct_fora"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-2",
+   "base": "sinasc-nascidos",
+   "texto": "nascimentos de gemeos",
+   "espera": {
+    "medidas": [
+     "nascidos"
+    ],
+    "filtros": {
+     "gravidez": "*"
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-2",
+   "base": "sinan-arboviroses",
+   "texto": "casos de dengue nos municipios do estado em mapa",
+   "espera": {
+    "linhas": [
+     "municipio"
+    ],
+    "visual": "mapa",
+    "comparar": "uf",
+    "filtros": {
+     "agravo": [
+      "dengue"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-2",
+   "base": "sinan-arboviroses",
+   "texto": "dengue chikungunya e zika por mes",
+   "espera": {
+    "linhas": [
+     "mes"
+    ],
+    "outros_filtros": true,
+    "ou": [
+     {
+      "colunas": [
+       "agravo"
+      ]
+     },
+     {
+      "linhas": [
+       "mes"
+      ],
+      "filtros": {
+       "agravo": "*"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-2",
+   "base": "sinan-arboviroses",
+   "texto": "casos autoctones de dengue",
+   "espera": {
+    "filtros": {
+     "agravo": [
+      "dengue"
+     ],
+     "autoctone": [
+      "1"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-2",
+   "base": "sinan-arboviroses",
+   "texto": "percentual de hospitalizados por dengue por faixa etaria",
+   "espera": {
+    "medidas": [
+     "pct_hospitalizados"
+    ],
+    "linhas": [
+     "faixa_etaria"
+    ],
+    "filtros": {
+     "agravo": [
+      "dengue"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-2",
+   "base": "sinan-arboviroses",
+   "texto": "obitos por dengue em idosos",
+   "espera": {
+    "medidas": [
+     "obitos"
+    ],
+    "filtros": {
+     "agravo": [
+      "dengue"
+     ],
+     "faixa_etaria": [
+      "a60"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-2",
+   "base": "sinan-tuberculose",
+   "texto": "obitos por tuberculose por mes",
+   "espera": {
+    "medidas": [
+     "obitos"
+    ],
+    "linhas": [
+     "mes"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-2",
+   "base": "sinan-tuberculose",
+   "texto": "casos de tb em pessoas em situacao de rua",
+   "espera": {
+    "filtros": {
+     "pop_rua": [
+      "1"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-2",
+   "base": "sinan-tuberculose",
+   "texto": "casos novos de tuberculose pulmonar por sexo",
+   "espera": {
+    "linhas": [
+     "sexo"
+    ],
+    "outros_filtros": true,
+    "filtros": {
+     "forma": "*"
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-2",
+   "base": "sinan-tuberculose",
+   "texto": "testagem para hiv nos casos novos",
+   "espera": {
+    "medidas": [
+     "pct_hiv_testado"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-2",
+   "base": "sinan-hanseniase",
+   "texto": "casos de hanseniase por forma clinica",
+   "espera": {
+    "linhas": [
+     "forma_clinica"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-2",
+   "base": "sinan-hanseniase",
+   "texto": "percentual de cura da hanseniase",
+   "espera": {
+    "medidas": [
+     "pct_cura"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-2",
+   "base": "sinan-hanseniase",
+   "texto": "casos novos de hanseniase por sexo e faixa etaria",
+   "espera": {
+    "linhas": [
+     "sexo"
+    ],
+    "colunas": [
+     "faixa_etaria"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-2",
+   "base": "sinan-sifilis",
+   "texto": "casos de sifilis congenita e em gestantes por mes",
+   "espera": {
+    "linhas": [
+     "mes"
+    ],
+    "ou": [
+     {
+      "medidas": [
+       "congenita",
+       "gestantes"
+      ]
+     },
+     {
+      "medidas": [
+       "gestantes",
+       "congenita"
+      ]
+     },
+     {
+      "colunas": [
+       "agravo"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-2",
+   "base": "sinan-sifilis",
+   "texto": "sifilis congenita por diagnostico final",
+   "espera": {
+    "linhas": [
+     "diagnostico_final"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-2",
+   "base": "sinan-violencia",
+   "texto": "violencia contra idosos por tipo",
+   "espera": {
+    "linhas": [
+     "tipo_violencia"
+    ],
+    "filtros": {
+     "faixa_etaria": [
+      "a60"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-2",
+   "base": "sinan-violencia",
+   "texto": "violencia de repeticao contra mulheres",
+   "espera": {
+    "filtros": {
+     "repeticao": [
+      "1"
+     ],
+     "sexo": [
+      "2"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-2",
+   "base": "sinan-violencia",
+   "texto": "notificacoes de violencia contra pessoas trans",
+   "espera": {
+    "filtros": {
+     "identidade_genero": "*"
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-2",
+   "base": "sinan-violencia",
+   "texto": "violencia na escola por mes",
+   "espera": {
+    "linhas": [
+     "mes"
+    ],
+    "filtros": {
+     "local_ocorrencia": [
+      "3"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-2",
+   "base": "sinan-violencia",
+   "texto": "violencia domestica por raca/cor",
+   "espera": {
+    "linhas": [
+     "racacor"
+    ],
+    "filtros": {
+     "vinculo": "*"
+    },
+    "outros_filtros": true
+   }
+  },
+  {
+   "grupo": "ajuste-2",
+   "base": "sinan-chagas",
+   "texto": "notificacoes de chagas aguda e cronica por mes",
+   "espera": {
+    "linhas": [
+     "mes"
+    ],
+    "outros_filtros": true,
+    "ou": [
+     {
+      "colunas": [
+       "forma"
+      ]
+     },
+     {
+      "filtros": {
+       "forma": "*"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-2",
+   "base": "sinan-chagas",
+   "texto": "chagas aguda por faixa etaria",
+   "espera": {
+    "linhas": [
+     "faixa_etaria"
+    ],
+    "outros_filtros": true,
+    "filtros": {
+     "forma": [
+      "aguda"
+     ]
+    },
+    "ou": [
+     {},
+     {
+      "medidas": [
+       "aguda_notificada"
+      ],
+      "filtros": {}
+     }
+    ]
+   }
+  }
+ ]
+}

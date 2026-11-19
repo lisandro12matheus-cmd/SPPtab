@@ -604,7 +604,7 @@ SOURCES["sinan_arbo"] = SinanArboSource()
 # somar (por exemplo, contatos examinados). Regras que não cabem num de-para (quem entra no
 # indicador do PQA-VS) são funções nomeadas aqui embaixo, as mesmas do relatório pronto.
 
-SINAN_DBC_FORMAT = 1
+SINAN_DBC_FORMAT = 2
 
 
 def _tb_lab(row) -> bool:
@@ -623,6 +623,8 @@ DBC_RULES = {
                         lambda row: ("pb" if tb._sinan_code(row["CLASSATUAL"]) == "1" and tb._sinan_code(row["ESQ_ATU_N"]) == "1"
                                      else "mb" if tb._sinan_code(row["CLASSATUAL"]) == "2" and tb._sinan_code(row["ESQ_ATU_N"]) == "2" else "nao")
                         if tb._sinan_code(row["MODOENTR"]) == "1" and tb._sinan_code(row["TPALTA_N"]) not in {"3", "4", "5", "8", "9"} else "nao"),
+    # Chagas crônica: tratamento com benznidazol ou nifurtimox.
+    "chagas_tratado": (("TRAT_BNZ", "TRAT_NFX"), lambda row: "1" if "sim" in {tb._chagas_text(row["TRAT_BNZ"]), tb._chagas_text(row["TRAT_NFX"])} else "0"),
     # Sífilis congênita que entra no painel do DATHI: recente (1), aborto (3) e natimorto (4).
     "sifc_conta": (("EVO_DIAG_N",), lambda row: "1" if tb._sinan_code(row["EVO_DIAG_N"]) in {"1", "3", "4"} else "0"),
 }
@@ -684,9 +686,13 @@ class SinanDbcSource(SinascSource):
             try:
                 dbf = Path(tb.decompress(dbc))
                 fields: list[str] = list(spec["data"]) + list(spec["municipio"])
+                if spec.get("ano_da_ficha"): fields.append(spec["ano_da_ficha"])
                 for rule in spec["campos"].values():
-                    if rule.get("de"): fields.append(rule["de"])
+                    source = rule.get("de")
+                    if isinstance(source, list): fields.extend(source)
+                    elif source: fields.append(source)
                     if rule.get("tipo") == "regra": fields.extend(DBC_RULES[rule["regra"]][0])
+                    if rule.get("tipo") == "lista": fields.extend(rule["itens"].values())
                 for rule in spec["valores"].values():
                     fields.append(rule["de"])
                 _c, _h, _r, layout = tb.dbf_layout(dbf)
@@ -696,20 +702,30 @@ class SinanDbcSource(SinascSource):
                     raise ValueError(f"O arquivo {prefix} {file_year} não tem os campos " + ", ".join(absent) + ".")
                 by_uf: dict[str, dict[str, dict[tuple, list[int]]]] = {}
                 processed = [0]
+                parse_date = tb._chagas_br_date if spec.get("data_formato") == "dd/mm/aaaa" else tb._pqavs_date
 
                 def scan(done, total):
                     if progress: progress(f"Organizando {prefix} {file_year} por município · {done:,} de {total:,} fichas (só na primeira vez)".replace(",", "."))
 
                 for raw in tb.iter_dbf_fields(dbf, fields, processed_counter=processed, scan_callback=scan):
                     row = dict(zip(fields, raw))
-                    when = next((d for d in (tb._pqavs_date(row[f]) for f in spec["data"]) if d), None)
+                    when = next((d for d in (parse_date(row[f]) for f in spec["data"]) if d), None)
                     town = next((m for m in (tb._pqavs_municipality(row[f]) for f in spec["municipio"]) if m), "")
                     if when is None or not town:
                         continue
                     uf = UF_BY_CODE.get(town[:2])
                     if not uf:
                         continue
-                    key = [when.year, when.month]
+                    if spec.get("ano_da_ficha"):
+                        # Ano de referência é o da ficha (NU_ANO), como no relatório pronto; datas de
+                        # outro ano caem em janeiro ou dezembro.
+                        year = tb._pqavs_year(row[spec["ano_da_ficha"]]) or when.year
+                        if year != file_year:
+                            continue
+                        month = when.month if when.year == year else (1 if when.year < year else 12)
+                        key = [year, month]
+                    else:
+                        key = [when.year, when.month]
                     for dim in self.dims:
                         rule = spec["campos"].get(dim)
                         if rule is None:
@@ -721,9 +737,20 @@ class SinanDbcSource(SinascSource):
                         elif kind == "idade_sinan":
                             key.append(_sinan_age(row[rule["de"]]))
                         elif kind == "sexo":
-                            key.append({"M": "1", "F": "2"}.get(row[rule["de"]].strip().upper(), "9"))
+                            key.append({"M": "1", "F": "2"}.get(row[rule["de"]].strip().upper()[:1], "9"))
+                        elif kind == "lista":
+                            yes = rule.get("sim", "1")
+                            key.append(",".join(code for code, field in rule["itens"].items() if tb._sinan_code(row[field]).lstrip("0") == yes))
+                        elif kind == "igual":
+                            first, second = (tb._pqavs_municipality(row[f]) for f in rule["de"])
+                            key.append("0" if first and first == second else "1")
+                        elif kind == "texto":
+                            value = tb._chagas_text(row[rule["de"]])
+                            value = (rule.get("mapa") or {}).get(value, rule.get("padrao", "9") if value else rule.get("vazio", "9"))
+                            key.append(value)
                         else:
                             value = tb._sinan_code(row[rule["de"]])
+                            value = value.lstrip("0") or value
                             value = (rule.get("mapa") or {}).get(value, value)
                             key.append(value if not rule.get("validos") or value in rule["validos"] else rule.get("padrao", "9"))
                     numbers = [tb._pqavs_int(row[spec["valores"][name]["de"]]) if name in spec["valores"] else 0 for name in self.values]

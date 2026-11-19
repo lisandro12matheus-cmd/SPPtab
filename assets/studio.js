@@ -929,7 +929,7 @@
     const v1 = result.linhas.map((r) => (map.get(`${r}|`) || {})[m1.id] ?? null);
     const top = 18, left = 48, right = 48, bottom = 34; const h = H - top - bottom; const w = width - left - right;
     const max0 = niceMax(Math.max(1, ...v0.filter((v) => v !== null)) * 1.08);
-    let max1 = Math.max(1, ...v1.filter((v) => v !== null)); if (result.meta?.valor && m1.unit === '%') max1 = Math.max(max1, result.meta.valor * 1.08); max1 = niceMax(max1 * 1.05);
+    let max1 = Math.max(1, ...v1.filter((v) => v !== null)); if (result.meta?.valor && m1.unit === '%') max1 = Math.max(max1, result.meta.valor * 1.08); max1 = (m1.unit === '%' && Math.max(0, ...v1.filter((v) => v !== null), result.meta?.valor || 0) <= 100) ? Math.min(100, niceMax(max1 * 1.05)) : niceMax(max1 * 1.05);
     const n = labels.length; const band = w / n; const bw = Math.min(46, band * 0.55) / bars.length;
     const x = (i) => left + band * i + band / 2; const y1 = (v) => top + h - (h * v) / max1;
     const rowDim = result.dimensoes.linhas; const sel = selectedCode(block, rowDim);

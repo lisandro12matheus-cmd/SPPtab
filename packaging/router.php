@@ -20,8 +20,19 @@ if ($path === '/__tabwin2_health') {
     return true;
 }
 
-if ($path === '/' || preg_match('~^/(?:index|api|bases|tabular|minhas-tabulacoes|tabulacoes-prontas|sigtap|sigtap-zip|resultado|download|analise-sia-pa|analises|analise-sih|analysis-package|cnes-hospitais-pequeno-porte|studio)\.php$~i', $path)) {
+if ($path === '/') {
     return false;
+}
+if (preg_match('~^/(?:index|api|bases|tabular|minhas-tabulacoes|tabulacoes-prontas|sigtap|sigtap-zip|resultado|download|analise-sia-pa|analises|analise-sih|analysis-package|cnes-hospitais-pequeno-porte|studio)\.php$~i', $path)) {
+    // Página ausente (ex.: studio.php quando o pacote opcional não está instalado): 404, e não a
+    // página inicial que o servidor embutido do PHP serviria no lugar.
+    if (is_file(dirname(__DIR__) . str_replace('/', DIRECTORY_SEPARATOR, $path))) {
+        return false;
+    }
+    http_response_code(404);
+    header('Content-Type: text/plain; charset=utf-8');
+    echo 'Não encontrado.';
+    return true;
 }
 
 if (preg_match('~^/relatorios/(?:hospitais-pequeno-porte-sem-fins-lucrativos-2026-09\.csv|LEIA-ME-hospitais-pequeno-porte-2026-09\.md)$~i', $path)) {

@@ -171,6 +171,9 @@ class Base:
             return [empty]
         if derived and derived.startswith("plugin:"):
             return self.source.derived(derived.split(":", 1)[1], fact, self)
+        if derived == "lista":  # várias marcações na mesma ficha (ex.: tipos de violência), separadas por vírgula
+            value = fact[self.index[self.field_of(dim_id)]]
+            return value.split(",") if value else [self.dims[dim_id].get("sem_valor", "nenhum")]
         return [str(fact[self.index[self.field_of(dim_id)]])]
 
     def passes(self, fact: tuple, filters: list[dict[str, Any]]) -> bool:
@@ -195,6 +198,11 @@ class Base:
         if isinstance(conditions, dict):
             conditions = [conditions]
         return all(self.matches(fact, c) for c in conditions)
+
+    def is_multi(self, dim_id: str | None) -> bool:
+        """Dimensão em que uma ficha pode cair em mais de uma categoria (a soma das partes passa do total)."""
+        derived = str(self.dims[dim_id].get("derivada", "")) if dim_id else ""
+        return derived == "lista" or derived.startswith("plugin:")
 
     def sort_key(self, dim_id: str, code: str):
         dim = self.dims[dim_id]
@@ -247,6 +255,30 @@ def _term_codes(term: dict[str, Any], dictionaries: dict[str, Any], dim: dict[st
 # Interpretador por regras: frase -> especificação
 # ---------------------------------------------------------------------------
 
+def _word_pattern(word: str) -> str:
+    """Uma palavra com variação de plural e gênero: obito(s), privad(a|o)(s), mulher(es), notificaç(ão|ões)."""
+    if len(word) <= 3 or not word.isalpha():
+        return re.escape(word)
+    for plural, singular in (("coes", "cao"), ("soes", "sao")):
+        for ending in (plural, singular):
+            if word.endswith(ending) and len(word) > len(ending) + 1:
+                return re.escape(word[: -len(ending)]) + f"(?:{plural}|{singular})"
+    root = word[:-2] if word.endswith("es") and word[-3] in "rzl" else word[:-1] if word.endswith("s") else word
+    if root[-1] in "rzl":
+        return re.escape(root) + "(?:es)?"
+    if root[-1] in "ao" and len(root) > 3:
+        return re.escape(root[:-1]) + "[ao]s?"
+    return re.escape(root) + "s?"
+
+
+@lru_cache(maxsize=4096)
+def _tolerant_pattern(phrase: str) -> str | None:
+    words = phrase.split()
+    if not words or not any(len(w) > 3 and w.isalpha() for w in words):
+        return None
+    return " " + " ".join(_word_pattern(w) for w in words) + " "
+
+
 class _Text:
     """Texto normalizado com controle dos trechos já reconhecidos."""
 
@@ -260,11 +292,19 @@ class _Text:
         while True:
             index = self.text.find(needle, start)
             if index < 0:
-                return None
+                break
             span = (index + 1, index + len(needle) - 1)
             if not any(self.used[span[0]:span[1]]):
                 return span
             start = index + 1
+        # Segunda tentativa: tolera plural e gênero ("privada" = "privados", "gestante" = "gestantes").
+        pattern = _tolerant_pattern(needle.strip())
+        if pattern:
+            for match in re.finditer(pattern, self.text):
+                span = (match.start() + 1, match.end() - 1)
+                if not any(self.used[span[0]:span[1]]):
+                    return span
+        return None
 
     def take(self, span: tuple[int, int]) -> str:
         for i in range(*span):
@@ -291,7 +331,7 @@ STOPWORDS = set(
     "vacinacao vacinas vacina vacinados vacinadas aplicadas aplicada aplicados municipio cidade dados "
     "relatorio grafico total totais numero numeros entre ate desde dentro agora so apenas somente tambem "
     "troca trocar mude mudar coloque colocar deixe deixar ficou fica isso esse essa este esta maes mae "
-    "nasceram nasceu ano anos".split()
+    "nasceram nasceu ano anos contra pelo pela pelos pelas".split()
 )
 
 MONTH_GROUP_PHRASES = ("por mes", "mes a mes", "mensal", "mensalmente", "ao longo do ano", "ao longo dos meses", "evolucao", "tendencia",
@@ -408,6 +448,22 @@ def interpret(payload: dict[str, Any]) -> dict[str, Any]:
     for shortcut in [s for s in base.data.get("atalhos") or [] if not s.get("fraco")]:
         apply_shortcut(shortcut)
 
+    # Uma frase curta não pode roubar o pedaço de uma mais longa de outro tipo: em "por modo de
+    # detecção", "detecção" não é a medida; em "por transmissão oral", "transmissão oral" é o termo.
+    competing = sorted({normalize(p) for p in [*(p for info in base.measures.values() for p in info.get("frases") or []),
+                                                 *(p for p, _d in _group_phrases(base)),
+                                                 *(p for dim in base.dims.values() for t in dim.get("termos") or [] for p in t["frases"])]}, key=len, reverse=True)
+
+    def beaten(span: tuple[int, int], phrase: str) -> bool:
+        own = len(normalize(phrase))
+        for other in competing:
+            if len(other) <= own:
+                return False
+            hit = text.find(other)
+            if hit and hit[0] < span[1] and span[0] < hit[1] and (hit[1] - hit[0]) > (span[1] - span[0]):
+                return True
+        return False
+
     # 2. Medidas (frases mais longas primeiro, entre todas as medidas)
     measure_phrases = sorted(((phrase, m) for m, info in base.measures.items() for phrase in info.get("frases") or []), key=lambda item: -len(item[0]))
     seen_measures: dict[str, int] = {}
@@ -415,9 +471,17 @@ def interpret(payload: dict[str, Any]) -> dict[str, Any]:
         if measure in seen_measures:
             continue
         span = text.find(phrase)
-        if span:
+        if span and not beaten(span, phrase):
             text.take(span); seen_measures[measure] = span[0]
             recognized.append({"trecho": phrase, "tipo": "medida", "texto": f"Medida: {base.measures[measure]['rotulo']}"})
+    # "percentual de doses aplicadas fora", "% com raça/cor válida nas notificações": a contagem é o
+    # assunto ou o denominador do percentual, não uma segunda medida.
+    if any(base.measures[m]["tipo"] != "soma" for m in seen_measures):
+        for measure in [m for m in seen_measures if base.measures[m]["tipo"] == "soma"]:
+            before = text.text[:seen_measures[measure]].rstrip()
+            if re.search(r"(?:percentual de|proporcao de|% de|nas|nos|das|dos|entre as|entre os|sobre|em relacao as|em relacao aos)$", before):
+                seen_measures.pop(measure)
+                recognized[:] = [r for r in recognized if r.get("texto") != f"Medida: {base.measures[measure]['rotulo']}"]
     # As medidas ficam na ordem em que aparecem na frase (no gráfico combinado: barras, depois linha).
     for measure in sorted(seen_measures, key=seen_measures.get):
         if measure not in spec["medidas"]:
@@ -433,24 +497,28 @@ def interpret(payload: dict[str, Any]) -> dict[str, Any]:
 
     # 4. Agrupamentos ("por mês", "por tipo de parto e sexo" ...)
     found_groups: list[str] = []
+    group_pos: dict[str, int] = {}
     for phrase, dim_id in _group_phrases(base):
         if dim_id in found_groups:
             continue
         span = text.find(phrase)
-        if span:
-            text.take(span); found_groups.append(dim_id)
+        if span and not beaten(span, phrase):
+            text.take(span); found_groups.append(dim_id); group_pos[dim_id] = span[0]
             recognized.append({"trecho": phrase, "tipo": "linhas", "texto": f"Agrupar por: {base.dims[dim_id]['rotulo']}"})
     aliases = sorted(((normalize(alias), dim_id) for dim_id, dim in base.dims.items() if dim.get("agrupa") for alias in dim.get("apelidos") or []), key=lambda item: -len(item[0]))
     for alias, dim_id in aliases:
         if dim_id in found_groups:
             continue
         for match in text.regex(rf" e {re.escape(alias)} "):
-            text.take((match.start() + 1, match.end() - 1)); found_groups.append(dim_id)
+            text.take((match.start() + 1, match.end() - 1)); found_groups.append(dim_id); group_pos[dim_id] = match.start()
             recognized.append({"trecho": match.group(0).strip(), "tipo": "linhas", "texto": f"Agrupar também por: {base.dims[dim_id]['rotulo']}"})
             break
     if not any(d == "mes" or base.dims[d].get("temporal") for d in found_groups) and spec["transformacao"] in {"variacao", "acumulado"} and not spec["linhas"]:
         found_groups.insert(0, "mes")
         assumptions.append("Variação e acumulado são calculados mês a mês: agrupei por mês.")
+    # Linhas na ordem da frase, com o tempo (mês, semana) sempre nas linhas: "dengue e zika por mês"
+    # vira uma série por agravo ao longo dos meses, não meses dentro de cada agravo.
+    found_groups.sort(key=lambda d: (not (d == "mes" or base.dims[d].get("tipo") == "mes" or base.dims[d].get("temporal")), group_pos.get(d, 10**6)))
     if found_groups:
         if refine and len(found_groups) == 1 and text.has_word(r"\b(troca|trocar|mude|mudar|agora)\b"):
             spec["linhas"] = found_groups[:1]
@@ -466,6 +534,7 @@ def interpret(payload: dict[str, Any]) -> dict[str, Any]:
     term_list = sorted(((phrase, dim_id, term) for dim_id, dim in base.dims.items() for term in dim.get("termos") or [] for phrase in term["frases"]),
                        key=lambda item: -len(item[0]))
     matched: dict[str, list[dict]] = {}
+    term_spans: list[tuple[tuple[int, int], str, dict]] = []
     for phrase, dim_id, term in term_list:
         if any(term is other for other in matched.get(dim_id, [])):
             continue
@@ -475,10 +544,46 @@ def interpret(payload: dict[str, Any]) -> dict[str, Any]:
         if span:
             text.take(span)
             matched.setdefault(dim_id, []).append(term)
+            term_spans.append((span, dim_id, term))
             label = term.get("rotulo") or ", ".join(base.labels(dim_id, dictionaries).get(v, v) for v in _term_codes(term, dictionaries, base.dims[dim_id]))
             recognized.append({"trecho": phrase, "tipo": "filtro", "texto": f"{base.dims[dim_id]['rotulo']}: {label}"})
             if term.get("nota"):
                 assumptions.append(term["nota"])
+
+    # 5. "percentual de hospitalizados", "% de cura": a categoria citada é o numerador de uma
+    # medida de proporção da base, que passa a ser a medida pedida.
+    if not spec["medidas"]:
+        for span, dim_id, term in term_spans:
+            if not re.search(r"(?:percentual de|percentual|proporcao de|% de|%|taxa de)$", text.text[:span[0]].rstrip()):
+                continue
+            codes = set(_term_codes(term, dictionaries, base.dims[dim_id]))
+            for measure, info in base.measures.items():
+                numerator = info.get("numerador")
+                conditions = numerator if isinstance(numerator, list) else [numerator] if numerator else []
+                if info["tipo"] == "proporcao" and any(c.get("campo") == dim_id and set(c.get("valores") or []) == codes for c in conditions):
+                    spec["medidas"] = [measure]
+                    matched[dim_id] = [t for t in matched.get(dim_id, []) if t is not term]
+                    if not matched[dim_id]:
+                        matched.pop(dim_id)
+                    recognized.append({"trecho": text.text[span[0]:span[1]], "tipo": "medida", "texto": f"Medida: {info['rotulo']}"})
+                    break
+            if spec["medidas"]:
+                break
+
+    # 5a. Duas ou mais categorias da mesma dimensão ("partos cesáreos e normais", "pólio e penta"):
+    # o usuário quer ver cada uma, então a dimensão vira agrupamento (o filtro continua valendo).
+    if not refine:
+        for dim_id, terms in matched.items():
+            if len(terms) < 2 or base.dims[dim_id].get("tipo") in {"mes", "intervalo"} or dim_id in spec["linhas"] + spec["colunas"]:
+                continue
+            if not spec["linhas"]:
+                spec["linhas"] = [dim_id]
+            elif not spec["colunas"]:
+                spec["colunas"] = [dim_id]
+            else:
+                continue
+            found_groups.append(dim_id)
+            assumptions.append(f"Citou mais de uma categoria de {base.dims[dim_id]['rotulo'].lower()}: mostrei cada uma separada.")
 
     # 5b. Atalhos fracos ("como está o pré-natal"): só quando nenhuma medida foi citada
     if not spec["medidas"]:
@@ -518,7 +623,17 @@ def interpret(payload: dict[str, Any]) -> dict[str, Any]:
                         assumptions.append(word["nota"])
                     break
 
-    # 7. Período e município
+    # 7. Ano, período e município
+    for match in text.regex(r" (?:em |de |no ano de |do ano de |ano )?(20\d\d) "):
+        year = int(match.group(1))
+        first = int(base.data.get("primeiro_ano") or 2000)
+        text.take((match.start() + 1, match.end() - 1))
+        if first <= year <= time.localtime().tm_year:
+            spec["recorte"]["ano"] = year
+            recognized.append({"trecho": match.group(0).strip(), "tipo": "recorte", "texto": f"Ano: {year}"})
+        else:
+            assumptions.append(f"A base {base.data['nome_curto']} vai de {first} a {time.localtime().tm_year}: mantive {spec['recorte']['ano']}.")
+        break
     months, period_found = _month_spans(text)
     recognized.extend(period_found)
     if months:
@@ -583,6 +698,12 @@ def interpret(payload: dict[str, Any]) -> dict[str, Any]:
     if visual_hit:
         text.take(text.find(visual_hit[1])); spec["visual"]["tipo"] = visual_hit[0]
         recognized.append({"trecho": visual_hit[1], "tipo": "visual", "texto": f"Visual: {VISUALS[visual_hit[0]]}"})
+    if spec["visual"]["tipo"] == "mapa" and spec["linhas"] != ["municipio"]:
+        # O mapa é sempre por município: pedir o mapa já diz isso.
+        spec["linhas"], spec["colunas"] = ["municipio"], []
+        if not spec["recorte"].get("comparar") and base.data.get("uf_inteira"):
+            spec["recorte"]["comparar"] = "uf"
+            recognized.append({"trecho": visual_hit[1], "tipo": "recorte", "texto": "Todos os municípios da UF"})
     for match in text.regex(r" (?:top|as|os|maiores|principais|primeiras|primeiros) (\d{1,2}) "):
         spec["visual"]["limite"] = int(match.group(1)); spec["visual"]["ordenar"] = "desc"
         text.take((match.start() + 1, match.end() - 1))
@@ -809,6 +930,14 @@ def validate(spec: Any) -> tuple[dict[str, Any], list[str]]:
         kind = "indicador"
     if kind == "rosca" and (cols or transform in {"variacao"}):
         kind = "barras"
+    multi = [d for d in rows + cols if base.dims[d].get("derivada") == "lista"]
+    if multi and (kind in {"rosca", "barras_100"} or transform == "pct_total"):
+        # Uma ficha pode marcar várias categorias: partes de um todo enganariam.
+        notes.append(f"Em {base.dims[multi[0]]['rotulo'].lower()} uma notificação pode ter mais de uma marcação, então as partes não somam o total; mostrei barras com a contagem de cada uma.")
+        kind = "barras_horizontais" if kind in {"rosca", "barras_100"} else kind
+        if transform == "pct_total":
+            transform = ""
+            normalized["transformacao"] = ""
     if kind in {"barras_empilhadas", "barras_100"} and not cols:
         notes.append("Barras empilhadas precisam de colunas (as partes de cada barra); mostrei barras simples.")
         kind = "barras"
@@ -1385,7 +1514,7 @@ def _compute(base: Base, spec: dict[str, Any], ctx: dict[str, Any], notes: list[
                 components[m] = comp
         else:
             # Com dimensão derivada de várias categorias (vacina do indicador) a soma das linhas conta uma dose mais de uma vez.
-            multi = any(str(base.dims[d].get("derivada", "")).startswith("plugin:") for d in (rows_dim, cols_dim) if d)
+            multi = any(base.is_multi(d) for d in (rows_dim, cols_dim) if d)
             grand[m] = None if multi and info["tipo"] == "soma" and rows_dim else from_buckets(m, all_buckets)
             if not rows_dim and not cols_dim:
                 bucket = groups.get(("", ""), {})
