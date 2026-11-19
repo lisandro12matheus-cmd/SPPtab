@@ -1,0 +1,974 @@
+{
+  "id": "srag-sivep",
+  "versao": 1,
+  "nome": "SIVEP-Gripe · Síndrome respiratória aguda grave (SRAG)",
+  "nome_curto": "SIVEP · SRAG",
+  "categoria": "Vigilância",
+  "fonte": "SIVEP-Gripe (banco anual de SRAG do portal de dados abertos do Ministério da Saúde)",
+  "descricao": "Casos de SRAG de moradores do município, por semana epidemiológica e mês de início dos sintomas, agente (influenza, covid-19, VSR…), UTI, evolução, vacinação, gestação, fator de risco, suporte ventilatório, sexo, idade e raça/cor.",
+  "carregador": "srag",
+  "primeiro_ano": 2019,
+  "uf_inteira": true,
+  "unidade_contagem": "casos de SRAG",
+  "cor": "#2a6f97",
+  "campos": [
+    "mes",
+    "semana",
+    "agente",
+    "faixa_etaria",
+    "sexo",
+    "racacor",
+    "uti",
+    "evolucao",
+    "hospitalizado",
+    "vacina_gripe",
+    "vacina_covid",
+    "gestante",
+    "fator_risco",
+    "suporte"
+  ],
+  "notas": [
+    "Fonte: SIVEP-Gripe, banco anual de SRAG do portal de dados abertos do Ministério da Saúde ({ano}), por município de residência e semana/mês de início dos sintomas. O banco do ano corrente é atualizado toda semana e os números recentes sobem com as digitações atrasadas.",
+    "Agente pela classificação final: influenza (1), outro vírus respiratório (2, com VSR separado quando o PCR ou o antígeno deram positivo), outro agente (3), não especificada (4), covid-19 (5) e em investigação (sem classificação). Mesmas regras do relatório pronto de SRAG."
+  ],
+  "palavras_neutras": [
+    "casos",
+    "notificados",
+    "notificadas",
+    "pessoas",
+    "fichas",
+    "srag",
+    "sindrome respiratoria aguda grave",
+    "sindrome respiratoria",
+    "notificacoes de srag"
+  ],
+  "dimensoes": {
+    "mes": {
+      "rotulo": "Mês de início dos sintomas",
+      "agrupa": true,
+      "tipo": "mes",
+      "apelidos": [
+        "mes"
+      ]
+    },
+    "semana": {
+      "rotulo": "Semana epidemiológica",
+      "agrupa": true,
+      "temporal": true,
+      "apelidos": [
+        "semana",
+        "se"
+      ],
+      "valores": {
+        "1": "SE 1",
+        "2": "SE 2",
+        "3": "SE 3",
+        "4": "SE 4",
+        "5": "SE 5",
+        "6": "SE 6",
+        "7": "SE 7",
+        "8": "SE 8",
+        "9": "SE 9",
+        "10": "SE 10",
+        "11": "SE 11",
+        "12": "SE 12",
+        "13": "SE 13",
+        "14": "SE 14",
+        "15": "SE 15",
+        "16": "SE 16",
+        "17": "SE 17",
+        "18": "SE 18",
+        "19": "SE 19",
+        "20": "SE 20",
+        "21": "SE 21",
+        "22": "SE 22",
+        "23": "SE 23",
+        "24": "SE 24",
+        "25": "SE 25",
+        "26": "SE 26",
+        "27": "SE 27",
+        "28": "SE 28",
+        "29": "SE 29",
+        "30": "SE 30",
+        "31": "SE 31",
+        "32": "SE 32",
+        "33": "SE 33",
+        "34": "SE 34",
+        "35": "SE 35",
+        "36": "SE 36",
+        "37": "SE 37",
+        "38": "SE 38",
+        "39": "SE 39",
+        "40": "SE 40",
+        "41": "SE 41",
+        "42": "SE 42",
+        "43": "SE 43",
+        "44": "SE 44",
+        "45": "SE 45",
+        "46": "SE 46",
+        "47": "SE 47",
+        "48": "SE 48",
+        "49": "SE 49",
+        "50": "SE 50",
+        "51": "SE 51",
+        "52": "SE 52",
+        "53": "SE 53"
+      },
+      "frases_agrupar": [
+        "por semana epidemiologica",
+        "por semana",
+        "semana a semana",
+        "semanal",
+        "por se",
+        "curva epidemica",
+        "curva epidemiologica"
+      ]
+    },
+    "agente": {
+      "rotulo": "Agente (classificação final)",
+      "agrupa": true,
+      "valores": {
+        "influenza": "Influenza",
+        "covid": "Covid-19",
+        "vsr": "Vírus sincicial respiratório (VSR)",
+        "outro_virus": "Outro vírus respiratório",
+        "outro_agente": "Outro agente etiológico",
+        "nao_especificada": "SRAG não especificada",
+        "investigacao": "Em investigação"
+      },
+      "apelidos": [
+        "agente",
+        "virus",
+        "etiologia",
+        "classificacao"
+      ],
+      "frases_agrupar": [
+        "por agente",
+        "por virus",
+        "por etiologia",
+        "por classificacao final",
+        "influenza covid e vsr"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "influenza",
+            "gripe"
+          ],
+          "valores": [
+            "influenza"
+          ],
+          "rotulo": "Influenza"
+        },
+        {
+          "frases": [
+            "covid",
+            "covid-19",
+            "coronavirus",
+            "sars-cov-2"
+          ],
+          "valores": [
+            "covid"
+          ],
+          "rotulo": "Covid-19"
+        },
+        {
+          "frases": [
+            "vsr",
+            "virus sincicial respiratorio",
+            "sincicial"
+          ],
+          "valores": [
+            "vsr"
+          ],
+          "rotulo": "VSR"
+        },
+        {
+          "frases": [
+            "agente identificado",
+            "com agente definido"
+          ],
+          "valores": [
+            "influenza",
+            "covid",
+            "vsr",
+            "outro_virus",
+            "outro_agente"
+          ],
+          "rotulo": "Com agente identificado"
+        }
+      ],
+      "cores": {
+        "influenza": "#2f78dc",
+        "covid": "#a8431e",
+        "vsr": "#14a391",
+        "outro_virus": "#7753a6",
+        "outro_agente": "#e08a2c",
+        "nao_especificada": "#a3adb5",
+        "investigacao": "#d9dee3"
+      }
+    },
+    "faixa_etaria": {
+      "rotulo": "Faixa etária",
+      "agrupa": true,
+      "sequencial": true,
+      "apelidos": [
+        "faixa etaria",
+        "idade"
+      ],
+      "valores": {
+        "lt1": "Menor de 1 ano",
+        "a1_4": "1 a 4 anos",
+        "a5_9": "5 a 9 anos",
+        "a10_19": "10 a 19 anos",
+        "a20_39": "20 a 39 anos",
+        "a40_59": "40 a 59 anos",
+        "a60_69": "60 a 69 anos",
+        "a70_79": "70 a 79 anos",
+        "a80": "80 anos ou mais",
+        "ign": "Ignorada"
+      },
+      "frases_agrupar": [
+        "por faixa etaria",
+        "por idade",
+        "faixas etarias"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "criancas",
+            "menores de 10 anos"
+          ],
+          "valores": [
+            "lt1",
+            "a1_4",
+            "a5_9"
+          ],
+          "rotulo": "Crianças (0 a 9 anos)",
+          "nota": "Crianças = 0 a 9 anos."
+        },
+        {
+          "frases": [
+            "menores de 1 ano",
+            "bebes",
+            "lactentes"
+          ],
+          "valores": [
+            "lt1"
+          ],
+          "rotulo": "Menores de 1 ano"
+        },
+        {
+          "frases": [
+            "menores de 5 anos"
+          ],
+          "valores": [
+            "lt1",
+            "a1_4"
+          ],
+          "rotulo": "Menores de 5 anos"
+        },
+        {
+          "frases": [
+            "adolescentes"
+          ],
+          "valores": [
+            "a10_19"
+          ],
+          "rotulo": "10 a 19 anos"
+        },
+        {
+          "frases": [
+            "idosos",
+            "60 anos ou mais",
+            "terceira idade"
+          ],
+          "valores": [
+            "a60_69",
+            "a70_79",
+            "a80"
+          ],
+          "rotulo": "60 anos ou mais",
+          "nota": "Idosos = 60 anos ou mais (Estatuto da Pessoa Idosa)."
+        },
+        {
+          "frases": [
+            "80 anos ou mais",
+            "muito idosos"
+          ],
+          "valores": [
+            "a80"
+          ],
+          "rotulo": "80 anos ou mais"
+        }
+      ]
+    },
+    "sexo": {
+      "rotulo": "Sexo",
+      "agrupa": true,
+      "valores": {
+        "1": "Masculino",
+        "2": "Feminino",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "sexo"
+      ],
+      "frases_agrupar": [
+        "por sexo",
+        "homens e mulheres"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "homens",
+            "masculino",
+            "meninos"
+          ],
+          "valores": [
+            "1"
+          ]
+        },
+        {
+          "frases": [
+            "mulheres",
+            "feminino",
+            "meninas"
+          ],
+          "valores": [
+            "2"
+          ]
+        }
+      ],
+      "cores": {
+        "1": "#2f78dc",
+        "2": "#c2477a",
+        "9": "#a3adb5"
+      }
+    },
+    "racacor": {
+      "rotulo": "Raça/cor",
+      "agrupa": true,
+      "valores": {
+        "1": "Branca",
+        "2": "Preta",
+        "3": "Amarela",
+        "4": "Parda",
+        "5": "Indígena",
+        "9": "Ignorada"
+      },
+      "apelidos": [
+        "raca",
+        "cor"
+      ],
+      "frases_agrupar": [
+        "por raca/cor",
+        "por raca cor",
+        "por raca",
+        "por cor"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "indigenas",
+            "indigena"
+          ],
+          "valores": [
+            "5"
+          ]
+        },
+        {
+          "frases": [
+            "negros",
+            "negras",
+            "populacao negra"
+          ],
+          "valores": [
+            "2",
+            "4"
+          ],
+          "rotulo": "Pretos e pardos"
+        }
+      ]
+    },
+    "uti": {
+      "rotulo": "Internação em UTI",
+      "agrupa": true,
+      "valores": {
+        "1": "Sim",
+        "2": "Não",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "uti"
+      ],
+      "frases_agrupar": [
+        "por uti"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "em uti",
+            "na uti",
+            "internados em uti",
+            "passaram por uti"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Internados em UTI"
+        }
+      ],
+      "cores": {
+        "1": "#a8431e",
+        "2": "#14a391",
+        "9": "#a3adb5"
+      }
+    },
+    "evolucao": {
+      "rotulo": "Evolução",
+      "agrupa": true,
+      "valores": {
+        "1": "Cura",
+        "2": "Óbito por SRAG",
+        "3": "Óbito por outras causas",
+        "9": "Ignorada / em aberto"
+      },
+      "apelidos": [
+        "evolucao",
+        "desfecho"
+      ],
+      "frases_agrupar": [
+        "por evolucao",
+        "por desfecho"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "curados",
+            "cura"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Cura"
+        }
+      ],
+      "cores": {
+        "1": "#14a391",
+        "2": "#a8431e",
+        "3": "#5b6b8c",
+        "9": "#d9dee3"
+      }
+    },
+    "hospitalizado": {
+      "rotulo": "Hospitalizado",
+      "agrupa": true,
+      "valores": {
+        "1": "Sim",
+        "2": "Não",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "hospitalizacao",
+        "internacao"
+      ],
+      "frases_agrupar": [
+        "por hospitalizacao"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "hospitalizados",
+            "internados"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Hospitalizados"
+        }
+      ],
+      "cores": {
+        "1": "#a8431e",
+        "2": "#14a391",
+        "9": "#a3adb5"
+      }
+    },
+    "vacina_gripe": {
+      "rotulo": "Vacinado contra a gripe",
+      "agrupa": true,
+      "valores": {
+        "1": "Sim",
+        "2": "Não",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "vacina da gripe",
+        "vacina contra gripe"
+      ],
+      "frases_agrupar": [
+        "por vacina da gripe",
+        "por vacinacao contra gripe"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "vacinados contra a gripe",
+            "vacinados contra gripe",
+            "com vacina da gripe"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Vacinados contra a gripe"
+        }
+      ],
+      "cores": {
+        "1": "#a8431e",
+        "2": "#14a391",
+        "9": "#a3adb5"
+      }
+    },
+    "vacina_covid": {
+      "rotulo": "Vacinado contra a covid-19",
+      "agrupa": true,
+      "valores": {
+        "1": "Sim",
+        "2": "Não",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "vacina da covid",
+        "vacina contra covid"
+      ],
+      "frases_agrupar": [
+        "por vacina da covid",
+        "por vacinacao contra covid"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "vacinados contra a covid",
+            "vacinados contra covid",
+            "com vacina da covid"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Vacinados contra a covid-19"
+        }
+      ],
+      "cores": {
+        "1": "#a8431e",
+        "2": "#14a391",
+        "9": "#a3adb5"
+      }
+    },
+    "gestante": {
+      "rotulo": "Gestante",
+      "agrupa": true,
+      "valores": {
+        "1": "Gestante",
+        "0": "Não gestante / não se aplica",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "gestante"
+      ],
+      "frases_agrupar": [
+        "por gestante"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "gestantes",
+            "gravidas"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Gestantes"
+        }
+      ],
+      "cores": {
+        "1": "#c2477a",
+        "0": "#9fb1c4",
+        "9": "#d9dee3"
+      }
+    },
+    "fator_risco": {
+      "rotulo": "Fator de risco / comorbidade",
+      "agrupa": true,
+      "valores": {
+        "1": "Com fator de risco",
+        "2": "Sem fator de risco",
+        "9": "Não informado"
+      },
+      "apelidos": [
+        "fator de risco",
+        "comorbidade"
+      ],
+      "frases_agrupar": [
+        "por fator de risco",
+        "por comorbidade"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "com comorbidade",
+            "com comorbidades",
+            "com fator de risco"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Com fator de risco"
+        }
+      ],
+      "cores": {
+        "1": "#a8431e",
+        "2": "#14a391",
+        "9": "#d9dee3"
+      }
+    },
+    "suporte": {
+      "rotulo": "Suporte ventilatório",
+      "agrupa": true,
+      "valores": {
+        "1": "Invasivo",
+        "2": "Não invasivo",
+        "3": "Não usou",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "suporte ventilatorio",
+        "ventilacao"
+      ],
+      "frases_agrupar": [
+        "por suporte ventilatorio",
+        "por ventilacao"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "intubados",
+            "ventilacao invasiva",
+            "ventilacao mecanica"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Ventilação invasiva"
+        }
+      ],
+      "cores": {
+        "1": "#a8431e",
+        "2": "#e08a2c",
+        "3": "#14a391",
+        "9": "#d9dee3"
+      }
+    }
+  },
+  "medidas": {
+    "casos": {
+      "rotulo": "Casos de SRAG",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "casos de srag",
+        "casos",
+        "notificacoes",
+        "quantos casos",
+        "registros"
+      ],
+      "padrao": true
+    },
+    "obitos": {
+      "rotulo": "Óbitos por SRAG",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "obitos por srag",
+        "obitos",
+        "mortes"
+      ],
+      "onde": [
+        {
+          "campo": "evolucao",
+          "valores": [
+            "2"
+          ]
+        }
+      ]
+    },
+    "casos_uti": {
+      "rotulo": "Casos em UTI",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "casos em uti",
+        "internacoes em uti"
+      ],
+      "onde": [
+        {
+          "campo": "uti",
+          "valores": [
+            "1"
+          ]
+        }
+      ]
+    },
+    "letalidade": {
+      "rotulo": "Letalidade entre os encerrados (%)",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 1,
+      "numerador": {
+        "campo": "evolucao",
+        "valores": [
+          "2"
+        ]
+      },
+      "denominador": [
+        {
+          "campo": "evolucao",
+          "valores": [
+            "1",
+            "2",
+            "3"
+          ]
+        }
+      ],
+      "rotulo_num": "óbitos por SRAG",
+      "rotulo_den": "casos encerrados",
+      "frases": [
+        "letalidade",
+        "taxa de letalidade"
+      ]
+    },
+    "pct_uti": {
+      "rotulo": "% em UTI",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 1,
+      "numerador": {
+        "campo": "uti",
+        "valores": [
+          "1"
+        ]
+      },
+      "exclui": {
+        "campo": "uti",
+        "valores": [
+          "9"
+        ]
+      },
+      "rotulo_num": "em UTI",
+      "rotulo_den": "com a informação",
+      "frases": [
+        "% em uti",
+        "percentual em uti",
+        "proporcao em uti"
+      ]
+    },
+    "pct_vacinados_gripe": {
+      "rotulo": "% vacinados contra a gripe",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 1,
+      "numerador": {
+        "campo": "vacina_gripe",
+        "valores": [
+          "1"
+        ]
+      },
+      "exclui": {
+        "campo": "vacina_gripe",
+        "valores": [
+          "9"
+        ]
+      },
+      "rotulo_num": "vacinados",
+      "rotulo_den": "com a informação",
+      "frases": [
+        "% vacinados contra a gripe",
+        "percentual vacinado contra gripe"
+      ]
+    },
+    "incidencia": {
+      "rotulo": "Incidência de SRAG (por 100 mil hab.)",
+      "tipo": "taxa_populacao",
+      "fator": 100000,
+      "casas": 1,
+      "frases": [
+        "incidencia",
+        "taxa de incidencia",
+        "por 100 mil habitantes"
+      ],
+      "rotulo_num": "casos de SRAG",
+      "nota": "Incidência = casos ÷ população residente × 100 mil, no período escolhido (não é anualizada)."
+    }
+  },
+  "sugestoes": [
+    "casos de SRAG por semana e agente",
+    "óbitos por SRAG por faixa etária",
+    "covid-19 e influenza por mês",
+    "% em UTI por agente",
+    "incidência de SRAG por município no mapa",
+    "SRAG em idosos vacinados contra a gripe"
+  ],
+  "modelos": [
+    {
+      "id": "srag",
+      "nome": "SRAG · situação no município",
+      "descricao": "Casos, óbitos, UTI e letalidade, curva por semana e agente, faixa etária e vacinação.",
+      "blocos": [
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "casos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "obitos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "pct_uti"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "letalidade"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [
+            "semana"
+          ],
+          "colunas": [
+            "agente"
+          ],
+          "medidas": [
+            "casos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras_empilhadas"
+          },
+          "largura": 12
+        },
+        {
+          "linhas": [
+            "faixa_etaria"
+          ],
+          "colunas": [
+            "agente"
+          ],
+          "medidas": [
+            "casos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras_empilhadas"
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "agente"
+          ],
+          "colunas": [],
+          "medidas": [
+            "casos",
+            "obitos",
+            "pct_uti",
+            "letalidade"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "tabela"
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "vacina_gripe"
+          ],
+          "colunas": [],
+          "medidas": [
+            "casos"
+          ],
+          "filtros": [
+            {
+              "campo": "faixa_etaria",
+              "valores": [
+                "a60_69",
+                "a70_79",
+                "a80"
+              ],
+              "rotulo": "60 anos ou mais"
+            }
+          ],
+          "visual": {
+            "tipo": "rosca"
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "mes"
+          ],
+          "colunas": [],
+          "medidas": [
+            "casos",
+            "letalidade"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "combinado"
+          },
+          "largura": 6
+        }
+      ]
+    }
+  ]
+}

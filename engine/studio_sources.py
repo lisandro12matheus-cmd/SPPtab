@@ -21,6 +21,7 @@ import shutil
 import time
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -844,3 +845,490 @@ class SinanDbcSource(SinascSource):
             notes.insert(0, "O DATASUS não entregou agora " + ", ".join(failed) + ": casos de " + str(recorte["ano"]) + " notificados no ano seguinte ficaram de fora. Tente de novo mais tarde.")
         present = sorted({f[0] for f in facts})
         return {"facts": facts, "dictionaries": {}, "published": present or list(recorte["meses"]), "missing": [], "incomplete": set()}
+
+
+# ---------------------------------------------------------------------------
+# Cubos anuais por UF a partir de CSV oficiais grandes (SIM e SIVEP-Gripe)
+# ---------------------------------------------------------------------------
+
+class AnnualCubeSource(SinascSource):
+    """Lê o arquivo anual uma vez (em fluxo), soma por município de residência e guarda um cubo
+    por UF. Cada fonte só diz como baixar o arquivo e que chave tirar de cada registro."""
+
+    folder = "anual"
+    fmt = 1
+    label = "Arquivo anual"
+    lifetime_current = 24 * 3600
+
+    def rows(self, year: int, progress=None):  # pragma: no cover - definido em cada fonte
+        raise NotImplementedError
+
+    def _ready_folder(self, year: int) -> Path | None:
+        folders = [f for f in (STUDIO_CACHE / self.folder).glob(f"{year}-*-f{self.fmt}") if (f / "pronto.json").is_file()]
+        return max(folders, key=lambda f: f.stat().st_mtime) if folders else None
+
+    def _build(self, year: int, progress=None) -> tuple[Path, str]:
+        lifetime = self.lifetime_current if year == time.localtime().tm_year else 30 * 86400
+        ready = self._ready_folder(year)
+        if ready and time.time() - (ready / "pronto.json").stat().st_mtime < lifetime:
+            return ready, json.loads((ready / "pronto.json").read_text(encoding="utf-8")).get("atualizado", "")
+        root = STUDIO_CACHE / self.folder
+        root.mkdir(parents=True, exist_ok=True)
+        with tb.interprocess_lock(root / f"{year}.lock"):
+            ready = self._ready_folder(year)
+            if ready and time.time() - (ready / "pronto.json").stat().st_mtime < lifetime:
+                return ready, json.loads((ready / "pronto.json").read_text(encoding="utf-8")).get("atualizado", "")
+            folder = root / f"{year}-{int(time.time())}-f{self.fmt}"
+            folder.mkdir(parents=True, exist_ok=True)
+            by_uf: dict[str, dict[str, dict[tuple, int]]] = {}
+            self.updated_at = ""
+            read = 0
+            for town, key in self.rows(year, progress):
+                read += 1
+                uf = UF_BY_CODE.get(town[:2])
+                if not uf:
+                    continue
+                bucket = by_uf.setdefault(uf, {}).setdefault(town, {})
+                bucket[key] = bucket.get(key, 0) + 1
+            if progress: progress(f"Salvando o {self.label} organizado por município neste computador")
+            for uf in tb.PREDEFINED_UF_CODES:
+                payload = {"formato": self.fmt, "ano": year, "uf": uf,
+                           "municipios": {mun: [[*key, count] for key, count in rows.items()] for mun, rows in by_uf.get(uf, {}).items()}}
+                temporary = folder / f"{uf}.tmp"
+                with gzip.open(temporary, "wt", encoding="utf-8") as output:
+                    json.dump(payload, output, ensure_ascii=True, separators=(",", ":"))
+                temporary.replace(folder / f"{uf}.json.gz")
+            updated = self.updated_at
+            (folder / "pronto.json").write_text(json.dumps({"lidos": read, "atualizado": updated, "montado_em": time.time()}), encoding="utf-8")
+        for old in root.glob(f"{year}-*"):
+            if old != folder and old.is_dir():
+                shutil.rmtree(old, ignore_errors=True)
+        return folder, updated
+
+    def load(self, recorte: dict[str, Any], spec: dict[str, Any], base, notes: list[str], progress=None, municipalities: list[str] | None = None) -> dict[str, Any]:
+        municipalities = municipalities or [recorte["municipio"]]
+        if progress: progress(f"Lendo o {self.label} {recorte['ano']} de {len(municipalities)} município(s)")
+        folder, updated_at = self._build(recorte["ano"], progress)
+        with gzip.open(folder / f"{recorte['uf']}.json.gz", "rt", encoding="utf-8") as stream:
+            cube = json.load(stream)["municipios"]
+        wanted = set(recorte["meses"])
+        facts = [tuple([int(row[0]), *[str(v) for v in row[1:-1]], code, int(row[-1])]) for code in municipalities for row in cube.get(code, []) if int(row[0]) in wanted]
+        present = sorted({fact[0] for fact in facts})
+        if updated_at:
+            notes.append(f"{self.label} atualizado em {updated_at}.")
+        return {"facts": facts, "dictionaries": self.dictionaries(recorte), "published": present or list(recorte["meses"]), "missing": [], "incomplete": set()}
+
+
+SIM_AGE_BANDS = (("lt1", 0, 0), ("a1_4", 1, 4), ("a5_9", 5, 9), ("a10_19", 10, 19), ("a20_39", 20, 39), ("a40_59", 40, 59),
+                 ("a60_69", 60, 69), ("a70_79", 70, 79), ("a80", 80, 200))
+
+
+def _sim_age(raw: str) -> str:
+    """IDADE do SIM: 1º dígito é a unidade (0 minuto, 1 hora, 2 dia, 3 mês, 4 ano, 5 = 100 anos ou mais)."""
+    value = re.sub(r"\D", "", raw or "")
+    if len(value) != 3:
+        return "ign"
+    unit, amount = value[0], int(value[1:])
+    if unit in "0123":
+        return "lt1"
+    if unit == "5":
+        return "a80"
+    if unit != "4":
+        return "ign"
+    return next((key for key, low, high in SIM_AGE_BANDS if low <= amount <= high), "ign")
+
+
+def _cid_chapter(cause: str) -> str:
+    for index, (start, end, _label) in enumerate(tb.SIM_CID_CHAPTERS, 1):
+        if start <= cause <= end:
+            return f"c{index:02d}"
+    return "ni"
+
+
+class SimSource(AnnualCubeSource):
+    """SIM: óbitos não fetais (CSV anual "Mortalidade Geral" do Ministério da Saúde), por residência."""
+
+    folder = "sim"
+    fmt = 1
+    label = "SIM (Mortalidade Geral)"
+
+    def dictionaries(self, recorte: dict[str, Any]) -> dict[str, Any]:
+        names = tb._sim_cid_names()
+        out = {code: f"{code} · {name}" for code, name in names.items()}
+        out["NI"] = "Causa não informada"
+        return {"cid": out}
+
+    def rows(self, year: int, progress=None):
+        if progress: progress(f"Baixando o arquivo anual do SIM {year} (só na primeira vez)")
+        archive, updated_at = tb._sinan_dengue_archive(year, "sim-mortalidade", (lambda _p, stage: progress(stage)) if progress else None)
+        self.updated_at = updated_at
+        try:
+            with zipfile.ZipFile(archive) as bundle:
+                member = next(item for item in bundle.infolist() if item.filename.replace("\\", "/").rsplit("/", 1)[-1].casefold() == f"mortalidade_geral_{year}.csv")
+                with bundle.open(member) as binary, io.TextIOWrapper(binary, encoding="latin1", newline="") as stream:
+                    reader = csv.reader(stream, delimiter=";")
+                    fields = {name.lstrip("﻿").strip().upper(): i for i, name in enumerate(next(reader))}
+                    need = ["TIPOBITO", "DTOBITO", "CODMUNRES", "CODMUNOCOR", "CAUSABAS", "CIRCOBITO", "IDADE", "SEXO", "RACACOR",
+                            "ESC2010", "ESTCIV", "LOCOCOR", "ASSISTMED", "NECROPSIA"]
+                    missing = [n for n in need if n not in fields]
+                    if missing:
+                        raise ValueError("O CSV do SIM não tem as colunas " + ", ".join(missing) + ".")
+                    idx = [fields[n] for n in need]
+                    width = max(idx)
+                    for number, row in enumerate(reader, 1):
+                        if progress and number % 200000 == 0:
+                            progress(f"Organizando o SIM {year} por município · {number:,} óbitos lidos (só na primeira vez)".replace(",", "."))
+                        if len(row) <= width:
+                            continue
+                        (kind, raw_date, res, occ, cause, circ, age, sex, race, esc, civil, place, assist, necro) = (row[i] for i in idx)
+                        if kind.strip() != "2":
+                            continue
+                        died = tb._public_health_date(raw_date)
+                        res = re.sub(r"\D", "", res)[:6]
+                        if died is None or died.year != year or len(res) != 6 or res in {"000000", "999999"}:
+                            continue
+                        cause = re.sub(r"[^A-Z0-9]", "", cause.upper())[:3] or "NI"
+                        sex = {"M": "1", "F": "2"}.get(sex.strip().upper(), sex.strip())
+                        key = (died.month, _cid_chapter(cause) if cause != "NI" else "ni", cause, _code(circ, "1 2 3 4"),
+                               _sim_age(age), _code(sex, "1 2"), _code(race, "1 2 3 4 5"), _code(esc, "0 1 2 3 4 5"),
+                               _code(civil, "1 2 3 4 5"), _code(place, "1 2 3 4 5 6"), _code(assist, "1 2"), _code(necro, "1 2"),
+                               "0" if re.sub(r"\D", "", occ)[:6] == res else "1")
+                        yield res, key
+        finally:
+            archive.unlink(missing_ok=True)
+
+
+class SragSource(AnnualCubeSource):
+    """SIVEP-Gripe: casos de síndrome respiratória aguda grave hospitalizados ou óbitos, por residência."""
+
+    folder = "srag"
+    fmt = 1
+    label = "SIVEP-Gripe (SRAG)"
+    lifetime_current = 24 * 3600
+
+    def rows(self, year: int, progress=None):
+        import urllib.request
+        if progress: progress("Localizando o arquivo anual de SRAG no portal de dados abertos")
+        request = urllib.request.Request("https://dadosabertos.saude.gov.br/dataset/srag-2019-a-2026", headers={"User-Agent": "TabulaSUS/1.0", "Accept": "text/html"})
+        with tb.open_verified_https(request, "dadosabertos.saude.gov.br", 35) as response:
+            catalog = response.read(8 * 1024 * 1024 + 1).decode("utf-8", "replace")
+        pattern = rf"https://s3\.sa-east-1\.amazonaws\.com/ckan\.saude\.gov\.br/SRAG/{year}/INFLUD{year % 100:02d}-(\d{{2}})-(\d{{2}})-(\d{{4}})\.csv"
+        links = {m.group(0): (int(m.group(3)), int(m.group(2)), int(m.group(1))) for m in re.finditer(pattern, catalog, flags=re.I)}
+        if not links:
+            raise ValueError(f"O portal ainda não oferece o arquivo de SRAG de {year}.")
+        url = max(links, key=links.get)
+        y, m, d = links[url]
+        self.updated_at = f"{y}-{m:02d}-{d:02d}"
+        if progress: progress(f"Lendo o arquivo anual de SRAG {year} (só na primeira vez do dia; pode levar alguns minutos)")
+        request = urllib.request.Request(url, headers={"User-Agent": "TabulaSUS/1.0", "Accept": "text/csv"})
+        with tb.open_verified_https(request, tb.SINAN_DENGUE_ARCHIVE_HOST, 120) as response:
+            size = int(response.headers.get("Content-Length") or 0)
+            if not 0 < size <= 900 * 1024 * 1024:
+                raise ValueError("O tamanho do arquivo oficial de SRAG não está dentro do limite seguro.")
+            with io.TextIOWrapper(response, encoding="utf-8-sig", errors="replace", newline="") as stream:
+                reader = csv.reader(stream, delimiter=";")
+                fields = {name.strip().strip('"'): i for i, name in enumerate(next(reader, []))}
+                need = ["DT_SIN_PRI", "SEM_PRI", "CO_MUN_RES", "CLASSI_FIN", "PCR_VSR", "AN_VSR", "UTI", "EVOLUCAO", "TP_IDADE", "NU_IDADE_N",
+                        "CS_SEXO", "CS_RACA", "HOSPITAL", "VACINA", "VACINA_COV", "CS_GESTANT", "FATOR_RISC", "SUPORT_VEN"]
+                missing = [n for n in need if n not in fields]
+                if missing:
+                    raise ValueError("O arquivo de SRAG não tem as colunas " + ", ".join(missing) + ".")
+                idx = [fields[n] for n in need]
+                width = max(idx)
+                for number, row in enumerate(reader, 1):
+                    if progress and number % 50000 == 0:
+                        progress(f"Organizando a SRAG {year} por município · {number:,} notificações lidas (só na primeira vez)".replace(",", "."))
+                    if len(row) <= width:
+                        continue
+                    (onset_raw, week_raw, res, classi, pcr_vsr, an_vsr, icu, evol, age_unit, age, sex, race, hosp, flu_vac, covid_vac,
+                     pregnant, risk, vent) = (row[i].strip() for i in idx)
+                    res = re.sub(r"\D", "", res)[:6]
+                    try:
+                        onset = date.fromisoformat(onset_raw[:10])
+                    except ValueError:
+                        continue
+                    if onset.year != year or len(res) != 6 or not week_raw.isdigit() or not 1 <= int(week_raw) <= 53:
+                        continue
+                    if classi == "1": agent = "influenza"
+                    elif classi == "5": agent = "covid"
+                    elif classi == "2": agent = "vsr" if pcr_vsr == "1" or an_vsr == "1" else "outro_virus"
+                    elif classi == "3": agent = "outro_agente"
+                    elif classi == "4": agent = "nao_especificada"
+                    else: agent = "investigacao"
+                    if age_unit in {"1", "2"} or (age_unit == "3" and age.isdigit() and int(age) < 1):
+                        band = "lt1"
+                    elif age_unit == "3" and age.isdigit():
+                        years = int(age)
+                        band = next((k for k, lo, hi in (("a1_4", 1, 4), ("a5_9", 5, 9), ("a10_19", 10, 19), ("a20_39", 20, 39), ("a40_59", 40, 59),
+                                                         ("a60_69", 60, 69), ("a70_79", 70, 79), ("a80", 80, 200)) if lo <= years <= hi), "ign")
+                    else:
+                        band = "ign"
+                    key = (onset.month, str(int(week_raw)), agent, band, {"M": "1", "F": "2"}.get(sex.upper(), "9"), _code(race, "1 2 3 4 5"),
+                           _code(icu, "1 2"), _code(evol, "1 2 3"), _code(hosp, "1 2"), _code(flu_vac, "1 2"), _code(covid_vac, "1 2"),
+                           "1" if pregnant in {"1", "2", "3", "4"} else ("0" if pregnant in {"5", "6"} else "9"),
+                           "1" if risk in {"1", "S"} else ("2" if risk in {"2", "N"} else "9"), _code(vent, "1 2 3"))
+                    yield res, key
+
+
+SOURCES["sim"] = SimSource()
+SOURCES["srag"] = SragSource()
+
+
+# ---------------------------------------------------------------------------
+# SIH · AIH reduzida (RD), por município de residência, um cubo por UF e competência
+# ---------------------------------------------------------------------------
+
+SIH_FORMAT = 1
+SIH_FIELDS = ["MUNIC_RES", "MUNIC_MOV", "DIAG_PRINC", "PROC_REA", "SEXO", "IDADE", "COD_IDADE", "RACA_COR", "CAR_INT", "COMPLEX",
+              "ESPEC", "CNES", "IDENT", "MORTE", "DIAS_PERM", "VAL_TOT", "UTI_MES_TO"]
+SIH_RACE = {"01": "1", "02": "2", "03": "4", "04": "3", "05": "5"}  # SIH: 03 parda, 04 amarela -> códigos do Studio
+
+
+def _sih_age(raw_age: str, unit: str) -> str:
+    """IDADE + COD_IDADE do SIH (2 dias, 3 meses, 4 anos, 5 centena de anos)."""
+    try:
+        amount = int(raw_age)
+    except ValueError:
+        return "ign"
+    unit = unit.strip()
+    if unit in {"2", "3"} or (unit == "4" and amount == 0):
+        return "lt1"
+    if unit == "5":
+        return "a80"
+    if unit != "4":
+        return "ign"
+    return next((key for key, low, high in SIM_AGE_BANDS if low <= amount <= high), "ign")
+
+
+def _sih_number(raw: str) -> float:
+    try:
+        return float(raw.replace(",", "."))
+    except ValueError:
+        return 0.0
+
+
+class DatasusMonthlySource(SinascSource):
+    """Arquivos mensais por UF da biblioteca do TabulaSUS (baixa o que faltar pelo mesmo caminho da
+    tela Buscar arquivos) e um cubo por UF e competência. Cada sistema diz que campos ler e que
+    chave tirar de cada registro."""
+
+    system = ""          # "sih" ou "sia"
+    kind = ""            # "RD", "PA"
+    folder_name = ""
+    fmt = 1
+    fields: list[str] = []
+    n_values = 0
+    record_word = "registros"
+    archive = ""         # "SIH" ou "SIA" (pacote TAB_ das definições)
+
+    def row(self, month: int, row: dict[str, str], uf: str):  # pragma: no cover - em cada sistema
+        raise NotImplementedError
+
+    def note(self, recorte: dict[str, Any], outside: int) -> str:
+        return ""
+
+    def _folder(self, uf: str) -> Path:
+        return STUDIO_CACHE / self.folder_name / uf
+
+    def _cube_path(self, uf: str, year: int, month: int) -> Path:
+        return self._folder(uf) / f"{year}{month:02d}-f{self.fmt}.json.gz"
+
+    def _mapping(self, relation: str, desc: str | None = None) -> dict:
+        option = {"relation": relation}
+        if desc:
+            option["descField"] = desc
+        try:
+            return tb.relation_mapping(self.archive, option) or {}
+        except Exception:
+            return {}
+
+    def _ensure_file(self, uf: str, year: int, month: int, progress=None) -> Path | None:
+        import datasus
+        folder = tb.UPLOADS / self.system.upper() / str(year) / f"{month:02d}" / self.kind
+        name = f"{self.kind}{uf}{year % 100:02d}{month:02d}.dbc"
+        existing = next((p for p in folder.glob("*") if p.name.upper() == name.upper()), None) if folder.is_dir() else None
+        if existing and existing.stat().st_size > 0:
+            return existing
+        available = [item for item in datasus.select_files(self.system, year, month, uf) if str(item.get("name", "")).upper() == name.upper()]
+        if not available:
+            return None
+        if progress: progress(f"Baixando {name} do DATASUS para a biblioteca (só na primeira vez)")
+        result = datasus.download_selected(self.system, year, month, [available[0]["name"]], available, uf)
+        return tb.UPLOADS / result["files"][0]["path"]
+
+    def _build_month(self, uf: str, year: int, month: int, progress=None) -> dict | None:
+        target = self._cube_path(uf, year, month)
+        source = self._ensure_file(uf, year, month, progress)
+        if source is None:
+            return None
+        stamp = f"{source.stat().st_size}-{int(source.stat().st_mtime)}"
+        if target.is_file():
+            with gzip.open(target, "rt", encoding="utf-8") as stream:
+                cached = json.load(stream)
+            if cached.get("origem") == stamp:
+                return cached
+        self._folder(uf).mkdir(parents=True, exist_ok=True)
+        with tb.interprocess_lock(self._folder(uf) / f"{year}{month:02d}.lock"):
+            dbf = Path(tb.decompress(source))
+            try:
+                _c, _h, _r, layout = tb.dbf_layout(dbf)
+                missing = [f for f in self.fields if f not in layout]
+                if missing:
+                    raise ValueError(f"O arquivo {source.name} não tem os campos " + ", ".join(missing) + ".")
+                towns: dict[str, dict[tuple, list]] = {}
+                outside = 0
+
+                def scan(done, total):
+                    if progress: progress(f"Organizando {source.name} por município · {done:,} de {total:,} {self.record_word} (só na primeira vez)".replace(",", "."))
+
+                for raw in tb.iter_dbf_fields(dbf, self.fields, scan_callback=scan):
+                    item = self.row(month, dict(zip(self.fields, raw)), uf)
+                    if item is None:
+                        outside += 1
+                        continue
+                    town, key, numbers = item
+                    current = towns.setdefault(town, {}).setdefault(key, [0] * (self.n_values + 1))
+                    for i, n in enumerate(numbers):
+                        current[i] += n
+                    current[-1] += 1
+            finally:
+                dbf.unlink(missing_ok=True)
+            payload = {"formato": self.fmt, "origem": stamp, "arquivo": source.name, "fora_da_uf": outside,
+                       "municipios": {t: [[*k, *(round(x, 2) if isinstance(x, float) else x for x in v)] for k, v in rows.items()] for t, rows in towns.items()}}
+            temporary = target.with_suffix(".tmp")
+            with gzip.open(temporary, "wt", encoding="utf-8") as output:
+                json.dump(payload, output, ensure_ascii=True, separators=(",", ":"))
+            temporary.replace(target)
+            return payload
+
+    def published_months(self, recorte: dict[str, Any]) -> list[int]:
+        ready = sorted(m for m in range(1, 13) if self._cube_path(recorte["uf"], recorte["ano"], m).is_file())
+        if not ready:
+            raise FileNotFoundError(f"competências do {self.system.upper()} ainda não organizadas")
+        return ready
+
+    def all_municipalities(self, recorte: dict[str, Any], progress=None) -> list[str]:
+        towns = set()
+        for month in recorte["meses"]:
+            cube = self._build_month(recorte["uf"], recorte["ano"], month, progress)
+            if cube:
+                towns.update(cube["municipios"])
+        return sorted(towns)
+
+    def load(self, recorte: dict[str, Any], spec: dict[str, Any], base, notes: list[str], progress=None, municipalities: list[str] | None = None) -> dict[str, Any]:
+        municipalities = municipalities or [recorte["municipio"]]
+        facts, present, missing, outside = [], [], [], 0
+        n_dims = len(base.fields) - 1
+        for month in recorte["meses"]:
+            if progress: progress(f"Lendo {self.kind}{recorte['uf']} de {MONTHS_PT[month - 1]}/{recorte['ano']}")
+            cube = self._build_month(recorte["uf"], recorte["ano"], month, progress)
+            if cube is None:
+                missing.append(month)
+                continue
+            present.append(month)
+            outside += int(cube.get("fora_da_uf") or 0)
+            for town in municipalities:
+                for row in cube["municipios"].get(town, []):
+                    dims = [str(v) for v in row[1:1 + n_dims]]
+                    values = row[1 + n_dims:-1]
+                    facts.append(tuple([int(row[0]), *dims, town, *values, int(row[-1])]))
+        if not present:
+            raise ValueError("O DATASUS ainda não publicou os arquivos deste período. Isso não significa produção zero.")
+        if missing:
+            notes.insert(0, "Competências ainda não publicadas pelo DATASUS (não representam zero): " + month_list(missing) + ".")
+        extra = self.note(recorte, outside)
+        if extra:
+            notes.append(extra)
+        return {"facts": facts, "dictionaries": self.dictionaries(recorte), "published": present, "missing": missing, "incomplete": set()}
+
+
+class SihSource(DatasusMonthlySource):
+    """SIH · AIH reduzida (RD): soma por município de residência, só moradores da própria UF."""
+
+    system, kind, folder_name, fmt, archive = "sih", "RD", "sih", SIH_FORMAT, "SIH"
+    fields = SIH_FIELDS
+    n_values = 4
+    record_word = "AIHs"
+
+    def dictionaries(self, recorte: dict[str, Any]) -> dict[str, Any]:
+        out: dict[str, Any] = {"cid": {code: f"{code} · {name}" for code, name in tb._sim_cid_names().items()}}
+        out["cid"]["NI"] = "Diagnóstico não informado"
+        try:
+            tb.ensure_archive("SIH")
+        except Exception:
+            return out
+        out["procedimento"] = {code.strip(): f"{code.strip()} · {name.strip().capitalize()}" for code, name in self._mapping("DBF/TB_SIGTAW.DBF").items() if code.strip()}
+        out["subgrupo"] = {code.strip()[-4:]: name.strip().capitalize() for code, name in self._mapping("DBF/TB_SUBGR.DBF").items() if code.strip()}
+        out["cnes"] = {code.strip().zfill(7): (name.strip().title() or f"CNES {code}") for code, name in self._mapping(f"DBF/TCNES{recorte['uf']}.DBF", "NOMEFANT").items() if code.strip()}
+        beds = self._mapping("CNV/LEITOS.CNV")
+        if beds:
+            out["leito"] = {f"{n:02d}": re.sub(r"^\d+-", "", tb.cnv_label(beds, f"{n:02d}")) for n in range(1, 100) if tb.cnv_label(beds, f"{n:02d}") != f"{n:02d}"}
+        return out
+
+    def row(self, month, row, uf):
+        town = re.sub(r"\D", "", row["MUNIC_RES"])[:6]
+        if len(town) != 6 or UF_BY_CODE.get(town[:2]) != uf:
+            return None
+        diag = re.sub(r"[^A-Z0-9]", "", row["DIAG_PRINC"].upper())[:3] or "NI"
+        proc = re.sub(r"\D", "", row["PROC_REA"])[:10]
+        sex = {"1": "1", "2": "2", "3": "2"}.get(row["SEXO"].strip(), "9")
+        days_icu = int(_sih_number(row["UTI_MES_TO"]))
+        key = (month, _cid_chapter(diag) if diag != "NI" else "ni", diag, proc[:2] or "00", proc[:4] or "0000", proc or "0",
+               row["CAR_INT"].strip().zfill(2) if row["CAR_INT"].strip() else "99", _code(row["COMPLEX"].strip().lstrip("0"), "1 2 3"),
+               row["ESPEC"].strip().zfill(2) if row["ESPEC"].strip() else "99", re.sub(r"\D", "", row["CNES"]).zfill(7),
+               _sih_age(row["IDADE"], row["COD_IDADE"]), sex, SIH_RACE.get(row["RACA_COR"].strip().zfill(2), "9"),
+               "0" if re.sub(r"\D", "", row["MUNIC_MOV"])[:6] == town else "1", _code(row["IDENT"], "1 5"), "1" if days_icu > 0 else "2")
+        return town, key, [_sih_number(row["VAL_TOT"]), int(_sih_number(row["DIAS_PERM"])), 1 if row["MORTE"].strip() == "1" else 0, days_icu]
+
+    def note(self, recorte, outside):
+        return (f"Arquivos RD{recorte['uf']} da biblioteca do TabulaSUS (competência = mês de processamento da AIH). "
+                f"{outside:,} AIHs de moradores de outras UFs internados aqui ficaram fora da contagem por residência.".replace(",", "."))
+
+
+SIA_FIELDS = ["PA_UFMUN", "PA_PROC_ID", "PA_DOCORIG", "PA_NIVCPL", "PA_TPFIN", "PA_CODUNI", "PA_CBOCOD", "PA_SEXO", "PA_IDADE",
+              "PA_CATEND", "PA_MUNPCN", "PA_QTDAPR", "PA_VALAPR", "PA_QTDPRO", "PA_VALPRO"]
+
+
+class SiaSource(DatasusMonthlySource):
+    """SIA · produção ambulatorial (PA): soma pelo município do estabelecimento que atendeu."""
+
+    system, kind, folder_name, fmt, archive = "sia", "PA", "sia", 1, "SIA"
+    fields = SIA_FIELDS
+    n_values = 4
+    record_word = "registros"
+
+    def dictionaries(self, recorte: dict[str, Any]) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        try:
+            tb.ensure_archive("SIA")
+        except Exception:
+            return out
+        out["procedimento"] = {code.strip(): f"{code.strip()} · {name.strip().capitalize()}" for code, name in self._mapping("DBF/TB_SIGTAW.DBF").items() if code.strip()}
+        out["subgrupo"] = {code.strip()[-4:]: name.strip().capitalize() for code, name in self._mapping("DBF/TB_SUBGR.DBF").items() if code.strip()}
+        out["forma"] = {code.strip()[-6:]: name.strip().capitalize() for code, name in self._mapping("DBF/TB_FORMA.DBF").items() if code.strip()}
+        out["cnes"] = {code.strip().zfill(7): (name.strip().title() or f"CNES {code}") for code, name in self._mapping(f"DBF/CADGER{recorte['uf']}.dbf", "FANTASIA").items() if code.strip()}
+        out["cbo"] = {code.strip(): f"{code.strip()} · {name.strip()}" for code, name in self._mapping("DBF/CBO.dbf").items() if code.strip()}
+        return out
+
+    def row(self, month, row, uf):
+        town = re.sub(r"\D", "", row["PA_UFMUN"])[:6]
+        if len(town) != 6:
+            return None
+        proc = re.sub(r"\D", "", row["PA_PROC_ID"])[:10] or "0"
+        age = row["PA_IDADE"].strip()
+        band = next((key for key, low, high in SIM_AGE_BANDS if age.isdigit() and int(age) < 130 and low <= int(age) <= high), "ign")
+        patient = re.sub(r"\D", "", row["PA_MUNPCN"])[:6]
+        resident = "9" if len(patient) != 6 or patient in {"000000", "999999"} else ("0" if patient == town else "1")
+        key = (month, proc, row["PA_DOCORIG"].strip() or "?", _code(row["PA_NIVCPL"].strip() or "9", "0 1 2 3"),
+               row["PA_TPFIN"].strip().zfill(2) or "99", re.sub(r"\D", "", row["PA_CODUNI"]).zfill(7), row["PA_CBOCOD"].strip() or "0",
+               {"M": "1", "F": "2"}.get(row["PA_SEXO"].strip().upper(), "9"), band,
+               row["PA_CATEND"].strip().zfill(2) if row["PA_CATEND"].strip() else "99", resident)
+        return town, key, [int(_sih_number(row["PA_QTDAPR"])), _sih_number(row["PA_VALAPR"]), int(_sih_number(row["PA_QTDPRO"])), _sih_number(row["PA_VALPRO"])]
+
+    def note(self, recorte, outside):
+        return f"Arquivos PA{recorte['uf']} da biblioteca do TabulaSUS (competência = mês de processamento), pelo município do estabelecimento que atendeu."
+
+
+MONTHS_PT = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"]
+SOURCES["sih"] = SihSource()
+SOURCES["sia"] = SiaSource()

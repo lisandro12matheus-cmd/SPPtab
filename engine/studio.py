@@ -64,6 +64,11 @@ TRANSFORMS = {
 TRANSFORM_SUFFIX = {"pct_total": "% do total", "variacao": "variação % mensal", "acumulado": "acumulado"}
 
 
+def _lower(label: str) -> str:
+    """Rótulo em minúsculas no meio da frase, preservando siglas (CID-10, UTI, SRAG, PQA-VS, HIV)."""
+    return " ".join(word if sum(ch.isupper() for ch in word) >= 2 or "$" in word else word.lower() for word in str(label).split(" "))
+
+
 def normalize(text: str) -> str:
     text = unicodedata.normalize("NFKD", str(text or "").lower())
     text = "".join(ch for ch in text if not unicodedata.combining(ch))
@@ -97,7 +102,7 @@ class Base:
             if dim.get("tipo") == "municipio":
                 continue
             field = dim.get("origem") or dim.get("campo") or dim_id
-            if not dim.get("derivada", "").startswith("plugin:") and field not in self.index:
+            if not dim.get("derivada", "").startswith(("plugin:", "prefixo:")) and field not in self.index:
                 raise ValueError(f"A base {self.id} declara a dimensão {dim_id} sem campo correspondente.")
 
     @property
@@ -171,6 +176,8 @@ class Base:
             return [empty]
         if derived and derived.startswith("plugin:"):
             return self.source.derived(derived.split(":", 1)[1], fact, self)
+        if derived and derived.startswith("prefixo:"):  # ex.: grupo do procedimento = 2 primeiros dígitos
+            return [fact[self.index[dim["origem"]]][: int(derived.split(":", 1)[1])]]
         if derived == "lista":  # várias marcações na mesma ficha (ex.: tipos de violência), separadas por vírgula
             value = fact[self.index[self.field_of(dim_id)]]
             return value.split(",") if value else [self.dims[dim_id].get("sem_valor", "nenhum")]
@@ -476,10 +483,11 @@ def interpret(payload: dict[str, Any]) -> dict[str, Any]:
             recognized.append({"trecho": phrase, "tipo": "medida", "texto": f"Medida: {base.measures[measure]['rotulo']}"})
     # "percentual de doses aplicadas fora", "% com raça/cor válida nas notificações": a contagem é o
     # assunto ou o denominador do percentual, não uma segunda medida.
-    if any(base.measures[m]["tipo"] != "soma" for m in seen_measures):
-        for measure in [m for m in seen_measures if base.measures[m]["tipo"] == "soma"]:
+    # "valor gasto com internações": a contagem é o assunto do valor, não outra medida.
+    if any(base.measures[m]["tipo"] != "soma" or base.measures[m].get("valor") for m in seen_measures):
+        for measure in [m for m in seen_measures if base.measures[m]["tipo"] == "soma" and not base.measures[m].get("valor")]:
             before = text.text[:seen_measures[measure]].rstrip()
-            if re.search(r"(?:percentual de|proporcao de|% de|nas|nos|das|dos|entre as|entre os|sobre|em relacao as|em relacao aos)$", before):
+            if re.search(r"(?:percentual de|proporcao de|% de|nas|nos|das|dos|entre as|entre os|sobre|em relacao as|em relacao aos|com|em|de)$", before):
                 seen_measures.pop(measure)
                 recognized[:] = [r for r in recognized if r.get("texto") != f"Medida: {base.measures[measure]['rotulo']}"]
     # As medidas ficam na ordem em que aparecem na frase (no gráfico combinado: barras, depois linha).
@@ -513,6 +521,15 @@ def interpret(payload: dict[str, Any]) -> dict[str, Any]:
             text.take((match.start() + 1, match.end() - 1)); found_groups.append(dim_id); group_pos[dim_id] = match.start()
             recognized.append({"trecho": match.group(0).strip(), "tipo": "linhas", "texto": f"Agrupar também por: {base.dims[dim_id]['rotulo']}"})
             break
+    # "quais estabelecimentos mais produzem", "hospitais que mais internam": sem "por", mas é um ranking.
+    ranking = None
+    if not found_groups and not spec["linhas"] and text.has_word(r"(?<! ou)(?<! e) (?:mais|maiores|ranking|top) (?!de \d)"):
+        for alias, dim_id in aliases:
+            span = text.find(alias)
+            if span and dim_id != "mes":
+                text.take(span); found_groups.append(dim_id); group_pos[dim_id] = span[0]; ranking = dim_id
+                recognized.append({"trecho": alias, "tipo": "linhas", "texto": f"Ranking por: {base.dims[dim_id]['rotulo']}"})
+                break
     if not any(d == "mes" or base.dims[d].get("temporal") for d in found_groups) and spec["transformacao"] in {"variacao", "acumulado"} and not spec["linhas"]:
         found_groups.insert(0, "mes")
         assumptions.append("Variação e acumulado são calculados mês a mês: agrupei por mês.")
@@ -554,7 +571,8 @@ def interpret(payload: dict[str, Any]) -> dict[str, Any]:
     # medida de proporção da base, que passa a ser a medida pedida.
     if not spec["medidas"]:
         for span, dim_id, term in term_spans:
-            if not re.search(r"(?:percentual de|percentual|proporcao de|% de|%|taxa de)$", text.text[:span[0]].rstrip()):
+            # aceita até duas palavras entre o "percentual de" e a categoria ("percentual de internados fora")
+            if not re.search(r"(?:percentual de|percentual|proporcao de|% de|%|taxa de)(?: [a-z]+){0,2}$", text.text[:span[0]].rstrip()):
                 continue
             codes = set(_term_codes(term, dictionaries, base.dims[dim_id]))
             for measure, info in base.measures.items():
@@ -583,7 +601,7 @@ def interpret(payload: dict[str, Any]) -> dict[str, Any]:
             else:
                 continue
             found_groups.append(dim_id)
-            assumptions.append(f"Citou mais de uma categoria de {base.dims[dim_id]['rotulo'].lower()}: mostrei cada uma separada.")
+            assumptions.append(f"Citou mais de uma categoria de {_lower(base.dims[dim_id]['rotulo'])}: mostrei cada uma separada.")
 
     # 5b. Atalhos fracos ("como está o pré-natal"): só quando nenhuma medida foi citada
     if not spec["medidas"]:
@@ -709,6 +727,8 @@ def interpret(payload: dict[str, Any]) -> dict[str, Any]:
         text.take((match.start() + 1, match.end() - 1))
         recognized.append({"trecho": match.group(0).strip(), "tipo": "visual", "texto": f"Mostrar os {match.group(1)} maiores"})
         break
+    if ranking:
+        spec["visual"]["ordenar"] = "desc"
     for phrase in ("mais aplicadas", "maiores", "ranking", "mais usadas", "decrescente", "mais frequentes"):
         span = text.find(phrase)
         if span:
@@ -719,7 +739,7 @@ def interpret(payload: dict[str, Any]) -> dict[str, Any]:
     # 9. Termos -> filtros, respeitando as regras declaradas nas medidas (ex.: cobertura do PNI)
     if not spec["medidas"]:
         spec["medidas"] = [base.default_measure()]
-        assumptions.append(f"Nenhuma medida citada: usei {base.measures[spec['medidas'][0]]['rotulo'].lower()}.")
+        assumptions.append(f"Nenhuma medida citada: usei {_lower(base.measures[spec['medidas'][0]]['rotulo'])}.")
     for measure in spec["medidas"]:
         info = base.measures[measure]
         conversion = info.get("converte_termos")
@@ -730,12 +750,12 @@ def interpret(payload: dict[str, Any]) -> dict[str, Any]:
                 spec["filtros"] = [f for f in spec["filtros"] if f["campo"] != conversion["de"]]
                 for dropped in conversion.get("descarta") or []:
                     if matched.pop(dropped, None):
-                        assumptions.append(conversion.get("nota_descarte") or f"O filtro de {base.dims[dropped]['rotulo'].lower()} não vale para esta medida.")
+                        assumptions.append(conversion.get("nota_descarte") or f"O filtro de {_lower(base.dims[dropped]['rotulo'])} não vale para esta medida.")
             else:
                 others = [term.get("rotulo") or term["frases"][0] for term in terms if not term.get(conversion["chave"])]
                 return {"ok": False, "entendido": False, "reconhecido": recognized, "nao_entendido": text.leftovers(), "especificacao": None,
                         "error": conversion["erro"].format(outros=", ".join(others)),
-                        "sugestoes": [f"doses de {others[0].lower()} por mês"] + list(base.data.get("sugestoes") or [])[:2]}
+                        "sugestoes": [f"doses de {_lower(others[0])} por mês"] + list(base.data.get("sugestoes") or [])[:2]}
         if info.get("ignora_intervalo") and age_range:
             assumptions.append(info["ignora_intervalo"])
             age_range = None
@@ -867,7 +887,13 @@ def validate(spec: Any) -> tuple[dict[str, Any], list[str]]:
     for measure in measures:
         if measure not in base.measures:
             raise ValueError(f"A medida “{measure}” não existe nesta base.")
-    measures = list(dict.fromkeys(measures))[:4]
+    measures = list(dict.fromkeys(measures))
+    wanted_visual = (spec.get("visual") or {}).get("tipo") if isinstance(spec.get("visual"), dict) else ""
+    limit_measures = 6 if wanted_visual == "tabela" else 4
+    if len(measures) > limit_measures:
+        dropped = [base.measures[m]["rotulo"] for m in measures[limit_measures:]]
+        notes.append(f"Um bloco {'de tabela ' if limit_measures == 6 else ''}mostra até {limit_measures} medidas; ficaram de fora: " + ", ".join(dropped) + ". Use outro bloco para elas.")
+        measures = measures[:limit_measures]
     filters = []
     for item in spec.get("filtros") or []:
         if not isinstance(item, dict) or item.get("campo") not in base.dims:
@@ -876,7 +902,7 @@ def validate(spec: Any) -> tuple[dict[str, Any], list[str]]:
         if base.is_interval(dim_id):
             low, high = item.get("min", 0), item.get("max", 200)
             if not isinstance(low, int) or not isinstance(high, int) or not 0 <= low <= high <= 200:
-                raise ValueError(f"O intervalo do filtro de {dim['rotulo'].lower()} é inválido.")
+                raise ValueError(f"O intervalo do filtro de {_lower(dim['rotulo'])} é inválido.")
             filters.append({"campo": dim_id, "min": low, "max": high})
             start = dim.get("agrupada_a_partir_de")
             if start and (low >= start and low % 10 != 0 or start <= high < 200 and high % 10 != 9):
@@ -884,13 +910,13 @@ def validate(spec: Any) -> tuple[dict[str, Any], list[str]]:
             continue
         values = item.get("valores")
         if not isinstance(values, list) or not values or len(values) > 60:
-            raise ValueError(f"O filtro de {dim['rotulo'].lower()} está vazio ou grande demais.")
+            raise ValueError(f"O filtro de {_lower(dim['rotulo'])} está vazio ou grande demais.")
         values = [str(v) for v in values]
         allowed = base.static_codes(dim_id)
         if allowed is not None and not set(values) <= set(allowed):
-            raise ValueError(f"O filtro de {dim['rotulo'].lower()} tem uma categoria inválida.")
+            raise ValueError(f"O filtro de {_lower(dim['rotulo'])} tem uma categoria inválida.")
         if allowed is None and not all(re.fullmatch(r"[A-Za-z0-9_]{1,12}", v) for v in values):
-            raise ValueError(f"O filtro de {dim['rotulo'].lower()} tem um código inválido.")
+            raise ValueError(f"O filtro de {_lower(dim['rotulo'])} tem um código inválido.")
         clean = {"campo": dim_id, "valores": values}
         if isinstance(item.get("rotulo"), str) and item["rotulo"].strip():
             clean["rotulo"] = item["rotulo"].strip()[:80]
@@ -914,7 +940,7 @@ def validate(spec: Any) -> tuple[dict[str, Any], list[str]]:
         raise ValueError("Cálculo sobre a medida inválido.")
     first = base.measures[measures[0]]
     if transform in {"pct_total", "acumulado"} and first["tipo"] != "soma":
-        raise ValueError(f"{TRANSFORMS[transform]} só vale para contagens e somas, não para {first['rotulo'].lower()}.")
+        raise ValueError(f"{TRANSFORMS[transform]} só vale para contagens e somas, não para {_lower(first['rotulo'])}.")
     if transform in {"variacao", "acumulado"} and not (rows and (rows[0] == "mes" or base.dims[rows[0]].get("temporal"))):
         raise ValueError(f"{TRANSFORMS[transform]} é calculado ao longo do tempo: agrupe as linhas por mês ou semana.")
     if transform == "pct_total" and not rows:
@@ -933,7 +959,7 @@ def validate(spec: Any) -> tuple[dict[str, Any], list[str]]:
     multi = [d for d in rows + cols if base.dims[d].get("derivada") == "lista"]
     if multi and (kind in {"rosca", "barras_100"} or transform == "pct_total"):
         # Uma ficha pode marcar várias categorias: partes de um todo enganariam.
-        notes.append(f"Em {base.dims[multi[0]]['rotulo'].lower()} uma notificação pode ter mais de uma marcação, então as partes não somam o total; mostrei barras com a contagem de cada uma.")
+        notes.append(f"Em {_lower(base.dims[multi[0]]['rotulo'])} uma notificação pode ter mais de uma marcação, então as partes não somam o total; mostrei barras com a contagem de cada uma.")
         kind = "barras_horizontais" if kind in {"rosca", "barras_100"} else kind
         if transform == "pct_total":
             transform = ""
@@ -1205,7 +1231,7 @@ def parse_dsl(payload: dict[str, Any]) -> dict[str, Any]:
                         continue
                     code = next((c for c, label in labels.items() if normalize(label) == normalize(part) or c == part), None)
                     if code is None:
-                        raise ValueError(f"não reconheci “{part}” em {base.dims[dim]['rotulo'].lower()}")
+                        raise ValueError(f"não reconheci “{part}” em {_lower(base.dims[dim]['rotulo'])}")
                     if code not in codes:
                         codes.append(code)
                 item = {"campo": dim, "valores": codes}
@@ -1234,7 +1260,7 @@ def parse_dsl(payload: dict[str, Any]) -> dict[str, Any]:
 def title(spec: dict[str, Any], dictionaries: dict[str, Any]) -> str:
     base = get_base(spec["base"])
     names = [_measure_label(base, m, spec.get("transformacao") or "" if i == 0 else "").replace(" (%)", "") for i, m in enumerate(spec["medidas"][:3])]
-    rest = [n if n.startswith("%") else n[0].lower() + n[1:] for n in names[1:]]
+    rest = [n if n.startswith("%") else _lower(n) for n in names[1:]]
     measure = names[0] if not rest else ", ".join([names[0], *rest[:-1]]) + " e " + rest[-1]
     parts = [measure]
     for item in spec["filtros"]:
@@ -1242,7 +1268,7 @@ def title(spec: dict[str, Any], dictionaries: dict[str, Any]) -> str:
             continue
         text = _filter_text(base, item, dictionaries)
         parts.append(text if len(text) < 48 or item.get("rotulo") else f"{len(item['valores'])} {base.dims[item['campo']]['rotulo'].lower()}")
-    dims = [base.dims[d]["rotulo"].lower().replace("pqa-vs", "PQA-VS") for d in spec["linhas"] + spec["colunas"]]
+    dims = [_lower(base.dims[d]["rotulo"]) for d in spec["linhas"] + spec["colunas"]]
     return " · ".join(parts) + (" por " + " e ".join(dims) if dims else "")
 
 
@@ -1461,7 +1487,7 @@ def _compute(base: Base, spec: dict[str, Any], ctx: dict[str, Any], notes: list[
         info = infos[measure]
         total = sum(b.get(measure + ":s", 0) for b in buckets) if info.get("onde") or info.get("valor") else sum(b.get("w", 0) for b in buckets)
         if info["tipo"] == "soma":
-            return total
+            return rnd(total, measure) if isinstance(total, float) else total
         if info["tipo"] in {"proporcao", "razao"}:
             den = sum(b.get(measure + ":d", 0) for b in buckets); num = sum(b.get(measure + ":n", 0) for b in buckets)
             return rnd(info.get("fator", 100) * num / den, measure) if den else None
@@ -1591,7 +1617,7 @@ def _compute(base: Base, spec: dict[str, Any], ctx: dict[str, Any], notes: list[
     unit = base.data.get("unidade_contagem", "")
     if len(measures) == 1 and infos[measures[0]]["tipo"] == "soma" and (infos[measures[0]].get("onde") or infos[measures[0]].get("valor")):
         # Contagem com condição (casos novos, óbitos): o rótulo da medida descreve melhor que "notificações".
-        label = infos[measures[0]]["rotulo"].lower()
+        label = _lower(infos[measures[0]]["rotulo"])
         unit = label if len(label) <= 18 else "total"
 
     return {
@@ -1771,7 +1797,7 @@ def panel_delete(payload: dict[str, Any]) -> dict[str, Any]:
 
 JOBS = STUDIO_ROOT / "jobs"
 RESULT_LIFETIME = 30 * 60
-RESULT_FORMAT = 4  # muda quando o formato do resultado muda, para não reaproveitar cálculos antigos
+RESULT_FORMAT = 8  # muda quando o formato do resultado muda, para não reaproveitar cálculos antigos
 STALE_AFTER = 20 * 60
 
 

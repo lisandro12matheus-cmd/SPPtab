@@ -1,5 +1,5 @@
 {
- "sobre": "Perguntas escritas como usuários de secretarias e da vigilância escreveriam (sem acento, com abreviações e ambiguidades). Recorte padrão: Belém/PA, 2025, ano inteiro. Ver bateria.py para o formato de 'espera'. Histórico: rodada 1 (19/11/2026) acertou 41 de 65 antes dos ajustes; o grupo ajuste-2 foi escrito depois como controle e acertou 25 de 31 (80,6%) antes de qualquer ajuste, e depois foi usado para corrigir regras. Para uma nova medida honesta, acrescente perguntas novas com \"grupo\": \"controle\" e rode antes de mexer no interpretador.",
+ "sobre": "Perguntas escritas como usuários de secretarias e da vigilância escreveriam (sem acento, com abreviações e ambiguidades). Recorte padrão: Belém/PA, 2025, ano inteiro. Ver bateria.py para o formato de 'espera'. Histórico: rodada 1 (19/11/2026) acertou 41 de 65 antes dos ajustes; o grupo ajuste-2 foi escrito depois como controle e acertou 25 de 31 (80,6%) antes de qualquer ajuste, e depois foi usado para corrigir regras. Para uma nova medida honesta, acrescente perguntas novas com \"grupo\": \"controle\" e rode antes de mexer no interpretador. Rodada 3 (19/11/2026): 22 perguntas novas de SIM e SRAG (grupo ajuste-3) acertaram 22 de 22 antes de qualquer ajuste; ressalva: foram escritas por quem montou as bases. Rodada 4 (19/11/2026): 14 perguntas novas do SIH (grupo ajuste-4) acertaram 12 de 14 (85,7%) antes dos ajustes. Rodada 5 (19/11/2026): 14 perguntas novas do SIA (grupo ajuste-5) acertaram 13 de 14 (92,9%) antes dos ajustes.",
  "perguntas": [
   {
    "base": "pni-residentes",
@@ -1572,6 +1572,720 @@
       ],
       "filtros": {}
      }
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-3",
+   "base": "sim-mortalidade",
+   "texto": "obitos por mes",
+   "espera": {
+    "medidas": [
+     "obitos"
+    ],
+    "linhas": [
+     "mes"
+    ],
+    "filtros": {}
+   }
+  },
+  {
+   "grupo": "ajuste-3",
+   "base": "sim-mortalidade",
+   "texto": "homicidios de jovens do sexo masculino",
+   "espera": {
+    "filtros": {
+     "causa": "*",
+     "sexo": [
+      "1"
+     ]
+    },
+    "outros_filtros": true
+   }
+  },
+  {
+   "grupo": "ajuste-3",
+   "base": "sim-mortalidade",
+   "texto": "taxa de mortalidade por cancer",
+   "espera": {
+    "medidas": [
+     "taxa_mortalidade"
+    ],
+    "filtros": {
+     "capitulo": [
+      "c02"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-3",
+   "base": "sim-mortalidade",
+   "texto": "principais causas de morte",
+   "espera": {
+    "medidas": [
+     "obitos"
+    ],
+    "linhas": [
+     "causa"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-3",
+   "base": "sim-mortalidade",
+   "texto": "mortes por covid em 2025",
+   "espera": {
+    "filtros": {
+     "causa": "*"
+    },
+    "ano": 2025
+   }
+  },
+  {
+   "grupo": "ajuste-3",
+   "base": "sim-mortalidade",
+   "texto": "obitos de idosos por local do obito",
+   "espera": {
+    "linhas": [
+     "local_obito"
+    ],
+    "filtros": {
+     "faixa_etaria": [
+      "a60_69",
+      "a70_79",
+      "a80"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-3",
+   "base": "sim-mortalidade",
+   "texto": "suicidios por sexo",
+   "espera": {
+    "linhas": [
+     "sexo"
+    ],
+    "filtros": {
+     "causa": "*"
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-3",
+   "base": "sim-mortalidade",
+   "texto": "percentual de causas mal definidas por mes",
+   "espera": {
+    "medidas": [
+     "pct_mal_definidas"
+    ],
+    "linhas": [
+     "mes"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-3",
+   "base": "sim-mortalidade",
+   "texto": "mortalidade por doencas cardiovasculares por municipio no mapa",
+   "espera": {
+    "medidas": [
+     "taxa_mortalidade"
+    ],
+    "linhas": [
+     "municipio"
+    ],
+    "visual": "mapa",
+    "filtros": {
+     "capitulo": [
+      "c09"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-3",
+   "base": "sim-mortalidade",
+   "texto": "obitos de menores de 1 ano por causa",
+   "espera": {
+    "linhas": [
+     "causa"
+    ],
+    "filtros": {
+     "faixa_etaria": [
+      "lt1"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-3",
+   "base": "sim-mortalidade",
+   "texto": "acidentes de transito por faixa etaria",
+   "espera": {
+    "linhas": [
+     "faixa_etaria"
+    ],
+    "filtros": {
+     "causa": "*"
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-3",
+   "base": "sim-mortalidade",
+   "texto": "obitos por diabetes em mulheres",
+   "espera": {
+    "filtros": {
+     "causa": "*",
+     "sexo": [
+      "2"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-3",
+   "base": "srag-sivep",
+   "texto": "casos de srag por semana",
+   "espera": {
+    "medidas": [
+     "casos"
+    ],
+    "linhas": [
+     "semana"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-3",
+   "base": "srag-sivep",
+   "texto": "obitos por srag por agente",
+   "espera": {
+    "medidas": [
+     "obitos"
+    ],
+    "linhas": [
+     "agente"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-3",
+   "base": "srag-sivep",
+   "texto": "covid em idosos por mes",
+   "espera": {
+    "linhas": [
+     "mes"
+    ],
+    "filtros": {
+     "agente": [
+      "covid"
+     ],
+     "faixa_etaria": [
+      "a60_69",
+      "a70_79",
+      "a80"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-3",
+   "base": "srag-sivep",
+   "texto": "casos de influenza em criancas",
+   "espera": {
+    "filtros": {
+     "agente": [
+      "influenza"
+     ],
+     "faixa_etaria": "*"
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-3",
+   "base": "srag-sivep",
+   "texto": "letalidade da srag por faixa etaria",
+   "espera": {
+    "medidas": [
+     "letalidade"
+    ],
+    "linhas": [
+     "faixa_etaria"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-3",
+   "base": "srag-sivep",
+   "texto": "srag em gestantes",
+   "espera": {
+    "filtros": {
+     "gestante": [
+      "1"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-3",
+   "base": "srag-sivep",
+   "texto": "internados em uti por covid por semana",
+   "espera": {
+    "linhas": [
+     "semana"
+    ],
+    "filtros": {
+     "agente": [
+      "covid"
+     ]
+    },
+    "outros_filtros": true,
+    "ou": [
+     {
+      "filtros": {
+       "uti": [
+        "1"
+       ],
+       "agente": [
+        "covid"
+       ]
+      }
+     },
+     {
+      "medidas": [
+       "casos_uti"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-3",
+   "base": "srag-sivep",
+   "texto": "casos de vsr em menores de 1 ano",
+   "espera": {
+    "filtros": {
+     "agente": [
+      "vsr"
+     ],
+     "faixa_etaria": [
+      "lt1"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-3",
+   "base": "srag-sivep",
+   "texto": "incidencia de srag por municipio",
+   "espera": {
+    "medidas": [
+     "incidencia"
+    ],
+    "linhas": [
+     "municipio"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-3",
+   "base": "srag-sivep",
+   "texto": "casos de srag em idosos vacinados contra a gripe",
+   "espera": {
+    "filtros": {
+     "faixa_etaria": [
+      "a60_69",
+      "a70_79",
+      "a80"
+     ],
+     "vacina_gripe": [
+      "1"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-4",
+   "base": "sih-internacoes",
+   "texto": "quantas internacoes tivemos por mes",
+   "espera": {
+    "medidas": [
+     "internacoes"
+    ],
+    "linhas": [
+     "mes"
+    ],
+    "filtros": {}
+   }
+  },
+  {
+   "grupo": "ajuste-4",
+   "base": "sih-internacoes",
+   "texto": "valor gasto com internacoes por hospital",
+   "espera": {
+    "medidas": [
+     "valor_total"
+    ],
+    "linhas": [
+     "hospital"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-4",
+   "base": "sih-internacoes",
+   "texto": "internacoes por pneumonia em criancas",
+   "espera": {
+    "filtros": {
+     "diagnostico": "*",
+     "faixa_etaria": "*"
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-4",
+   "base": "sih-internacoes",
+   "texto": "media de permanencia por especialidade",
+   "espera": {
+    "medidas": [
+     "permanencia_media"
+    ],
+    "linhas": [
+     "leito"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-4",
+   "base": "sih-internacoes",
+   "texto": "cesarianas por mes",
+   "espera": {
+    "linhas": [
+     "mes"
+    ],
+    "filtros": {
+     "procedimento": "*"
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-4",
+   "base": "sih-internacoes",
+   "texto": "internacoes de urgencia por faixa etaria",
+   "espera": {
+    "linhas": [
+     "faixa_etaria"
+    ],
+    "filtros": {
+     "carater": [
+      "02"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-4",
+   "base": "sih-internacoes",
+   "texto": "taxa de mortalidade hospitalar por hospital",
+   "espera": {
+    "medidas": [
+     "taxa_mortalidade_hosp"
+    ],
+    "linhas": [
+     "hospital"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-4",
+   "base": "sih-internacoes",
+   "texto": "valor medio da aih por complexidade",
+   "espera": {
+    "medidas": [
+     "valor_medio"
+    ],
+    "linhas": [
+     "complexidade"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-4",
+   "base": "sih-internacoes",
+   "texto": "internacoes de alta complexidade por mes",
+   "espera": {
+    "linhas": [
+     "mes"
+    ],
+    "filtros": {
+     "complexidade": [
+      "3"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-4",
+   "base": "sih-internacoes",
+   "texto": "principais diagnosticos de internacao em idosos",
+   "espera": {
+    "linhas": [
+     "diagnostico"
+    ],
+    "filtros": {
+     "faixa_etaria": [
+      "a60_69",
+      "a70_79",
+      "a80"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-4",
+   "base": "sih-internacoes",
+   "texto": "percentual de internados fora do municipio",
+   "espera": {
+    "medidas": [
+     "pct_fora"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-4",
+   "base": "sih-internacoes",
+   "texto": "taxa de internacao por municipio no mapa",
+   "espera": {
+    "medidas": [
+     "taxa_internacao"
+    ],
+    "linhas": [
+     "municipio"
+    ],
+    "visual": "mapa"
+   }
+  },
+  {
+   "grupo": "ajuste-4",
+   "base": "sih-internacoes",
+   "texto": "internacoes por insuficiencia cardiaca por sexo",
+   "espera": {
+    "linhas": [
+     "sexo"
+    ],
+    "filtros": {
+     "diagnostico": [
+      "I50"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-4",
+   "base": "sih-internacoes",
+   "texto": "diarias de uti por mes",
+   "espera": {
+    "medidas": [
+     "diarias_uti"
+    ],
+    "linhas": [
+     "mes"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-5",
+   "base": "sia-producao",
+   "texto": "quantidade de procedimentos por mes",
+   "espera": {
+    "medidas": [
+     "qtd_aprovada"
+    ],
+    "linhas": [
+     "mes"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-5",
+   "base": "sia-producao",
+   "texto": "valor aprovado por mes",
+   "espera": {
+    "medidas": [
+     "valor_aprovado"
+    ],
+    "linhas": [
+     "mes"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-5",
+   "base": "sia-producao",
+   "texto": "quais estabelecimentos mais produzem",
+   "espera": {
+    "linhas": [
+     "estabelecimento"
+    ],
+    "ordenar": "desc",
+    "outros_filtros": true
+   }
+  },
+  {
+   "grupo": "ajuste-5",
+   "base": "sia-producao",
+   "texto": "exames laboratoriais por estabelecimento",
+   "espera": {
+    "linhas": [
+     "estabelecimento"
+    ],
+    "filtros": {
+     "subgrupo": [
+      "0202"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-5",
+   "base": "sia-producao",
+   "texto": "ressonancias por mes",
+   "espera": {
+    "linhas": [
+     "mes"
+    ],
+    "filtros": {
+     "subgrupo": [
+      "0207"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-5",
+   "base": "sia-producao",
+   "texto": "producao de alta complexidade por subgrupo",
+   "espera": {
+    "linhas": [
+     "subgrupo"
+    ],
+    "filtros": {
+     "complexidade": [
+      "3"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-5",
+   "base": "sia-producao",
+   "texto": "atendimentos de enfermeiros por mes",
+   "espera": {
+    "linhas": [
+     "mes"
+    ],
+    "filtros": {
+     "categoria_profissional": [
+      "2235"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-5",
+   "base": "sia-producao",
+   "texto": "valor aprovado por financiamento",
+   "espera": {
+    "medidas": [
+     "valor_aprovado"
+    ],
+    "linhas": [
+     "financiamento"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-5",
+   "base": "sia-producao",
+   "texto": "procedimentos de apac por grupo",
+   "espera": {
+    "linhas": [
+     "grupo_proc"
+    ],
+    "filtros": {
+     "instrumento": [
+      "P",
+      "S"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-5",
+   "base": "sia-producao",
+   "texto": "valor medio por grupo de procedimento",
+   "espera": {
+    "medidas": [
+     "valor_medio"
+    ],
+    "linhas": [
+     "grupo_proc"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-5",
+   "base": "sia-producao",
+   "texto": "fisioterapia por sexo",
+   "espera": {
+    "linhas": [
+     "sexo"
+    ],
+    "filtros": {
+     "subgrupo": [
+      "0302"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-5",
+   "base": "sia-producao",
+   "texto": "percentual aprovado por estabelecimento",
+   "espera": {
+    "medidas": [
+     "pct_aprovado"
+    ],
+    "linhas": [
+     "estabelecimento"
+    ]
+   }
+  },
+  {
+   "grupo": "ajuste-5",
+   "base": "sia-producao",
+   "texto": "quimioterapia e radioterapia por mes",
+   "espera": {
+    "linhas": [
+     "mes"
+    ],
+    "filtros": {
+     "subgrupo": [
+      "0304"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "ajuste-5",
+   "base": "sia-producao",
+   "texto": "producao por categoria profissional",
+   "espera": {
+    "linhas": [
+     "categoria_profissional"
     ]
    }
   }

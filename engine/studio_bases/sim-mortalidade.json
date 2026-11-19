@@ -1,0 +1,1490 @@
+{
+  "id": "sim-mortalidade",
+  "versao": 1,
+  "nome": "SIM · Mortalidade (óbitos por residência)",
+  "nome_curto": "SIM · mortalidade",
+  "categoria": "Vigilância",
+  "fonte": "SIM (arquivo anual Mortalidade Geral do Ministério da Saúde)",
+  "descricao": "Óbitos não fetais de moradores do município, por mês, causa básica (CID-10) e capítulo, circunstância, faixa etária, sexo, raça/cor, escolaridade, estado civil, local do óbito, assistência médica e necropsia.",
+  "carregador": "sim",
+  "primeiro_ano": 2018,
+  "uf_inteira": true,
+  "unidade_contagem": "óbitos",
+  "cor": "#5b3a6b",
+  "campos": [
+    "mes",
+    "capitulo",
+    "causa",
+    "circunstancia",
+    "faixa_etaria",
+    "sexo",
+    "racacor",
+    "escolaridade",
+    "estado_civil",
+    "local_obito",
+    "assistencia",
+    "necropsia",
+    "ocorrencia"
+  ],
+  "notas": [
+    "Fonte: SIM, arquivo anual Mortalidade Geral do Ministério da Saúde ({ano}), óbitos não fetais por município de residência e mês do óbito. O ano corrente e o anterior são preliminares e mudam a cada atualização.",
+    "Causas pela causa básica de três caracteres da CID-10. Os grupos (homicídios, suicídios, AVC…) usam as faixas da CID mostradas no nome de cada filtro.",
+    "O relatório pronto de mortalidade conta pelo município onde o óbito ocorreu; aqui o município é o de residência, como nos indicadores de mortalidade. Use “Município do óbito” para separar os que morreram fora."
+  ],
+  "palavras_neutras": [
+    "casos",
+    "notificados",
+    "notificadas",
+    "pessoas",
+    "fichas",
+    "obito",
+    "pessoas que morreram",
+    "morreram"
+  ],
+  "dimensoes": {
+    "mes": {
+      "rotulo": "Mês do óbito",
+      "agrupa": true,
+      "tipo": "mes",
+      "apelidos": [
+        "mes"
+      ]
+    },
+    "capitulo": {
+      "rotulo": "Capítulo da CID-10",
+      "agrupa": true,
+      "valores": {
+        "c01": "Infecciosas e parasitárias",
+        "c02": "Neoplasias",
+        "c03": "Doenças do sangue",
+        "c04": "Endócrinas e metabólicas",
+        "c05": "Transtornos mentais",
+        "c06": "Sistema nervoso",
+        "c07": "Olhos",
+        "c08": "Ouvidos",
+        "c09": "Aparelho circulatório",
+        "c10": "Aparelho respiratório",
+        "c11": "Aparelho digestivo",
+        "c12": "Pele",
+        "c13": "Sistema osteomuscular",
+        "c14": "Aparelho geniturinário",
+        "c15": "Gravidez, parto e puerpério",
+        "c16": "Condições perinatais",
+        "c17": "Malformações congênitas",
+        "c18": "Sinais e causas mal definidas",
+        "c19": "Lesões e envenenamentos",
+        "c20": "Causas externas",
+        "c21": "Fatores de saúde",
+        "c22": "Códigos especiais",
+        "ni": "Causa não informada"
+      },
+      "apelidos": [
+        "capitulo",
+        "grupo de causas",
+        "capitulo da cid"
+      ],
+      "frases_agrupar": [
+        "por capitulo",
+        "por grupo de causas",
+        "por capitulo da cid",
+        "principais grupos de causas"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "causas externas",
+            "mortes violentas",
+            "violencias e acidentes"
+          ],
+          "valores": [
+            "c20"
+          ],
+          "rotulo": "Causas externas (V01–Y98)"
+        },
+        {
+          "frases": [
+            "neoplasias",
+            "cancer",
+            "canceres",
+            "tumores"
+          ],
+          "valores": [
+            "c02"
+          ],
+          "rotulo": "Neoplasias (C00–D48)"
+        },
+        {
+          "frases": [
+            "doencas cardiovasculares",
+            "aparelho circulatorio",
+            "doencas do aparelho circulatorio",
+            "doencas do coracao"
+          ],
+          "valores": [
+            "c09"
+          ],
+          "rotulo": "Aparelho circulatório (I00–I99)"
+        },
+        {
+          "frases": [
+            "doencas respiratorias",
+            "aparelho respiratorio"
+          ],
+          "valores": [
+            "c10"
+          ],
+          "rotulo": "Aparelho respiratório (J00–J99)"
+        },
+        {
+          "frases": [
+            "doencas infecciosas",
+            "infecciosas e parasitarias"
+          ],
+          "valores": [
+            "c01"
+          ],
+          "rotulo": "Infecciosas e parasitárias (A00–B99)"
+        },
+        {
+          "frases": [
+            "causas mal definidas",
+            "mal definidas"
+          ],
+          "valores": [
+            "c18"
+          ],
+          "rotulo": "Mal definidas (R00–R99)"
+        },
+        {
+          "frases": [
+            "afeccoes perinatais",
+            "causas perinatais"
+          ],
+          "valores": [
+            "c16"
+          ],
+          "rotulo": "Afecções perinatais (P00–P96)"
+        },
+        {
+          "frases": [
+            "malformacoes congenitas",
+            "anomalias congenitas"
+          ],
+          "valores": [
+            "c17"
+          ],
+          "rotulo": "Malformações congênitas (Q00–Q99)"
+        },
+        {
+          "frases": [
+            "doencas endocrinas",
+            "endocrinas e metabolicas"
+          ],
+          "valores": [
+            "c04"
+          ],
+          "rotulo": "Endócrinas e metabólicas (E00–E90)"
+        },
+        {
+          "frases": [
+            "transtornos mentais"
+          ],
+          "valores": [
+            "c05"
+          ],
+          "rotulo": "Transtornos mentais (F00–F99)"
+        },
+        {
+          "frases": [
+            "doencas do aparelho digestivo",
+            "aparelho digestivo"
+          ],
+          "valores": [
+            "c11"
+          ],
+          "rotulo": "Aparelho digestivo (K00–K93)"
+        }
+      ],
+      "cores": {
+        "c01": "#7753a6",
+        "c02": "#a8431e",
+        "c09": "#c2477a",
+        "c10": "#2f78dc",
+        "c20": "#e08a2c",
+        "c18": "#a3adb5",
+        "c04": "#14a391",
+        "c11": "#8a5a2b"
+      }
+    },
+    "causa": {
+      "rotulo": "Causa básica (CID-10)",
+      "agrupa": true,
+      "valores": "dicionario:cid",
+      "muitos_valores": true,
+      "apelidos": [
+        "causa",
+        "causa basica",
+        "cid"
+      ],
+      "frases_agrupar": [
+        "por causa",
+        "por causa basica",
+        "por cid",
+        "principais causas",
+        "causas de morte",
+        "causas de obito"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "homicidios",
+            "homicidio",
+            "agressoes",
+            "assassinatos",
+            "mortes violentas intencionais"
+          ],
+          "valores": [
+            "X85",
+            "X86",
+            "X87",
+            "X88",
+            "X89",
+            "X90",
+            "X91",
+            "X92",
+            "X93",
+            "X94",
+            "X95",
+            "X96",
+            "X97",
+            "X98",
+            "X99",
+            "Y00",
+            "Y01",
+            "Y02",
+            "Y03",
+            "Y04",
+            "Y05",
+            "Y06",
+            "Y07",
+            "Y08",
+            "Y09"
+          ],
+          "rotulo": "Homicídios (agressões, X85–Y09)"
+        },
+        {
+          "frases": [
+            "suicidios",
+            "suicidio",
+            "lesoes autoprovocadas"
+          ],
+          "valores": [
+            "X60",
+            "X61",
+            "X62",
+            "X63",
+            "X64",
+            "X65",
+            "X66",
+            "X67",
+            "X68",
+            "X69",
+            "X70",
+            "X71",
+            "X72",
+            "X73",
+            "X74",
+            "X75",
+            "X76",
+            "X77",
+            "X78",
+            "X79",
+            "X80",
+            "X81",
+            "X82",
+            "X83",
+            "X84"
+          ],
+          "rotulo": "Suicídios (X60–X84)"
+        },
+        {
+          "frases": [
+            "acidentes de transito",
+            "acidentes de transporte",
+            "transito"
+          ],
+          "valores": [
+            "V01",
+            "V02",
+            "V03",
+            "V04",
+            "V05",
+            "V06",
+            "V07",
+            "V08",
+            "V09",
+            "V10",
+            "V11",
+            "V12",
+            "V13",
+            "V14",
+            "V15",
+            "V16",
+            "V17",
+            "V18",
+            "V19",
+            "V20",
+            "V21",
+            "V22",
+            "V23",
+            "V24",
+            "V25",
+            "V26",
+            "V27",
+            "V28",
+            "V29",
+            "V30",
+            "V31",
+            "V32",
+            "V33",
+            "V34",
+            "V35",
+            "V36",
+            "V37",
+            "V38",
+            "V39",
+            "V40",
+            "V41",
+            "V42",
+            "V43",
+            "V44",
+            "V45",
+            "V46",
+            "V47",
+            "V48",
+            "V49",
+            "V50",
+            "V51",
+            "V52",
+            "V53",
+            "V54",
+            "V55",
+            "V56",
+            "V57",
+            "V58",
+            "V59",
+            "V60",
+            "V61",
+            "V62",
+            "V63",
+            "V64",
+            "V65",
+            "V66",
+            "V67",
+            "V68",
+            "V69",
+            "V70",
+            "V71",
+            "V72",
+            "V73",
+            "V74",
+            "V75",
+            "V76",
+            "V77",
+            "V78",
+            "V79",
+            "V80",
+            "V81",
+            "V82",
+            "V83",
+            "V84",
+            "V85",
+            "V86",
+            "V87",
+            "V88",
+            "V89",
+            "V90",
+            "V91",
+            "V92",
+            "V93",
+            "V94",
+            "V95",
+            "V96",
+            "V97",
+            "V98",
+            "V99"
+          ],
+          "rotulo": "Acidentes de transporte (V01–V99)"
+        },
+        {
+          "frases": [
+            "acidentes de moto",
+            "motociclistas"
+          ],
+          "valores": [
+            "V20",
+            "V21",
+            "V22",
+            "V23",
+            "V24",
+            "V25",
+            "V26",
+            "V27",
+            "V28",
+            "V29"
+          ],
+          "rotulo": "Motociclistas (V20–V29)"
+        },
+        {
+          "frases": [
+            "quedas"
+          ],
+          "valores": [
+            "W00",
+            "W01",
+            "W02",
+            "W03",
+            "W04",
+            "W05",
+            "W06",
+            "W07",
+            "W08",
+            "W09",
+            "W10",
+            "W11",
+            "W12",
+            "W13",
+            "W14",
+            "W15",
+            "W16",
+            "W17",
+            "W18",
+            "W19"
+          ],
+          "rotulo": "Quedas (W00–W19)"
+        },
+        {
+          "frases": [
+            "afogamentos",
+            "afogamento"
+          ],
+          "valores": [
+            "W65",
+            "W66",
+            "W67",
+            "W68",
+            "W69",
+            "W70",
+            "W71",
+            "W72",
+            "W73",
+            "W74"
+          ],
+          "rotulo": "Afogamentos (W65–W74)"
+        },
+        {
+          "frases": [
+            "avc",
+            "acidente vascular cerebral",
+            "derrame",
+            "doencas cerebrovasculares"
+          ],
+          "valores": [
+            "I60",
+            "I61",
+            "I62",
+            "I63",
+            "I64",
+            "I65",
+            "I66",
+            "I67",
+            "I68",
+            "I69"
+          ],
+          "rotulo": "Doenças cerebrovasculares / AVC (I60–I69)"
+        },
+        {
+          "frases": [
+            "infarto",
+            "infarto agudo do miocardio"
+          ],
+          "valores": [
+            "I21",
+            "I22"
+          ],
+          "rotulo": "Infarto agudo do miocárdio (I21–I22)"
+        },
+        {
+          "frases": [
+            "doencas isquemicas do coracao",
+            "doenca isquemica"
+          ],
+          "valores": [
+            "I20",
+            "I21",
+            "I22",
+            "I23",
+            "I24",
+            "I25"
+          ],
+          "rotulo": "Doenças isquêmicas do coração (I20–I25)"
+        },
+        {
+          "frases": [
+            "hipertensao",
+            "doencas hipertensivas",
+            "pressao alta"
+          ],
+          "valores": [
+            "I10",
+            "I11",
+            "I12",
+            "I13",
+            "I14",
+            "I15"
+          ],
+          "rotulo": "Doenças hipertensivas (I10–I15)"
+        },
+        {
+          "frases": [
+            "diabetes"
+          ],
+          "valores": [
+            "E10",
+            "E11",
+            "E12",
+            "E13",
+            "E14"
+          ],
+          "rotulo": "Diabetes (E10–E14)"
+        },
+        {
+          "frases": [
+            "pneumonia",
+            "pneumonias"
+          ],
+          "valores": [
+            "J12",
+            "J13",
+            "J14",
+            "J15",
+            "J16",
+            "J17",
+            "J18"
+          ],
+          "rotulo": "Pneumonias (J12–J18)"
+        },
+        {
+          "frases": [
+            "dpoc",
+            "doenca pulmonar obstrutiva cronica"
+          ],
+          "valores": [
+            "J40",
+            "J41",
+            "J42",
+            "J43",
+            "J44"
+          ],
+          "rotulo": "DPOC (J40–J44)"
+        },
+        {
+          "frases": [
+            "covid",
+            "covid-19",
+            "coronavirus"
+          ],
+          "valores": [
+            "U07",
+            "B34"
+          ],
+          "rotulo": "Covid-19 (U07; B34)"
+        },
+        {
+          "frases": [
+            "cancer de mama",
+            "neoplasia de mama"
+          ],
+          "valores": [
+            "C50"
+          ],
+          "rotulo": "Câncer de mama (C50)"
+        },
+        {
+          "frases": [
+            "cancer de prostata"
+          ],
+          "valores": [
+            "C61"
+          ],
+          "rotulo": "Câncer de próstata (C61)"
+        },
+        {
+          "frases": [
+            "cancer de pulmao"
+          ],
+          "valores": [
+            "C33",
+            "C34"
+          ],
+          "rotulo": "Câncer de traqueia, brônquios e pulmão (C33–C34)"
+        },
+        {
+          "frases": [
+            "cancer de colo do utero",
+            "cancer do colo do utero",
+            "cancer de colo uterino"
+          ],
+          "valores": [
+            "C53"
+          ],
+          "rotulo": "Câncer do colo do útero (C53)"
+        },
+        {
+          "frases": [
+            "cancer de estomago"
+          ],
+          "valores": [
+            "C16"
+          ],
+          "rotulo": "Câncer de estômago (C16)"
+        },
+        {
+          "frases": [
+            "alzheimer",
+            "demencia"
+          ],
+          "valores": [
+            "G30",
+            "F00",
+            "F01",
+            "F02",
+            "F03"
+          ],
+          "rotulo": "Alzheimer e demências (G30, F00–F03)"
+        },
+        {
+          "frases": [
+            "aids",
+            "hiv"
+          ],
+          "valores": [
+            "B20",
+            "B21",
+            "B22",
+            "B23",
+            "B24"
+          ],
+          "rotulo": "HIV/aids (B20–B24)"
+        },
+        {
+          "frases": [
+            "tuberculose"
+          ],
+          "valores": [
+            "A15",
+            "A16",
+            "A17",
+            "A18",
+            "A19"
+          ],
+          "rotulo": "Tuberculose (A15–A19)"
+        },
+        {
+          "frases": [
+            "dengue"
+          ],
+          "valores": [
+            "A90",
+            "A91"
+          ],
+          "rotulo": "Dengue (A90–A91)"
+        },
+        {
+          "frases": [
+            "desnutricao"
+          ],
+          "valores": [
+            "E40",
+            "E41",
+            "E42",
+            "E43",
+            "E44",
+            "E45",
+            "E46"
+          ],
+          "rotulo": "Desnutrição (E40–E46)"
+        },
+        {
+          "frases": [
+            "cirrose",
+            "doenca do figado",
+            "doencas do figado"
+          ],
+          "valores": [
+            "K70",
+            "K74"
+          ],
+          "rotulo": "Doença alcoólica do fígado e cirrose (K70, K74)"
+        },
+        {
+          "frases": [
+            "sepse",
+            "septicemia"
+          ],
+          "valores": [
+            "A40",
+            "A41"
+          ],
+          "rotulo": "Septicemia (A40–A41)"
+        },
+        {
+          "frases": [
+            "insuficiencia cardiaca"
+          ],
+          "valores": [
+            "I50"
+          ],
+          "rotulo": "Insuficiência cardíaca (I50)"
+        },
+        {
+          "frases": [
+            "insuficiencia renal",
+            "doenca renal"
+          ],
+          "valores": [
+            "N17",
+            "N18",
+            "N19"
+          ],
+          "rotulo": "Insuficiência renal (N17–N19)"
+        }
+      ]
+    },
+    "circunstancia": {
+      "rotulo": "Circunstância (causas externas)",
+      "agrupa": true,
+      "valores": {
+        "1": "Acidente",
+        "2": "Suicídio",
+        "3": "Homicídio",
+        "4": "Outra",
+        "9": "Ignorada / não se aplica"
+      },
+      "apelidos": [
+        "circunstancia"
+      ],
+      "frases_agrupar": [
+        "por circunstancia",
+        "por tipo de violencia"
+      ],
+      "poucos_valores": true,
+      "cores": {
+        "1": "#e08a2c",
+        "2": "#7753a6",
+        "3": "#a8431e",
+        "4": "#5b6b8c",
+        "9": "#d9dee3"
+      }
+    },
+    "faixa_etaria": {
+      "rotulo": "Faixa etária",
+      "agrupa": true,
+      "sequencial": true,
+      "apelidos": [
+        "faixa etaria",
+        "idade"
+      ],
+      "valores": {
+        "lt1": "Menor de 1 ano",
+        "a1_4": "1 a 4 anos",
+        "a5_9": "5 a 9 anos",
+        "a10_19": "10 a 19 anos",
+        "a20_39": "20 a 39 anos",
+        "a40_59": "40 a 59 anos",
+        "a60_69": "60 a 69 anos",
+        "a70_79": "70 a 79 anos",
+        "a80": "80 anos ou mais",
+        "ign": "Ignorada"
+      },
+      "frases_agrupar": [
+        "por faixa etaria",
+        "por idade",
+        "faixas etarias"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "criancas",
+            "menores de 10 anos"
+          ],
+          "valores": [
+            "lt1",
+            "a1_4",
+            "a5_9"
+          ],
+          "rotulo": "Crianças (0 a 9 anos)",
+          "nota": "Crianças = 0 a 9 anos."
+        },
+        {
+          "frases": [
+            "menores de 1 ano",
+            "bebes",
+            "lactentes"
+          ],
+          "valores": [
+            "lt1"
+          ],
+          "rotulo": "Menores de 1 ano"
+        },
+        {
+          "frases": [
+            "menores de 5 anos"
+          ],
+          "valores": [
+            "lt1",
+            "a1_4"
+          ],
+          "rotulo": "Menores de 5 anos"
+        },
+        {
+          "frases": [
+            "adolescentes"
+          ],
+          "valores": [
+            "a10_19"
+          ],
+          "rotulo": "10 a 19 anos"
+        },
+        {
+          "frases": [
+            "idosos",
+            "60 anos ou mais",
+            "terceira idade"
+          ],
+          "valores": [
+            "a60_69",
+            "a70_79",
+            "a80"
+          ],
+          "rotulo": "60 anos ou mais",
+          "nota": "Idosos = 60 anos ou mais (Estatuto da Pessoa Idosa)."
+        },
+        {
+          "frases": [
+            "80 anos ou mais",
+            "muito idosos"
+          ],
+          "valores": [
+            "a80"
+          ],
+          "rotulo": "80 anos ou mais"
+        }
+      ]
+    },
+    "sexo": {
+      "rotulo": "Sexo",
+      "agrupa": true,
+      "valores": {
+        "1": "Masculino",
+        "2": "Feminino",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "sexo"
+      ],
+      "frases_agrupar": [
+        "por sexo",
+        "homens e mulheres"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "homens",
+            "masculino",
+            "meninos"
+          ],
+          "valores": [
+            "1"
+          ]
+        },
+        {
+          "frases": [
+            "mulheres",
+            "feminino",
+            "meninas"
+          ],
+          "valores": [
+            "2"
+          ]
+        }
+      ],
+      "cores": {
+        "1": "#2f78dc",
+        "2": "#c2477a",
+        "9": "#a3adb5"
+      }
+    },
+    "racacor": {
+      "rotulo": "Raça/cor",
+      "agrupa": true,
+      "valores": {
+        "1": "Branca",
+        "2": "Preta",
+        "3": "Amarela",
+        "4": "Parda",
+        "5": "Indígena",
+        "9": "Ignorada"
+      },
+      "apelidos": [
+        "raca",
+        "cor"
+      ],
+      "frases_agrupar": [
+        "por raca/cor",
+        "por raca cor",
+        "por raca",
+        "por cor"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "indigenas",
+            "indigena"
+          ],
+          "valores": [
+            "5"
+          ]
+        },
+        {
+          "frases": [
+            "negros",
+            "negras",
+            "populacao negra"
+          ],
+          "valores": [
+            "2",
+            "4"
+          ],
+          "rotulo": "Pretos e pardos"
+        }
+      ]
+    },
+    "escolaridade": {
+      "rotulo": "Escolaridade",
+      "agrupa": true,
+      "valores": {
+        "0": "Sem escolaridade",
+        "1": "Fundamental I",
+        "2": "Fundamental II",
+        "3": "Médio",
+        "4": "Superior incompleto",
+        "5": "Superior completo",
+        "9": "Ignorada"
+      },
+      "apelidos": [
+        "escolaridade",
+        "instrucao"
+      ],
+      "frases_agrupar": [
+        "por escolaridade",
+        "por grau de instrucao"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "sem escolaridade",
+            "analfabetos"
+          ],
+          "valores": [
+            "0"
+          ],
+          "rotulo": "Sem escolaridade"
+        }
+      ],
+      "sequencial": true
+    },
+    "estado_civil": {
+      "rotulo": "Estado civil",
+      "agrupa": true,
+      "valores": {
+        "1": "Solteiro(a)",
+        "2": "Casado(a)",
+        "3": "Viúvo(a)",
+        "4": "Separado(a) / divorciado(a)",
+        "5": "União estável",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "estado civil"
+      ],
+      "frases_agrupar": [
+        "por estado civil"
+      ]
+    },
+    "local_obito": {
+      "rotulo": "Local do óbito",
+      "agrupa": true,
+      "valores": {
+        "1": "Hospital",
+        "2": "Outro estabelecimento de saúde",
+        "3": "Domicílio",
+        "4": "Via pública",
+        "5": "Outros",
+        "6": "Aldeia indígena",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "local do obito",
+        "local"
+      ],
+      "frases_agrupar": [
+        "por local do obito",
+        "por local",
+        "onde morreram"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "no hospital",
+            "em hospitais",
+            "hospitalares"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Hospital"
+        },
+        {
+          "frases": [
+            "em casa",
+            "no domicilio",
+            "domiciliares"
+          ],
+          "valores": [
+            "3"
+          ],
+          "rotulo": "Domicílio"
+        },
+        {
+          "frases": [
+            "na via publica",
+            "na rua"
+          ],
+          "valores": [
+            "4"
+          ],
+          "rotulo": "Via pública"
+        }
+      ],
+      "cores": {
+        "1": "#2f78dc",
+        "2": "#9fb1c4",
+        "3": "#14a391",
+        "4": "#e08a2c",
+        "5": "#5b6b8c",
+        "6": "#8a5a2b",
+        "9": "#d9dee3"
+      }
+    },
+    "assistencia": {
+      "rotulo": "Assistência médica",
+      "agrupa": true,
+      "valores": {
+        "1": "Sim",
+        "2": "Não",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "assistencia medica"
+      ],
+      "frases_agrupar": [
+        "por assistencia medica"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "com assistencia medica"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Com assistência médica"
+        }
+      ],
+      "cores": {
+        "1": "#a8431e",
+        "2": "#14a391",
+        "9": "#a3adb5"
+      }
+    },
+    "necropsia": {
+      "rotulo": "Necropsia",
+      "agrupa": true,
+      "valores": {
+        "1": "Sim",
+        "2": "Não",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "necropsia"
+      ],
+      "frases_agrupar": [
+        "por necropsia"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "com necropsia",
+            "necropsiados"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Com necropsia"
+        }
+      ],
+      "cores": {
+        "1": "#a8431e",
+        "2": "#14a391",
+        "9": "#a3adb5"
+      }
+    },
+    "ocorrencia": {
+      "rotulo": "Município do óbito",
+      "agrupa": true,
+      "valores": {
+        "0": "No município de residência",
+        "1": "Em outro município"
+      },
+      "apelidos": [
+        "municipio do obito"
+      ],
+      "frases_agrupar": [
+        "por municipio do obito",
+        "dentro e fora do municipio"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "morreram fora",
+            "obitos fora do municipio",
+            "em outro municipio"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Em outro município"
+        },
+        {
+          "frases": [
+            "no proprio municipio",
+            "dentro do municipio"
+          ],
+          "valores": [
+            "0"
+          ],
+          "rotulo": "No município de residência"
+        }
+      ],
+      "cores": {
+        "0": "#14a391",
+        "1": "#e08a2c"
+      }
+    }
+  },
+  "medidas": {
+    "obitos": {
+      "rotulo": "Óbitos",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "obitos",
+        "mortes",
+        "quantos morreram",
+        "falecimentos",
+        "numero de obitos"
+      ],
+      "padrao": true
+    },
+    "taxa_mortalidade": {
+      "rotulo": "Taxa de mortalidade (por 100 mil hab.)",
+      "tipo": "taxa_populacao",
+      "fator": 100000,
+      "casas": 1,
+      "frases": [
+        "taxa de mortalidade",
+        "coeficiente de mortalidade",
+        "mortalidade por 100 mil",
+        "por 100 mil habitantes",
+        "mortalidade"
+      ],
+      "rotulo_num": "óbitos",
+      "nota": "Taxa = óbitos ÷ população residente (IBGE) × 100 mil, no período escolhido (não é anualizada nem padronizada por idade)."
+    },
+    "pct_causa_definida": {
+      "rotulo": "% com causa básica definida",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 1,
+      "numerador": {
+        "campo": "capitulo",
+        "valores": [
+          "c01",
+          "c02",
+          "c03",
+          "c04",
+          "c05",
+          "c06",
+          "c07",
+          "c08",
+          "c09",
+          "c10",
+          "c11",
+          "c12",
+          "c13",
+          "c14",
+          "c15",
+          "c16",
+          "c17",
+          "c19",
+          "c20",
+          "c21",
+          "c22"
+        ]
+      },
+      "rotulo_num": "com causa definida (fora de R00–R99)",
+      "rotulo_den": "óbitos",
+      "frases": [
+        "% com causa definida",
+        "causa basica definida",
+        "proporcao de causa definida",
+        "qualidade da causa basica"
+      ]
+    },
+    "pct_mal_definidas": {
+      "rotulo": "% de causas mal definidas",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 1,
+      "numerador": {
+        "campo": "capitulo",
+        "valores": [
+          "c18"
+        ]
+      },
+      "rotulo_num": "mal definidas (R00–R99)",
+      "rotulo_den": "óbitos",
+      "frases": [
+        "% de causas mal definidas",
+        "percentual de mal definidas",
+        "proporcao de mal definidas"
+      ]
+    },
+    "pct_hospital": {
+      "rotulo": "% de óbitos em hospital",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 1,
+      "numerador": {
+        "campo": "local_obito",
+        "valores": [
+          "1"
+        ]
+      },
+      "exclui": {
+        "campo": "local_obito",
+        "valores": [
+          "9"
+        ]
+      },
+      "rotulo_num": "em hospital",
+      "rotulo_den": "com local informado",
+      "frases": [
+        "% em hospital",
+        "percentual hospitalar",
+        "proporcao de obitos hospitalares"
+      ]
+    },
+    "pct_domicilio": {
+      "rotulo": "% de óbitos no domicílio",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 1,
+      "numerador": {
+        "campo": "local_obito",
+        "valores": [
+          "3"
+        ]
+      },
+      "exclui": {
+        "campo": "local_obito",
+        "valores": [
+          "9"
+        ]
+      },
+      "rotulo_num": "no domicílio",
+      "rotulo_den": "com local informado",
+      "frases": [
+        "% no domicilio",
+        "% em casa",
+        "proporcao de obitos domiciliares"
+      ]
+    }
+  },
+  "sugestoes": [
+    "óbitos por capítulo da CID",
+    "principais causas de morte",
+    "homicídios por faixa etária e sexo",
+    "taxa de mortalidade por município no mapa",
+    "óbitos por AVC por mês",
+    "% com causa básica definida por mês"
+  ],
+  "modelos": [
+    {
+      "id": "mortalidade",
+      "nome": "Mortalidade · perfil dos óbitos",
+      "descricao": "Óbitos, taxa, causas externas, qualidade da causa básica, série mensal, capítulos, principais causas e perfil.",
+      "blocos": [
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "obitos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "taxa_mortalidade"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "obitos"
+          ],
+          "filtros": [
+            {
+              "campo": "capitulo",
+              "valores": [
+                "c20"
+              ],
+              "rotulo": "Causas externas"
+            }
+          ],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "pct_causa_definida"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [
+            "mes"
+          ],
+          "colunas": [
+            "sexo"
+          ],
+          "medidas": [
+            "obitos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras_empilhadas"
+          },
+          "largura": 8
+        },
+        {
+          "linhas": [
+            "local_obito"
+          ],
+          "colunas": [],
+          "medidas": [
+            "obitos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "rosca"
+          },
+          "largura": 4
+        },
+        {
+          "linhas": [
+            "capitulo"
+          ],
+          "colunas": [],
+          "medidas": [
+            "obitos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras_horizontais",
+            "ordenar": "desc",
+            "limite": 10
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "causa"
+          ],
+          "colunas": [],
+          "medidas": [
+            "obitos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras_horizontais",
+            "ordenar": "desc",
+            "limite": 15
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "faixa_etaria"
+          ],
+          "colunas": [
+            "sexo"
+          ],
+          "medidas": [
+            "obitos"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras_empilhadas"
+          },
+          "largura": 12
+        }
+      ]
+    }
+  ]
+}

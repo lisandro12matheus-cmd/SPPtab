@@ -1,0 +1,1391 @@
+{
+  "id": "sih-internacoes",
+  "versao": 1,
+  "nome": "SIH · Internações hospitalares (AIH reduzida)",
+  "nome_curto": "SIH · internações",
+  "categoria": "Atenção hospitalar",
+  "fonte": "SIH/SUS (arquivos RD do DATASUS, mesma biblioteca da tela Buscar arquivos)",
+  "descricao": "Internações pagas pelo SUS de moradores do município, por competência, diagnóstico principal (CID-10), procedimento (SIGTAP), caráter, complexidade, tipo de leito, hospital, faixa etária, sexo e raça/cor, com valores, permanência, UTI e óbitos.",
+  "carregador": "sih",
+  "primeiro_ano": 2008,
+  "uf_inteira": true,
+  "unidade_contagem": "internações",
+  "cor": "#2d70da",
+  "campos": [
+    "mes",
+    "capitulo",
+    "diagnostico",
+    "grupo_proc",
+    "subgrupo",
+    "procedimento",
+    "carater",
+    "complexidade",
+    "leito",
+    "hospital",
+    "faixa_etaria",
+    "sexo",
+    "racacor",
+    "local_internacao",
+    "tipo_aih",
+    "uti"
+  ],
+  "valores": [
+    "valor_total",
+    "dias",
+    "obitos",
+    "diarias_uti"
+  ],
+  "notas": [
+    "Fonte: SIH/SUS, arquivos RD (AIH reduzida) da UF no DATASUS, por município de residência e competência de processamento ({ano}). Os arquivos ficam na biblioteca do TabulaSUS, como na tela Buscar arquivos.",
+    "Internações = AIH normais (tipo 1), como no TabNet; AIH aprovadas incluem também as de longa permanência (tipo 5). Valores em reais, do total pago na AIH.",
+    "O SIH é publicado por UF do hospital: moradores internados em outro estado não aparecem aqui."
+  ],
+  "palavras_neutras": [
+    "casos",
+    "notificados",
+    "notificadas",
+    "pessoas",
+    "fichas",
+    "aih",
+    "aihs",
+    "sus",
+    "pelo sus"
+  ],
+  "dimensoes": {
+    "mes": {
+      "rotulo": "Competência (mês de processamento)",
+      "agrupa": true,
+      "tipo": "mes",
+      "apelidos": [
+        "mes"
+      ]
+    },
+    "capitulo": {
+      "rotulo": "Capítulo da CID-10 (diagnóstico)",
+      "agrupa": true,
+      "valores": {
+        "c01": "Infecciosas e parasitárias",
+        "c02": "Neoplasias",
+        "c03": "Doenças do sangue",
+        "c04": "Endócrinas e metabólicas",
+        "c05": "Transtornos mentais",
+        "c06": "Sistema nervoso",
+        "c07": "Olhos",
+        "c08": "Ouvidos",
+        "c09": "Aparelho circulatório",
+        "c10": "Aparelho respiratório",
+        "c11": "Aparelho digestivo",
+        "c12": "Pele",
+        "c13": "Sistema osteomuscular",
+        "c14": "Aparelho geniturinário",
+        "c15": "Gravidez, parto e puerpério",
+        "c16": "Condições perinatais",
+        "c17": "Malformações congênitas",
+        "c18": "Sinais e causas mal definidas",
+        "c19": "Lesões e envenenamentos",
+        "c20": "Causas externas",
+        "c21": "Fatores de saúde",
+        "c22": "Códigos especiais",
+        "ni": "Diagnóstico não informado"
+      },
+      "apelidos": [
+        "capitulo",
+        "grupo de diagnosticos"
+      ],
+      "frases_agrupar": [
+        "por capitulo",
+        "por capitulo da cid",
+        "por grupo de diagnosticos"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "gravidez parto e puerperio",
+            "parto e puerperio",
+            "obstetricas"
+          ],
+          "valores": [
+            "c15"
+          ],
+          "rotulo": "Gravidez, parto e puerpério (O00–O99)"
+        },
+        {
+          "frases": [
+            "lesoes e envenenamentos",
+            "lesoes",
+            "traumas",
+            "causas externas"
+          ],
+          "valores": [
+            "c19"
+          ],
+          "rotulo": "Lesões e envenenamentos (S00–T98)"
+        },
+        {
+          "frases": [
+            "doencas respiratorias",
+            "aparelho respiratorio"
+          ],
+          "valores": [
+            "c10"
+          ],
+          "rotulo": "Aparelho respiratório (J00–J99)"
+        },
+        {
+          "frases": [
+            "doencas cardiovasculares",
+            "aparelho circulatorio",
+            "doencas do coracao"
+          ],
+          "valores": [
+            "c09"
+          ],
+          "rotulo": "Aparelho circulatório (I00–I99)"
+        },
+        {
+          "frases": [
+            "doencas infecciosas",
+            "infecciosas e parasitarias"
+          ],
+          "valores": [
+            "c01"
+          ],
+          "rotulo": "Infecciosas e parasitárias (A00–B99)"
+        },
+        {
+          "frases": [
+            "neoplasias",
+            "cancer",
+            "tumores"
+          ],
+          "valores": [
+            "c02"
+          ],
+          "rotulo": "Neoplasias (C00–D48)"
+        },
+        {
+          "frases": [
+            "aparelho digestivo",
+            "doencas do aparelho digestivo"
+          ],
+          "valores": [
+            "c11"
+          ],
+          "rotulo": "Aparelho digestivo (K00–K93)"
+        },
+        {
+          "frases": [
+            "aparelho geniturinario"
+          ],
+          "valores": [
+            "c14"
+          ],
+          "rotulo": "Aparelho geniturinário (N00–N99)"
+        },
+        {
+          "frases": [
+            "transtornos mentais",
+            "saude mental"
+          ],
+          "valores": [
+            "c05"
+          ],
+          "rotulo": "Transtornos mentais (F00–F99)"
+        }
+      ]
+    },
+    "diagnostico": {
+      "rotulo": "Diagnóstico principal (CID-10)",
+      "agrupa": true,
+      "valores": "dicionario:cid",
+      "muitos_valores": true,
+      "apelidos": [
+        "diagnostico",
+        "cid",
+        "doenca"
+      ],
+      "frases_agrupar": [
+        "por diagnostico",
+        "por cid",
+        "por doenca",
+        "principais diagnosticos",
+        "principais causas de internacao"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "avc",
+            "acidente vascular cerebral",
+            "derrame"
+          ],
+          "valores": [
+            "I60",
+            "I61",
+            "I62",
+            "I63",
+            "I64",
+            "I65",
+            "I66",
+            "I67",
+            "I68",
+            "I69"
+          ],
+          "rotulo": "AVC / doenças cerebrovasculares (I60–I69)"
+        },
+        {
+          "frases": [
+            "infarto",
+            "infarto agudo do miocardio"
+          ],
+          "valores": [
+            "I21",
+            "I22"
+          ],
+          "rotulo": "Infarto agudo do miocárdio (I21–I22)"
+        },
+        {
+          "frases": [
+            "insuficiencia cardiaca"
+          ],
+          "valores": [
+            "I50"
+          ],
+          "rotulo": "Insuficiência cardíaca (I50)"
+        },
+        {
+          "frases": [
+            "pneumonia",
+            "pneumonias"
+          ],
+          "valores": [
+            "J12",
+            "J13",
+            "J14",
+            "J15",
+            "J16",
+            "J17",
+            "J18"
+          ],
+          "rotulo": "Pneumonias (J12–J18)"
+        },
+        {
+          "frases": [
+            "asma"
+          ],
+          "valores": [
+            "J45",
+            "J46"
+          ],
+          "rotulo": "Asma (J45–J46)"
+        },
+        {
+          "frases": [
+            "dpoc",
+            "doenca pulmonar obstrutiva cronica"
+          ],
+          "valores": [
+            "J40",
+            "J41",
+            "J42",
+            "J43",
+            "J44"
+          ],
+          "rotulo": "DPOC (J40–J44)"
+        },
+        {
+          "frases": [
+            "bronquiolite"
+          ],
+          "valores": [
+            "J21"
+          ],
+          "rotulo": "Bronquiolite aguda (J21)"
+        },
+        {
+          "frases": [
+            "covid",
+            "covid-19",
+            "coronavirus"
+          ],
+          "valores": [
+            "U07",
+            "B34"
+          ],
+          "rotulo": "Covid-19 (U07; B34)"
+        },
+        {
+          "frases": [
+            "diabetes"
+          ],
+          "valores": [
+            "E10",
+            "E11",
+            "E12",
+            "E13",
+            "E14"
+          ],
+          "rotulo": "Diabetes (E10–E14)"
+        },
+        {
+          "frases": [
+            "hipertensao",
+            "pressao alta"
+          ],
+          "valores": [
+            "I10",
+            "I11",
+            "I12",
+            "I13",
+            "I14",
+            "I15"
+          ],
+          "rotulo": "Doenças hipertensivas (I10–I15)"
+        },
+        {
+          "frases": [
+            "gastroenterite",
+            "diarreia",
+            "diarreias"
+          ],
+          "valores": [
+            "A08",
+            "A09"
+          ],
+          "rotulo": "Diarreia e gastroenterite (A08–A09)"
+        },
+        {
+          "frases": [
+            "infeccao urinaria",
+            "infeccoes urinarias"
+          ],
+          "valores": [
+            "N39",
+            "N30",
+            "N10"
+          ],
+          "rotulo": "Infecção urinária (N10, N30, N39)"
+        },
+        {
+          "frases": [
+            "dengue"
+          ],
+          "valores": [
+            "A90",
+            "A91"
+          ],
+          "rotulo": "Dengue (A90–A91)"
+        },
+        {
+          "frases": [
+            "fratura de femur",
+            "fraturas de femur"
+          ],
+          "valores": [
+            "S72"
+          ],
+          "rotulo": "Fratura do fêmur (S72)"
+        },
+        {
+          "frases": [
+            "fraturas"
+          ],
+          "valores": [
+            "S02",
+            "S12",
+            "S22",
+            "S32",
+            "S42",
+            "S52",
+            "S62",
+            "S72",
+            "S82",
+            "S92",
+            "T02",
+            "T08",
+            "T10",
+            "T12"
+          ],
+          "rotulo": "Fraturas (S02…T12)"
+        },
+        {
+          "frases": [
+            "cancer de mama"
+          ],
+          "valores": [
+            "C50"
+          ],
+          "rotulo": "Câncer de mama (C50)"
+        },
+        {
+          "frases": [
+            "sepse",
+            "septicemia"
+          ],
+          "valores": [
+            "A40",
+            "A41"
+          ],
+          "rotulo": "Septicemia (A40–A41)"
+        },
+        {
+          "frases": [
+            "insuficiencia renal",
+            "doenca renal"
+          ],
+          "valores": [
+            "N17",
+            "N18",
+            "N19"
+          ],
+          "rotulo": "Insuficiência renal (N17–N19)"
+        },
+        {
+          "frases": [
+            "transtornos mentais por alcool",
+            "alcoolismo"
+          ],
+          "valores": [
+            "F10"
+          ],
+          "rotulo": "Transtornos pelo uso de álcool (F10)"
+        },
+        {
+          "frases": [
+            "aborto",
+            "abortos"
+          ],
+          "valores": [
+            "O00",
+            "O01",
+            "O02",
+            "O03",
+            "O04",
+            "O05",
+            "O06",
+            "O07",
+            "O08"
+          ],
+          "rotulo": "Gravidez que termina em aborto (O00–O08)"
+        }
+      ]
+    },
+    "grupo_proc": {
+      "rotulo": "Grupo do procedimento (SIGTAP)",
+      "agrupa": true,
+      "valores": {
+        "01": "Ações de promoção e prevenção",
+        "02": "Procedimentos com finalidade diagnóstica",
+        "03": "Procedimentos clínicos",
+        "04": "Procedimentos cirúrgicos",
+        "05": "Transplantes de órgãos, tecidos e células",
+        "06": "Medicamentos",
+        "07": "Órteses, próteses e materiais especiais",
+        "08": "Ações complementares da atenção à saúde",
+        "00": "Não informado"
+      },
+      "apelidos": [
+        "grupo do procedimento",
+        "grupo"
+      ],
+      "frases_agrupar": [
+        "por grupo de procedimento",
+        "por grupo do procedimento",
+        "clinicas e cirurgicas"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "cirurgias",
+            "cirurgicas",
+            "procedimentos cirurgicos",
+            "internacoes cirurgicas"
+          ],
+          "valores": [
+            "04"
+          ],
+          "rotulo": "Procedimentos cirúrgicos"
+        },
+        {
+          "frases": [
+            "clinicas",
+            "procedimentos clinicos",
+            "internacoes clinicas"
+          ],
+          "valores": [
+            "03"
+          ],
+          "rotulo": "Procedimentos clínicos"
+        },
+        {
+          "frases": [
+            "transplantes"
+          ],
+          "valores": [
+            "05"
+          ],
+          "rotulo": "Transplantes"
+        }
+      ]
+    },
+    "subgrupo": {
+      "rotulo": "Subgrupo do procedimento",
+      "agrupa": true,
+      "valores": "dicionario:subgrupo",
+      "muitos_valores": true,
+      "apelidos": [
+        "subgrupo"
+      ],
+      "frases_agrupar": [
+        "por subgrupo",
+        "por subgrupo de procedimento"
+      ]
+    },
+    "procedimento": {
+      "rotulo": "Procedimento realizado (SIGTAP)",
+      "agrupa": true,
+      "valores": "dicionario:procedimento",
+      "muitos_valores": true,
+      "apelidos": [
+        "procedimento",
+        "sigtap"
+      ],
+      "frases_agrupar": [
+        "por procedimento",
+        "principais procedimentos",
+        "procedimentos mais realizados"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "parto normal",
+            "partos normais"
+          ],
+          "valores": [
+            "0310010039",
+            "0310010047",
+            "0310010055"
+          ],
+          "rotulo": "Parto normal (03.10.01.003-9, 004-7, 005-5)"
+        },
+        {
+          "frases": [
+            "cesariana",
+            "cesarianas",
+            "cesarea",
+            "cesareas",
+            "parto cesareo"
+          ],
+          "valores": [
+            "0411010026",
+            "0411010034",
+            "0411010042"
+          ],
+          "rotulo": "Cesariana (04.11.01.002-6, 003-4, 004-2)"
+        },
+        {
+          "frases": [
+            "partos"
+          ],
+          "valores": [
+            "0310010039",
+            "0310010047",
+            "0310010055",
+            "0411010026",
+            "0411010034",
+            "0411010042"
+          ],
+          "rotulo": "Partos (normal e cesariana)"
+        }
+      ]
+    },
+    "carater": {
+      "rotulo": "Caráter do atendimento",
+      "agrupa": true,
+      "valores": {
+        "01": "Eletivo",
+        "02": "Urgência",
+        "03": "Acidente no local de trabalho",
+        "04": "Acidente no trajeto para o trabalho",
+        "05": "Outros acidentes de trânsito",
+        "06": "Outras lesões e envenenamentos",
+        "99": "Não informado"
+      },
+      "apelidos": [
+        "carater",
+        "carater do atendimento"
+      ],
+      "frases_agrupar": [
+        "por carater",
+        "por carater do atendimento",
+        "eletivas e urgencias"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "urgencias",
+            "urgencia",
+            "de urgencia"
+          ],
+          "valores": [
+            "02"
+          ],
+          "rotulo": "Urgência"
+        },
+        {
+          "frases": [
+            "eletivas",
+            "eletiva",
+            "eletivo",
+            "eletivos"
+          ],
+          "valores": [
+            "01"
+          ],
+          "rotulo": "Eletivo"
+        },
+        {
+          "frases": [
+            "acidentes de transito"
+          ],
+          "valores": [
+            "05"
+          ],
+          "rotulo": "Acidentes de trânsito"
+        }
+      ],
+      "cores": {
+        "01": "#2d70da",
+        "02": "#a8431e"
+      }
+    },
+    "complexidade": {
+      "rotulo": "Complexidade",
+      "agrupa": true,
+      "valores": {
+        "1": "Atenção básica",
+        "2": "Média complexidade",
+        "3": "Alta complexidade",
+        "9": "Não informada"
+      },
+      "apelidos": [
+        "complexidade"
+      ],
+      "frases_agrupar": [
+        "por complexidade"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "alta complexidade"
+          ],
+          "valores": [
+            "3"
+          ],
+          "rotulo": "Alta complexidade"
+        },
+        {
+          "frases": [
+            "media complexidade"
+          ],
+          "valores": [
+            "2"
+          ],
+          "rotulo": "Média complexidade"
+        }
+      ],
+      "cores": {
+        "1": "#14a391",
+        "2": "#2d70da",
+        "3": "#a8431e",
+        "9": "#d9dee3"
+      }
+    },
+    "leito": {
+      "rotulo": "Tipo de leito (especialidade)",
+      "agrupa": true,
+      "valores": "dicionario:leito",
+      "apelidos": [
+        "leito",
+        "especialidade",
+        "clinica"
+      ],
+      "frases_agrupar": [
+        "por leito",
+        "por tipo de leito",
+        "por especialidade",
+        "por clinica"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "leitos obstetricos",
+            "obstetricia"
+          ],
+          "valores": [
+            "02"
+          ],
+          "rotulo": "Obstétricos"
+        },
+        {
+          "frases": [
+            "pediatria",
+            "leitos pediatricos"
+          ],
+          "valores": [
+            "07"
+          ],
+          "rotulo": "Pediátricos"
+        },
+        {
+          "frases": [
+            "psiquiatria",
+            "leitos psiquiatricos"
+          ],
+          "valores": [
+            "05"
+          ],
+          "rotulo": "Psiquiatria"
+        }
+      ]
+    },
+    "hospital": {
+      "rotulo": "Hospital (CNES)",
+      "agrupa": true,
+      "valores": "dicionario:cnes",
+      "muitos_valores": true,
+      "apelidos": [
+        "hospital",
+        "estabelecimento",
+        "cnes",
+        "unidade"
+      ],
+      "frases_agrupar": [
+        "por hospital",
+        "por estabelecimento",
+        "por cnes",
+        "por unidade",
+        "hospitais que mais internam"
+      ]
+    },
+    "faixa_etaria": {
+      "rotulo": "Faixa etária",
+      "agrupa": true,
+      "sequencial": true,
+      "apelidos": [
+        "faixa etaria",
+        "idade"
+      ],
+      "valores": {
+        "lt1": "Menor de 1 ano",
+        "a1_4": "1 a 4 anos",
+        "a5_9": "5 a 9 anos",
+        "a10_19": "10 a 19 anos",
+        "a20_39": "20 a 39 anos",
+        "a40_59": "40 a 59 anos",
+        "a60_69": "60 a 69 anos",
+        "a70_79": "70 a 79 anos",
+        "a80": "80 anos ou mais",
+        "ign": "Ignorada"
+      },
+      "frases_agrupar": [
+        "por faixa etaria",
+        "por idade",
+        "faixas etarias"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "criancas",
+            "menores de 10 anos"
+          ],
+          "valores": [
+            "lt1",
+            "a1_4",
+            "a5_9"
+          ],
+          "rotulo": "Crianças (0 a 9 anos)",
+          "nota": "Crianças = 0 a 9 anos."
+        },
+        {
+          "frases": [
+            "menores de 1 ano",
+            "bebes",
+            "lactentes"
+          ],
+          "valores": [
+            "lt1"
+          ],
+          "rotulo": "Menores de 1 ano"
+        },
+        {
+          "frases": [
+            "menores de 5 anos"
+          ],
+          "valores": [
+            "lt1",
+            "a1_4"
+          ],
+          "rotulo": "Menores de 5 anos"
+        },
+        {
+          "frases": [
+            "adolescentes"
+          ],
+          "valores": [
+            "a10_19"
+          ],
+          "rotulo": "10 a 19 anos"
+        },
+        {
+          "frases": [
+            "idosos",
+            "60 anos ou mais",
+            "terceira idade"
+          ],
+          "valores": [
+            "a60_69",
+            "a70_79",
+            "a80"
+          ],
+          "rotulo": "60 anos ou mais",
+          "nota": "Idosos = 60 anos ou mais (Estatuto da Pessoa Idosa)."
+        },
+        {
+          "frases": [
+            "80 anos ou mais",
+            "muito idosos"
+          ],
+          "valores": [
+            "a80"
+          ],
+          "rotulo": "80 anos ou mais"
+        }
+      ]
+    },
+    "sexo": {
+      "rotulo": "Sexo",
+      "agrupa": true,
+      "valores": {
+        "1": "Masculino",
+        "2": "Feminino",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "sexo"
+      ],
+      "frases_agrupar": [
+        "por sexo",
+        "homens e mulheres"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "homens",
+            "masculino",
+            "meninos"
+          ],
+          "valores": [
+            "1"
+          ]
+        },
+        {
+          "frases": [
+            "mulheres",
+            "feminino",
+            "meninas"
+          ],
+          "valores": [
+            "2"
+          ]
+        }
+      ],
+      "cores": {
+        "1": "#2f78dc",
+        "2": "#c2477a",
+        "9": "#a3adb5"
+      }
+    },
+    "racacor": {
+      "rotulo": "Raça/cor",
+      "agrupa": true,
+      "valores": {
+        "1": "Branca",
+        "2": "Preta",
+        "3": "Amarela",
+        "4": "Parda",
+        "5": "Indígena",
+        "9": "Ignorada"
+      },
+      "apelidos": [
+        "raca",
+        "cor"
+      ],
+      "frases_agrupar": [
+        "por raca/cor",
+        "por raca cor",
+        "por raca",
+        "por cor"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "indigenas",
+            "indigena"
+          ],
+          "valores": [
+            "5"
+          ]
+        },
+        {
+          "frases": [
+            "negros",
+            "negras",
+            "populacao negra"
+          ],
+          "valores": [
+            "2",
+            "4"
+          ],
+          "rotulo": "Pretos e pardos"
+        }
+      ]
+    },
+    "local_internacao": {
+      "rotulo": "Local da internação",
+      "agrupa": true,
+      "valores": {
+        "0": "No município de residência",
+        "1": "Em outro município"
+      },
+      "apelidos": [
+        "local da internacao"
+      ],
+      "frases_agrupar": [
+        "por local da internacao",
+        "dentro e fora do municipio"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "internados fora",
+            "internacoes fora do municipio",
+            "em outro municipio",
+            "fora do municipio"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Em outro município"
+        },
+        {
+          "frases": [
+            "no proprio municipio",
+            "dentro do municipio"
+          ],
+          "valores": [
+            "0"
+          ],
+          "rotulo": "No município de residência"
+        }
+      ],
+      "cores": {
+        "0": "#14a391",
+        "1": "#e08a2c"
+      }
+    },
+    "tipo_aih": {
+      "rotulo": "Tipo de AIH",
+      "agrupa": true,
+      "valores": {
+        "1": "Normal",
+        "5": "Longa permanência",
+        "9": "Outro"
+      },
+      "apelidos": [
+        "tipo de aih"
+      ],
+      "frases_agrupar": [
+        "por tipo de aih"
+      ],
+      "poucos_valores": true
+    },
+    "uti": {
+      "rotulo": "Usou UTI",
+      "agrupa": true,
+      "valores": {
+        "1": "Sim",
+        "2": "Não",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "uti"
+      ],
+      "frases_agrupar": [
+        "por uso de uti"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "com uti",
+            "em uti",
+            "que usaram uti",
+            "internacoes com uti"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Com diárias de UTI"
+        }
+      ],
+      "cores": {
+        "1": "#a8431e",
+        "2": "#14a391",
+        "9": "#a3adb5"
+      }
+    }
+  },
+  "medidas": {
+    "internacoes": {
+      "rotulo": "Internações",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "internacoes",
+        "internados",
+        "hospitalizacoes",
+        "quantas internacoes",
+        "numero de internacoes"
+      ],
+      "onde": [
+        {
+          "campo": "tipo_aih",
+          "valores": [
+            "1"
+          ]
+        }
+      ],
+      "padrao": true,
+      "nota": "Internações = AIH normais (tipo 1), como no TabNet."
+    },
+    "aih_aprovadas": {
+      "rotulo": "AIH aprovadas",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "aih aprovadas",
+        "aihs aprovadas",
+        "aihs pagas",
+        "aih pagas"
+      ]
+    },
+    "valor_total": {
+      "rotulo": "Valor total (R$)",
+      "tipo": "soma",
+      "casas": 2,
+      "frases": [
+        "valor total",
+        "valores pagos",
+        "valor pago",
+        "gasto",
+        "gastos",
+        "custo total",
+        "quanto custou",
+        "valor"
+      ],
+      "valor": "valor_total",
+      "unidade": "R$"
+    },
+    "valor_medio": {
+      "rotulo": "Valor médio por AIH (R$)",
+      "tipo": "proporcao",
+      "fator": 1,
+      "unidade": "R$",
+      "casas": 2,
+      "valor_numerador": "valor_total",
+      "rotulo_num": "valor total (R$)",
+      "rotulo_den": "AIH aprovadas",
+      "frases": [
+        "valor medio",
+        "custo medio",
+        "valor medio por internacao",
+        "valor medio da aih"
+      ]
+    },
+    "permanencia_media": {
+      "rotulo": "Média de permanência (dias)",
+      "tipo": "proporcao",
+      "fator": 1,
+      "casas": 1,
+      "valor_numerador": "dias",
+      "rotulo_num": "dias de permanência",
+      "rotulo_den": "AIH aprovadas",
+      "frases": [
+        "media de permanencia",
+        "permanencia media",
+        "tempo medio de internacao",
+        "dias de internacao em media"
+      ]
+    },
+    "obitos": {
+      "rotulo": "Óbitos hospitalares",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "obitos hospitalares",
+        "obitos",
+        "mortes"
+      ],
+      "valor": "obitos"
+    },
+    "taxa_mortalidade_hosp": {
+      "rotulo": "Taxa de mortalidade hospitalar (%)",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 2,
+      "valor_numerador": "obitos",
+      "rotulo_num": "óbitos",
+      "rotulo_den": "AIH aprovadas",
+      "frases": [
+        "taxa de mortalidade hospitalar",
+        "mortalidade hospitalar",
+        "letalidade hospitalar",
+        "taxa de mortalidade"
+      ]
+    },
+    "diarias_uti": {
+      "rotulo": "Diárias de UTI",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "diarias de uti",
+        "dias de uti"
+      ],
+      "valor": "diarias_uti"
+    },
+    "pct_uti": {
+      "rotulo": "% de AIH com UTI",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 1,
+      "numerador": {
+        "campo": "uti",
+        "valores": [
+          "1"
+        ]
+      },
+      "rotulo_num": "com diárias de UTI",
+      "rotulo_den": "AIH aprovadas",
+      "frases": [
+        "% com uti",
+        "percentual com uti",
+        "proporcao com uti"
+      ]
+    },
+    "pct_fora": {
+      "rotulo": "% internados em outro município",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 1,
+      "numerador": {
+        "campo": "local_internacao",
+        "valores": [
+          "1"
+        ]
+      },
+      "rotulo_num": "em outro município",
+      "rotulo_den": "AIH aprovadas",
+      "frases": [
+        "% internados fora",
+        "percentual internado fora",
+        "evasao",
+        "% fora do municipio"
+      ]
+    },
+    "taxa_internacao": {
+      "rotulo": "Taxa de internação (por 10 mil hab.)",
+      "tipo": "taxa_populacao",
+      "fator": 10000,
+      "casas": 1,
+      "onde": [
+        {
+          "campo": "tipo_aih",
+          "valores": [
+            "1"
+          ]
+        }
+      ],
+      "frases": [
+        "taxa de internacao",
+        "internacoes por 10 mil habitantes",
+        "coeficiente de internacao",
+        "por 10 mil habitantes"
+      ],
+      "rotulo_num": "internações",
+      "nota": "Taxa = internações ÷ população residente (IBGE) × 10 mil, no período escolhido (não é anualizada)."
+    }
+  },
+  "sugestoes": [
+    "internações por mês",
+    "principais diagnósticos de internação",
+    "valor total por hospital",
+    "partos normais e cesarianas por mês",
+    "média de permanência por tipo de leito",
+    "taxa de internação por município no mapa"
+  ],
+  "modelos": [
+    {
+      "id": "internacoes",
+      "nome": "Internações · produção e perfil",
+      "descricao": "Internações, valor, permanência e mortalidade hospitalar; série mensal, diagnósticos, hospitais, caráter e perfil.",
+      "blocos": [
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "internacoes"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "valor_total"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "permanencia_media"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "taxa_mortalidade_hosp"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [
+            "mes"
+          ],
+          "colunas": [],
+          "medidas": [
+            "internacoes",
+            "valor_medio"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "combinado"
+          },
+          "largura": 8
+        },
+        {
+          "linhas": [
+            "carater"
+          ],
+          "colunas": [],
+          "medidas": [
+            "internacoes"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "rosca"
+          },
+          "largura": 4
+        },
+        {
+          "linhas": [
+            "capitulo"
+          ],
+          "colunas": [],
+          "medidas": [
+            "internacoes"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras_horizontais",
+            "ordenar": "desc",
+            "limite": 10
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "diagnostico"
+          ],
+          "colunas": [],
+          "medidas": [
+            "internacoes"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras_horizontais",
+            "ordenar": "desc",
+            "limite": 15
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "hospital"
+          ],
+          "colunas": [],
+          "medidas": [
+            "internacoes",
+            "valor_total",
+            "permanencia_media"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "tabela",
+            "ordenar": "desc",
+            "limite": 15
+          },
+          "largura": 12
+        },
+        {
+          "linhas": [
+            "faixa_etaria"
+          ],
+          "colunas": [
+            "sexo"
+          ],
+          "medidas": [
+            "internacoes"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras_empilhadas"
+          },
+          "largura": 12
+        }
+      ]
+    }
+  ]
+}

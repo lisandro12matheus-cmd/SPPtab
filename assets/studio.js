@@ -55,14 +55,15 @@
   function uid() { return Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, '0')).join(''); }
   function fmt(value, decimals = 0, unit = '') {
     if (value === null || value === undefined || Number.isNaN(value)) return '—';
-    return Number(value).toLocaleString('pt-BR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) + (unit === '%' ? '%' : '');
+    const text = Number(value).toLocaleString('pt-BR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+    return unit === 'R$' ? `R$ ${text}` : text + (unit === '%' ? '%' : '');
   }
   function compact(value, unit = '') {
     if (value === null || value === undefined) return '';
-    const abs = Math.abs(value); const suffix = unit === '%' ? '%' : '';
-    if (abs >= 1e6) return (value / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mi';
-    if (abs >= 1e4) return (value / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + ' mil';
-    return value.toLocaleString('pt-BR', { maximumFractionDigits: unit === '%' ? 1 : 0 }) + suffix;
+    const abs = Math.abs(value); const suffix = unit === '%' ? '%' : ''; const prefix = unit === 'R$' ? 'R$ ' : '';
+    if (abs >= 1e6) return prefix + (value / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mi';
+    if (abs >= 1e4) return prefix + (value / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + ' mil';
+    return prefix + value.toLocaleString('pt-BR', { maximumFractionDigits: unit === '%' ? 1 : 0 }) + suffix;
   }
   function monthRange(list) {
     if (!list?.length) return '';
@@ -261,6 +262,10 @@
     catalogRequests[baseId] ||= fetchCatalog(baseId, { ...recorte, ano: year }).catch(() => null);
     return catalogRequests[baseId];
   }
+  // Minúsculas no meio da frase, preservando siglas (SRAG, UTI, CID-10).
+  function lowerLabel(text) {
+    return String(text).split(' ').map((w) => ((w.match(/[A-ZÀ-Ý]/g) || []).length >= 2 || w.includes('$') ? w : w.toLowerCase())).join(' ');
+  }
   async function refreshCatalog() {
     const recorte = readRecorte();
     el.recorteNote.textContent = 'Lendo o dicionário da base para este recorte…';
@@ -269,7 +274,12 @@
       const published = state.catalog.meses_publicados;
       const all = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
       const pool = published || all;
-      const selected = recorte.meses.length ? recorte.meses.filter((m) => pool.includes(m)) : pool;
+      // Sem escolha manual (todos os meses que a base anterior tinha), a nova base vem com todos os seus.
+      if (!state.lastPool) { try { state.lastPool = JSON.parse(localStorage.getItem('tabulastudio-meses-base') || 'null'); } catch (_) {} }
+      const untouched = Array.isArray(state.lastPool) && recorte.meses.length === state.lastPool.length && recorte.meses.every((m) => state.lastPool.includes(m));
+      const selected = recorte.meses.length && !untouched ? recorte.meses.filter((m) => pool.includes(m)) : pool;
+      state.lastPool = pool.slice();
+      try { localStorage.setItem('tabulastudio-meses-base', JSON.stringify(state.lastPool)); } catch (_) {}
       buildMonthPop(selected.length ? selected : pool, published);
       updateMonthToggle();
       el.recorteNote.textContent = published
@@ -299,6 +309,8 @@
     fillYears(el.ano.value);
     await refreshCatalog();
     state.panel.recorte = readRecorte();
+    // Os meses podem ter mudado com a base nova: guarda o recorte já com eles.
+    try { localStorage.setItem(RECORTE_KEY, JSON.stringify(state.panel.recorte)); } catch (_) {}
   }
   function applyRecorteChange() {
     const recorte = readRecorte();
@@ -1019,7 +1031,7 @@
     const comp = result.componentes?.[m.id];
     let sub = '';
     if (comp) sub = `${fmt(comp.num)} ${comp.rotulo_num} ÷ ${fmt(comp.den)} ${comp.rotulo_den}`;
-    else if (!m.unit) sub = `${m.label.toLowerCase()} · ${monthRange(result.meses_publicados)}/${result.especificacao.recorte.ano}`;
+    else if (!m.unit) sub = `${lowerLabel(m.label)} · ${monthRange(result.meses_publicados)}/${result.especificacao.recorte.ano}`;
     const gaps = result.meses_incompletos || [];
     const gapNote = gaps.length ? `<small class="kpi-gap">sem ${monthRange(gaps)}: SINASC incompleto</small>` : '';
     let goal = '';

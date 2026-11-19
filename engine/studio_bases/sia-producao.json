@@ -1,0 +1,1138 @@
+{
+  "id": "sia-producao",
+  "versao": 1,
+  "nome": "SIA · Produção ambulatorial",
+  "nome_curto": "SIA · ambulatorial",
+  "categoria": "Atenção ambulatorial",
+  "fonte": "SIA/SUS (arquivos PA do DATASUS, mesma biblioteca da tela Buscar arquivos)",
+  "descricao": "Procedimentos ambulatoriais aprovados no SUS pelos estabelecimentos do município, por competência, procedimento (grupo, subgrupo e forma do SIGTAP), instrumento de registro, complexidade, financiamento, estabelecimento, profissional (CBO), sexo, idade e caráter, com quantidades e valores.",
+  "carregador": "sia",
+  "primeiro_ano": 2008,
+  "uf_inteira": true,
+  "unidade_contagem": "procedimentos",
+  "cor": "#0f7c8a",
+  "campos": [
+    "mes",
+    "procedimento",
+    "instrumento",
+    "complexidade",
+    "financiamento",
+    "estabelecimento",
+    "cbo",
+    "sexo",
+    "faixa_etaria",
+    "carater",
+    "residencia"
+  ],
+  "valores": [
+    "qtd_aprovada",
+    "valor_aprovado",
+    "qtd_produzida",
+    "valor_produzido"
+  ],
+  "notas": [
+    "Fonte: SIA/SUS, arquivos PA (produção ambulatorial) da UF no DATASUS, pelo município do estabelecimento que atendeu e competência de processamento ({ano}). Os arquivos ficam na biblioteca do TabulaSUS, como na tela Buscar arquivos.",
+    "Quantidade e valor aprovados são o padrão do TabNet. No BPA consolidado (BPA-C) não há dados do paciente: sexo, idade, caráter e residência aparecem como não informados.",
+    "Um mês do Pará tem cerca de 1,5 milhão de registros: a primeira consulta de cada competência leva alguns segundos para organizar e depois fica salva neste computador."
+  ],
+  "palavras_neutras": [
+    "casos",
+    "notificados",
+    "notificadas",
+    "pessoas",
+    "fichas",
+    "sus",
+    "pelo sus",
+    "ambulatoriais",
+    "ambulatorial"
+  ],
+  "dimensoes": {
+    "mes": {
+      "rotulo": "Competência (mês de processamento)",
+      "agrupa": true,
+      "tipo": "mes",
+      "apelidos": [
+        "mes"
+      ]
+    },
+    "grupo_proc": {
+      "rotulo": "Grupo do procedimento (SIGTAP)",
+      "agrupa": true,
+      "derivada": "prefixo:2",
+      "origem": "procedimento",
+      "valores": {
+        "01": "Ações de promoção e prevenção",
+        "02": "Procedimentos com finalidade diagnóstica",
+        "03": "Procedimentos clínicos",
+        "04": "Procedimentos cirúrgicos",
+        "05": "Transplantes de órgãos, tecidos e células",
+        "06": "Medicamentos",
+        "07": "Órteses, próteses e materiais especiais",
+        "08": "Ações complementares da atenção à saúde"
+      },
+      "poucos_valores": false,
+      "apelidos": [
+        "grupo",
+        "grupo do procedimento"
+      ],
+      "frases_agrupar": [
+        "por grupo",
+        "por grupo de procedimento",
+        "por grupo do procedimento"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "exames",
+            "procedimentos diagnosticos",
+            "diagnosticos"
+          ],
+          "valores": [
+            "02"
+          ],
+          "rotulo": "Procedimentos com finalidade diagnóstica"
+        },
+        {
+          "frases": [
+            "procedimentos clinicos"
+          ],
+          "valores": [
+            "03"
+          ],
+          "rotulo": "Procedimentos clínicos"
+        },
+        {
+          "frases": [
+            "cirurgias ambulatoriais",
+            "procedimentos cirurgicos",
+            "cirurgias"
+          ],
+          "valores": [
+            "04"
+          ],
+          "rotulo": "Procedimentos cirúrgicos"
+        },
+        {
+          "frases": [
+            "promocao e prevencao",
+            "acoes de prevencao"
+          ],
+          "valores": [
+            "01"
+          ],
+          "rotulo": "Ações de promoção e prevenção"
+        },
+        {
+          "frases": [
+            "medicamentos"
+          ],
+          "valores": [
+            "06"
+          ],
+          "rotulo": "Medicamentos"
+        },
+        {
+          "frases": [
+            "orteses e proteses",
+            "opme",
+            "proteses"
+          ],
+          "valores": [
+            "07"
+          ],
+          "rotulo": "Órteses, próteses e materiais especiais"
+        }
+      ]
+    },
+    "subgrupo": {
+      "rotulo": "Subgrupo do procedimento",
+      "agrupa": true,
+      "derivada": "prefixo:4",
+      "origem": "procedimento",
+      "valores": "dicionario:subgrupo",
+      "muitos_valores": true,
+      "apelidos": [
+        "subgrupo"
+      ],
+      "frases_agrupar": [
+        "por subgrupo",
+        "por subgrupo de procedimento"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "exames laboratoriais",
+            "exames de laboratorio",
+            "laboratorio"
+          ],
+          "valores": [
+            "0202"
+          ],
+          "rotulo": "Diagnóstico em laboratório clínico (02.02)"
+        },
+        {
+          "frases": [
+            "radiologia",
+            "raio-x",
+            "raio x"
+          ],
+          "valores": [
+            "0204"
+          ],
+          "rotulo": "Radiologia (02.04)"
+        },
+        {
+          "frases": [
+            "ultrassonografia",
+            "ultrassom",
+            "ultrassons"
+          ],
+          "valores": [
+            "0205"
+          ],
+          "rotulo": "Ultrassonografia (02.05)"
+        },
+        {
+          "frases": [
+            "tomografia",
+            "tomografias"
+          ],
+          "valores": [
+            "0206"
+          ],
+          "rotulo": "Tomografia (02.06)"
+        },
+        {
+          "frases": [
+            "ressonancia",
+            "ressonancia magnetica"
+          ],
+          "valores": [
+            "0207"
+          ],
+          "rotulo": "Ressonância magnética (02.07)"
+        },
+        {
+          "frases": [
+            "endoscopia",
+            "endoscopias"
+          ],
+          "valores": [
+            "0209"
+          ],
+          "rotulo": "Endoscopia (02.09)"
+        },
+        {
+          "frases": [
+            "exames de imagem",
+            "diagnostico por imagem"
+          ],
+          "valores": [
+            "0204",
+            "0205",
+            "0206",
+            "0207",
+            "0208"
+          ],
+          "rotulo": "Diagnóstico por imagem (02.04–02.08)"
+        },
+        {
+          "frases": [
+            "consultas",
+            "atendimentos e acompanhamentos"
+          ],
+          "valores": [
+            "0301"
+          ],
+          "rotulo": "Consultas, atendimentos e acompanhamentos (03.01)"
+        },
+        {
+          "frases": [
+            "fisioterapia"
+          ],
+          "valores": [
+            "0302"
+          ],
+          "rotulo": "Fisioterapia (03.02)"
+        },
+        {
+          "frases": [
+            "oncologia",
+            "quimioterapia",
+            "radioterapia"
+          ],
+          "valores": [
+            "0304"
+          ],
+          "rotulo": "Tratamento em oncologia (03.04)"
+        },
+        {
+          "frases": [
+            "hemodialise",
+            "dialise",
+            "nefrologia",
+            "terapia renal"
+          ],
+          "valores": [
+            "0305"
+          ],
+          "rotulo": "Tratamento em nefrologia (03.05)"
+        },
+        {
+          "frases": [
+            "odontologia",
+            "procedimentos odontologicos",
+            "saude bucal"
+          ],
+          "valores": [
+            "0307"
+          ],
+          "rotulo": "Tratamentos odontológicos (03.07)"
+        }
+      ]
+    },
+    "forma": {
+      "rotulo": "Forma de organização",
+      "agrupa": true,
+      "derivada": "prefixo:6",
+      "origem": "procedimento",
+      "valores": "dicionario:forma",
+      "muitos_valores": true,
+      "apelidos": [
+        "forma de organizacao"
+      ],
+      "frases_agrupar": [
+        "por forma de organizacao"
+      ]
+    },
+    "procedimento": {
+      "rotulo": "Procedimento (SIGTAP)",
+      "agrupa": true,
+      "valores": "dicionario:procedimento",
+      "muitos_valores": true,
+      "apelidos": [
+        "procedimento",
+        "sigtap"
+      ],
+      "frases_agrupar": [
+        "por procedimento",
+        "principais procedimentos",
+        "procedimentos mais realizados",
+        "mais realizados"
+      ]
+    },
+    "instrumento": {
+      "rotulo": "Instrumento de registro",
+      "agrupa": true,
+      "valores": {
+        "C": "BPA consolidado",
+        "I": "BPA individualizado",
+        "P": "APAC (procedimento principal)",
+        "S": "APAC (procedimento secundário)",
+        "A": "RAAS · atenção domiciliar",
+        "B": "RAAS · psicossocial",
+        "?": "Não informado"
+      },
+      "apelidos": [
+        "instrumento",
+        "instrumento de registro"
+      ],
+      "frases_agrupar": [
+        "por instrumento",
+        "por instrumento de registro",
+        "por tipo de registro"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "apac",
+            "apacs"
+          ],
+          "valores": [
+            "P",
+            "S"
+          ],
+          "rotulo": "APAC"
+        },
+        {
+          "frases": [
+            "bpa-i",
+            "bpa individualizado"
+          ],
+          "valores": [
+            "I"
+          ],
+          "rotulo": "BPA individualizado"
+        },
+        {
+          "frases": [
+            "bpa-c",
+            "bpa consolidado"
+          ],
+          "valores": [
+            "C"
+          ],
+          "rotulo": "BPA consolidado"
+        },
+        {
+          "frases": [
+            "raas",
+            "caps",
+            "psicossocial"
+          ],
+          "valores": [
+            "B"
+          ],
+          "rotulo": "RAAS psicossocial"
+        }
+      ],
+      "cores": {
+        "C": "#9fb1c4",
+        "I": "#0f7c8a",
+        "P": "#7753a6",
+        "S": "#b79ad6",
+        "A": "#e08a2c",
+        "B": "#c2477a"
+      }
+    },
+    "complexidade": {
+      "rotulo": "Complexidade",
+      "agrupa": true,
+      "valores": {
+        "0": "Não se aplica",
+        "1": "Atenção básica",
+        "2": "Média complexidade",
+        "3": "Alta complexidade",
+        "9": "Não informada"
+      },
+      "apelidos": [
+        "complexidade"
+      ],
+      "frases_agrupar": [
+        "por complexidade"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "alta complexidade"
+          ],
+          "valores": [
+            "3"
+          ],
+          "rotulo": "Alta complexidade"
+        },
+        {
+          "frases": [
+            "media complexidade"
+          ],
+          "valores": [
+            "2"
+          ],
+          "rotulo": "Média complexidade"
+        },
+        {
+          "frases": [
+            "atencao basica",
+            "atencao primaria"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Atenção básica"
+        }
+      ],
+      "cores": {
+        "0": "#d9dee3",
+        "1": "#14a391",
+        "2": "#0f7c8a",
+        "3": "#a8431e",
+        "9": "#c9d1d7"
+      }
+    },
+    "financiamento": {
+      "rotulo": "Financiamento",
+      "agrupa": true,
+      "valores": {
+        "01": "Atenção Básica (PAB)",
+        "02": "Assistência farmacêutica",
+        "04": "FAEC",
+        "05": "Incentivo MAC",
+        "06": "Média e alta complexidade (MAC)",
+        "07": "Vigilância em saúde",
+        "99": "Não informado"
+      },
+      "apelidos": [
+        "financiamento"
+      ],
+      "frases_agrupar": [
+        "por financiamento",
+        "por tipo de financiamento"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "faec"
+          ],
+          "valores": [
+            "04"
+          ],
+          "rotulo": "FAEC"
+        },
+        {
+          "frases": [
+            "mac",
+            "teto mac"
+          ],
+          "valores": [
+            "06"
+          ],
+          "rotulo": "Média e alta complexidade (MAC)"
+        }
+      ]
+    },
+    "estabelecimento": {
+      "rotulo": "Estabelecimento (CNES)",
+      "agrupa": true,
+      "valores": "dicionario:cnes",
+      "muitos_valores": true,
+      "apelidos": [
+        "estabelecimento",
+        "unidade",
+        "cnes",
+        "prestador"
+      ],
+      "frases_agrupar": [
+        "por estabelecimento",
+        "por unidade",
+        "por cnes",
+        "por prestador",
+        "unidades que mais produzem"
+      ]
+    },
+    "cbo": {
+      "rotulo": "Profissional (CBO)",
+      "agrupa": true,
+      "valores": "dicionario:cbo",
+      "muitos_valores": true,
+      "apelidos": [
+        "cbo",
+        "ocupacao"
+      ],
+      "frases_agrupar": [
+        "por cbo",
+        "por ocupacao",
+        "por profissional"
+      ]
+    },
+    "categoria_profissional": {
+      "rotulo": "Categoria profissional (família da CBO)",
+      "agrupa": true,
+      "derivada": "prefixo:4",
+      "origem": "cbo",
+      "valores": {
+        "2251": "Médicos clínicos",
+        "2252": "Médicos em especialidades cirúrgicas",
+        "2253": "Médicos em medicina diagnóstica e terapêutica",
+        "2231": "Médicos (CBO antiga)",
+        "2235": "Enfermeiros",
+        "2232": "Cirurgiões-dentistas",
+        "3222": "Técnicos e auxiliares de enfermagem",
+        "2236": "Fisioterapeutas",
+        "2515": "Psicólogos",
+        "2516": "Assistentes sociais",
+        "2237": "Nutricionistas",
+        "2234": "Farmacêuticos",
+        "2238": "Fonoaudiólogos",
+        "2239": "Terapeutas ocupacionais",
+        "5151": "Agentes comunitários de saúde e de combate às endemias",
+        "2212": "Biomédicos",
+        "2211": "Biólogos",
+        "4222": "Telefonistas e operadores de atendimento",
+        "3522": "Agentes indígenas de saúde",
+        "2394": "Coordenadores pedagógicos",
+        "2241": "Profissionais de educação física",
+        "2233": "Médicos veterinários",
+        "5152": "Agentes de saúde pública (microscopistas)",
+        "0": "Sem profissional informado",
+        "3241": "Técnicos em radiologia e imagem",
+        "3242": "Técnicos de laboratório",
+        "3224": "Técnicos em saúde bucal"
+      },
+      "apelidos": [
+        "categoria profissional"
+      ],
+      "frases_agrupar": [
+        "por categoria profissional",
+        "por categoria",
+        "por tipo de profissional"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "medicos",
+            "profissionais medicos"
+          ],
+          "valores": [
+            "2251",
+            "2252",
+            "2253",
+            "2231"
+          ],
+          "rotulo": "Médicos (CBO 2251, 2252, 2253, 2231)"
+        },
+        {
+          "frases": [
+            "enfermeiros",
+            "enfermagem de nivel superior"
+          ],
+          "valores": [
+            "2235"
+          ],
+          "rotulo": "Enfermeiros"
+        },
+        {
+          "frases": [
+            "dentistas",
+            "cirurgioes-dentistas"
+          ],
+          "valores": [
+            "2232"
+          ],
+          "rotulo": "Cirurgiões-dentistas"
+        },
+        {
+          "frases": [
+            "tecnicos de enfermagem",
+            "auxiliares de enfermagem"
+          ],
+          "valores": [
+            "3222"
+          ],
+          "rotulo": "Técnicos e auxiliares de enfermagem"
+        },
+        {
+          "frases": [
+            "fisioterapeutas"
+          ],
+          "valores": [
+            "2236"
+          ],
+          "rotulo": "Fisioterapeutas"
+        },
+        {
+          "frases": [
+            "psicologos"
+          ],
+          "valores": [
+            "2515"
+          ],
+          "rotulo": "Psicólogos"
+        },
+        {
+          "frases": [
+            "agentes comunitarios",
+            "acs"
+          ],
+          "valores": [
+            "5151"
+          ],
+          "rotulo": "Agentes comunitários de saúde"
+        }
+      ]
+    },
+    "sexo": {
+      "rotulo": "Sexo",
+      "agrupa": true,
+      "valores": {
+        "1": "Masculino",
+        "2": "Feminino",
+        "9": "Ignorado"
+      },
+      "apelidos": [
+        "sexo"
+      ],
+      "frases_agrupar": [
+        "por sexo",
+        "homens e mulheres"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "homens",
+            "masculino",
+            "meninos"
+          ],
+          "valores": [
+            "1"
+          ]
+        },
+        {
+          "frases": [
+            "mulheres",
+            "feminino",
+            "meninas"
+          ],
+          "valores": [
+            "2"
+          ]
+        }
+      ],
+      "cores": {
+        "1": "#2f78dc",
+        "2": "#c2477a",
+        "9": "#a3adb5"
+      }
+    },
+    "faixa_etaria": {
+      "rotulo": "Faixa etária",
+      "agrupa": true,
+      "sequencial": true,
+      "apelidos": [
+        "faixa etaria",
+        "idade"
+      ],
+      "valores": {
+        "lt1": "Menor de 1 ano",
+        "a1_4": "1 a 4 anos",
+        "a5_9": "5 a 9 anos",
+        "a10_19": "10 a 19 anos",
+        "a20_39": "20 a 39 anos",
+        "a40_59": "40 a 59 anos",
+        "a60_69": "60 a 69 anos",
+        "a70_79": "70 a 79 anos",
+        "a80": "80 anos ou mais",
+        "ign": "Ignorada"
+      },
+      "frases_agrupar": [
+        "por faixa etaria",
+        "por idade",
+        "faixas etarias"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "criancas",
+            "menores de 10 anos"
+          ],
+          "valores": [
+            "lt1",
+            "a1_4",
+            "a5_9"
+          ],
+          "rotulo": "Crianças (0 a 9 anos)",
+          "nota": "Crianças = 0 a 9 anos."
+        },
+        {
+          "frases": [
+            "menores de 1 ano",
+            "bebes",
+            "lactentes"
+          ],
+          "valores": [
+            "lt1"
+          ],
+          "rotulo": "Menores de 1 ano"
+        },
+        {
+          "frases": [
+            "menores de 5 anos"
+          ],
+          "valores": [
+            "lt1",
+            "a1_4"
+          ],
+          "rotulo": "Menores de 5 anos"
+        },
+        {
+          "frases": [
+            "adolescentes"
+          ],
+          "valores": [
+            "a10_19"
+          ],
+          "rotulo": "10 a 19 anos"
+        },
+        {
+          "frases": [
+            "idosos",
+            "60 anos ou mais",
+            "terceira idade"
+          ],
+          "valores": [
+            "a60_69",
+            "a70_79",
+            "a80"
+          ],
+          "rotulo": "60 anos ou mais",
+          "nota": "Idosos = 60 anos ou mais (Estatuto da Pessoa Idosa)."
+        },
+        {
+          "frases": [
+            "80 anos ou mais",
+            "muito idosos"
+          ],
+          "valores": [
+            "a80"
+          ],
+          "rotulo": "80 anos ou mais"
+        }
+      ]
+    },
+    "carater": {
+      "rotulo": "Caráter do atendimento",
+      "agrupa": true,
+      "valores": {
+        "01": "Eletivo",
+        "02": "Urgência",
+        "03": "Acidente no local de trabalho",
+        "04": "Acidente no trajeto para o trabalho",
+        "05": "Outros acidentes de trânsito",
+        "06": "Outras lesões e envenenamentos",
+        "99": "Não informado"
+      },
+      "apelidos": [
+        "carater"
+      ],
+      "frases_agrupar": [
+        "por carater",
+        "por carater do atendimento"
+      ],
+      "termos": [
+        {
+          "frases": [
+            "urgencias",
+            "de urgencia",
+            "urgencia"
+          ],
+          "valores": [
+            "02"
+          ],
+          "rotulo": "Urgência"
+        },
+        {
+          "frases": [
+            "eletivos",
+            "eletivo",
+            "eletivas"
+          ],
+          "valores": [
+            "01"
+          ],
+          "rotulo": "Eletivo"
+        }
+      ]
+    },
+    "residencia": {
+      "rotulo": "Residência do paciente",
+      "agrupa": true,
+      "valores": {
+        "0": "Mora no município do atendimento",
+        "1": "Mora em outro município",
+        "9": "Sem informação (BPA-C)"
+      },
+      "apelidos": [
+        "residencia do paciente"
+      ],
+      "frases_agrupar": [
+        "por residencia do paciente",
+        "moradores e de fora"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "pacientes de fora",
+            "de outros municipios",
+            "nao residentes"
+          ],
+          "valores": [
+            "1"
+          ],
+          "rotulo": "Moradores de outro município"
+        },
+        {
+          "frases": [
+            "moradores",
+            "residentes"
+          ],
+          "valores": [
+            "0"
+          ],
+          "rotulo": "Moradores do município"
+        }
+      ],
+      "cores": {
+        "0": "#14a391",
+        "1": "#e08a2c",
+        "9": "#d9dee3"
+      }
+    }
+  },
+  "medidas": {
+    "qtd_aprovada": {
+      "rotulo": "Quantidade aprovada",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "quantidade aprovada",
+        "procedimentos aprovados",
+        "quantos procedimentos",
+        "procedimentos",
+        "producao",
+        "atendimentos",
+        "quantidade",
+        "realizados"
+      ],
+      "padrao": true,
+      "valor": "qtd_aprovada"
+    },
+    "valor_aprovado": {
+      "rotulo": "Valor aprovado (R$)",
+      "tipo": "soma",
+      "casas": 2,
+      "frases": [
+        "valor aprovado",
+        "valor pago",
+        "valores",
+        "gasto",
+        "gastos",
+        "custo",
+        "valor",
+        "quanto custou"
+      ],
+      "valor": "valor_aprovado",
+      "unidade": "R$"
+    },
+    "qtd_produzida": {
+      "rotulo": "Quantidade apresentada",
+      "tipo": "soma",
+      "casas": 0,
+      "frases": [
+        "quantidade apresentada",
+        "quantidade produzida",
+        "apresentados",
+        "produzidos"
+      ],
+      "valor": "qtd_produzida"
+    },
+    "valor_produzido": {
+      "rotulo": "Valor apresentado (R$)",
+      "tipo": "soma",
+      "casas": 2,
+      "frases": [
+        "valor apresentado",
+        "valor produzido"
+      ],
+      "valor": "valor_produzido",
+      "unidade": "R$"
+    },
+    "pct_aprovado": {
+      "rotulo": "% da quantidade apresentada que foi aprovada",
+      "tipo": "proporcao",
+      "unidade": "%",
+      "casas": 1,
+      "valor_numerador": "qtd_aprovada",
+      "valor_denominador": "qtd_produzida",
+      "rotulo_num": "aprovada",
+      "rotulo_den": "apresentada",
+      "frases": [
+        "% aprovado",
+        "percentual aprovado",
+        "taxa de aprovacao",
+        "aprovacao"
+      ]
+    },
+    "valor_medio": {
+      "rotulo": "Valor médio aprovado por procedimento (R$)",
+      "tipo": "proporcao",
+      "fator": 1,
+      "unidade": "R$",
+      "casas": 2,
+      "valor_numerador": "valor_aprovado",
+      "valor_denominador": "qtd_aprovada",
+      "rotulo_num": "valor aprovado (R$)",
+      "rotulo_den": "quantidade aprovada",
+      "frases": [
+        "valor medio",
+        "custo medio",
+        "valor medio por procedimento"
+      ]
+    }
+  },
+  "sugestoes": [
+    "produção aprovada por mês",
+    "valor aprovado por estabelecimento",
+    "exames de imagem por mês",
+    "consultas médicas por estabelecimento",
+    "produção por grupo de procedimento",
+    "hemodiálise por mês"
+  ],
+  "modelos": [
+    {
+      "id": "ambulatorial",
+      "nome": "Produção ambulatorial · visão geral",
+      "descricao": "Quantidade e valor aprovados, série mensal, grupos de procedimento, financiamento, estabelecimentos e profissionais.",
+      "blocos": [
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "qtd_aprovada"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "valor_aprovado"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "valor_medio"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [],
+          "colunas": [],
+          "medidas": [
+            "pct_aprovado"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "indicador"
+          },
+          "largura": 3
+        },
+        {
+          "linhas": [
+            "mes"
+          ],
+          "colunas": [],
+          "medidas": [
+            "qtd_aprovada",
+            "valor_aprovado"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "combinado"
+          },
+          "largura": 8
+        },
+        {
+          "linhas": [
+            "complexidade"
+          ],
+          "colunas": [],
+          "medidas": [
+            "valor_aprovado"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "rosca"
+          },
+          "largura": 4
+        },
+        {
+          "linhas": [
+            "grupo_proc"
+          ],
+          "colunas": [],
+          "medidas": [
+            "qtd_aprovada",
+            "valor_aprovado"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "tabela"
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "financiamento"
+          ],
+          "colunas": [],
+          "medidas": [
+            "valor_aprovado"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras_horizontais",
+            "ordenar": "desc"
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "estabelecimento"
+          ],
+          "colunas": [],
+          "medidas": [
+            "qtd_aprovada",
+            "valor_aprovado",
+            "valor_medio"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "tabela",
+            "ordenar": "desc",
+            "limite": 15
+          },
+          "largura": 12
+        },
+        {
+          "linhas": [
+            "categoria_profissional"
+          ],
+          "colunas": [],
+          "medidas": [
+            "qtd_aprovada"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras_horizontais",
+            "ordenar": "desc",
+            "limite": 10
+          },
+          "largura": 6
+        },
+        {
+          "linhas": [
+            "subgrupo"
+          ],
+          "colunas": [],
+          "medidas": [
+            "qtd_aprovada"
+          ],
+          "filtros": [],
+          "visual": {
+            "tipo": "barras_horizontais",
+            "ordenar": "desc",
+            "limite": 12
+          },
+          "largura": 6
+        }
+      ]
+    }
+  ]
+}
