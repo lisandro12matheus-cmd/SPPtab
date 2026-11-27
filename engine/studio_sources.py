@@ -16,6 +16,7 @@ import csv
 import gzip
 import io
 import json
+import os
 import re
 import shutil
 import time
@@ -299,17 +300,21 @@ class SinascSource:
         return STUDIO_CACHE / "sinasc" / f"{year}-{stamp}" / f"{uf}.json.gz"
 
     def _build(self, year: int, progress=None) -> tuple[Path, str]:
-        """Monta (uma vez por versão do arquivo anual) um cubo por UF a partir do CSV oficial."""
+        """Monta um cubo por UF a partir do CSV oficial e apaga o pacote anual depois."""
+        lifetime = 24 * 3600 if year == time.localtime().tm_year else 30 * 86400
+        ready = self._ready_folder(year)
+        if ready and time.time() - (ready / "pronto.json").stat().st_mtime < lifetime:
+            return ready, json.loads((ready / "pronto.json").read_text(encoding="utf-8")).get("atualizado", "")
         archive, updated_at = tb._sinasc_archive(year, (lambda _p, stage: progress(stage)) if progress else None)
-        stamp = f"{int(archive.stat().st_mtime)}-f{SINASC_FORMAT}"
+        stamp = f"{int(time.time())}-f{SINASC_FORMAT}"
         folder = STUDIO_CACHE / "sinasc" / f"{year}-{stamp}"
         done = folder / "pronto.json"
-        if done.is_file():
-            return folder, updated_at
         folder.mkdir(parents=True, exist_ok=True)
-        with tb.interprocess_lock(folder / "montagem.lock"):
-            if done.is_file():
-                return folder, updated_at
+        with tb.interprocess_lock(STUDIO_CACHE / "sinasc" / f"{year}.lock"):
+            ready = self._ready_folder(year)
+            if ready and time.time() - (ready / "pronto.json").stat().st_mtime < lifetime:
+                shutil.rmtree(folder, ignore_errors=True)
+                return ready, json.loads((ready / "pronto.json").read_text(encoding="utf-8")).get("atualizado", "")
             by_uf: dict[str, dict[str, dict[tuple, int]]] = {}
             scanned = 0
             with zipfile.ZipFile(archive) as bundle:
@@ -357,6 +362,14 @@ class SinascSource:
         for old in (STUDIO_CACHE / "sinasc").glob(f"{year}-*"):
             if old != folder and old.is_dir():
                 shutil.rmtree(old, ignore_errors=True)
+        # O resumo de nascidos por município (usado na cobertura vacinal) sai do mesmo pacote: monta
+        # agora, enquanto ele está aqui, e depois apaga o pacote anual (não fica salvo no computador).
+        try:
+            tb._sinasc_resident_births(year, None)
+        except Exception:
+            pass
+        archive.unlink(missing_ok=True)
+        archive.with_suffix(".json").unlink(missing_ok=True)
         return folder, updated_at
 
     def _cube(self, recorte: dict[str, Any], progress=None) -> tuple[list[list], str]:
@@ -1137,6 +1150,30 @@ class DatasusMonthlySource(SinascSource):
     def _cube_path(self, uf: str, year: int, month: int) -> Path:
         return self._folder(uf) / f"{year}{month:02d}-f{self.fmt}.json.gz"
 
+    def dictionaries(self, recorte: dict[str, Any]) -> dict[str, Any]:
+        """Nomes guardados num JSON pequeno (30 dias). O pacote de definições TAB_ que o Studio baixar
+        só para isso é apagado depois; se o usuário já o tinha (a tela Tabular dados usa), fica."""
+        path = STUDIO_CACHE / "nomes" / f"{type(self).__name__}-{recorte['uf']}.json"
+        if path.is_file() and time.time() - path.stat().st_mtime < 30 * 86400:
+            try:
+                return json.loads(path.read_text(encoding="utf-8"))
+            except ValueError:
+                pass
+        originals = tb.UPLOADS / "DEFINICOES" / "originais"
+        had = {system: (originals / f"TAB_{system}.zip").is_file() for system in ("SIA", "SIH")}
+        out = self._build_dictionaries(recorte)
+        if out:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+        for system, existed in had.items():
+            if not existed:
+                (originals / f"TAB_{system}.zip").unlink(missing_ok=True)
+                shutil.rmtree(tb.UPLOADS / "DEFINICOES" / system / "referencias", ignore_errors=True)
+        return out
+
+    def _build_dictionaries(self, recorte: dict[str, Any]) -> dict[str, Any]:
+        return {}
+
     def _mapping(self, relation: str, desc: str | None = None) -> dict:
         option = {"relation": relation}
         if desc:
@@ -1146,64 +1183,97 @@ class DatasusMonthlySource(SinascSource):
         except Exception:
             return {}
 
-    def _ensure_file(self, uf: str, year: int, month: int, progress=None) -> Path | None:
-        import datasus
+    def _library_file(self, uf: str, year: int, month: int) -> Path | None:
+        """Arquivo que o próprio usuário já baixou pela tela Buscar arquivos (esse nunca é apagado)."""
         folder = tb.UPLOADS / self.system.upper() / str(year) / f"{month:02d}" / self.kind
         name = f"{self.kind}{uf}{year % 100:02d}{month:02d}.dbc"
         existing = next((p for p in folder.glob("*") if p.name.upper() == name.upper()), None) if folder.is_dir() else None
-        if existing and existing.stat().st_size > 0:
-            return existing
+        return existing if existing and existing.stat().st_size > 0 else None
+
+    def _download_temporary(self, uf: str, year: int, month: int, progress=None) -> Path | None:
+        """Baixa para uma pasta temporária do Studio, fora da biblioteca; quem chama apaga depois."""
+        import datasus
+        name = f"{self.kind}{uf}{year % 100:02d}{month:02d}.dbc"
         available = [item for item in datasus.select_files(self.system, year, month, uf) if str(item.get("name", "")).upper() == name.upper()]
         if not available:
             return None
-        if progress: progress(f"Baixando {name} do DATASUS para a biblioteca (só na primeira vez)")
-        result = datasus.download_selected(self.system, year, month, [available[0]["name"]], available, uf)
-        return tb.UPLOADS / result["files"][0]["path"]
+        item = available[0]
+        folder = STUDIO_CACHE / "temporarios"
+        folder.mkdir(parents=True, exist_ok=True)
+        target = folder / f"{name}.{os.getpid()}.part"
+        if progress: progress(f"Baixando {name} do DATASUS (o arquivo é apagado depois de organizado)")
+        try:
+            try:
+                datasus.portal_download_file(item["remote"], item["name"], target)
+            except Exception:
+                datasus._download_via_ftp(item["remote"], target, item.get("size"))
+            datasus.validate_dbc_header(target)
+        except Exception:
+            target.unlink(missing_ok=True)
+            raise
+        return target
+
+    def _ensure_file(self, uf: str, year: int, month: int, progress=None) -> tuple[Path, bool] | None:
+        """(arquivo, temporário?) ou None quando a competência ainda não foi publicada."""
+        library = self._library_file(uf, year, month)
+        if library is not None:
+            return library, False
+        temporary = self._download_temporary(uf, year, month, progress)
+        return (temporary, True) if temporary is not None else None
 
     def _build_month(self, uf: str, year: int, month: int, progress=None) -> dict | None:
         target = self._cube_path(uf, year, month)
-        source = self._ensure_file(uf, year, month, progress)
-        if source is None:
-            return None
-        stamp = f"{source.stat().st_size}-{int(source.stat().st_mtime)}"
+        cached = None
         if target.is_file():
             with gzip.open(target, "rt", encoding="utf-8") as stream:
                 cached = json.load(stream)
-            if cached.get("origem") == stamp:
+            library = self._library_file(uf, year, month) if hasattr(self, "_library_file") else None
+            # Resumo pronto: só refaz se o usuário tiver um arquivo novo na biblioteca para esta competência.
+            if library is None or cached.get("origem") == f"{library.stat().st_size}-{int(library.stat().st_mtime)}":
                 return cached
-        self._folder(uf).mkdir(parents=True, exist_ok=True)
-        with tb.interprocess_lock(self._folder(uf) / f"{year}{month:02d}.lock"):
-            dbf = Path(tb.decompress(source))
-            try:
-                _c, _h, _r, layout = tb.dbf_layout(dbf)
-                missing = [f for f in self.fields if f not in layout]
-                if missing:
-                    raise ValueError(f"O arquivo {source.name} não tem os campos " + ", ".join(missing) + ".")
-                towns: dict[str, dict[tuple, list]] = {}
-                outside = 0
+        found = self._ensure_file(uf, year, month, progress)
+        if found is None:
+            return cached
+        source, is_temporary = found
+        try:
+            stamp = "temporario" if is_temporary else f"{source.stat().st_size}-{int(source.stat().st_mtime)}"
+            self._folder(uf).mkdir(parents=True, exist_ok=True)
+            with tb.interprocess_lock(self._folder(uf) / f"{self.kind}-{year}{month:02d}.lock"):
+                dbf = Path(tb.decompress(source))
+                try:
+                    _c, _h, _r, layout = tb.dbf_layout(dbf)
+                    missing = [f for f in self.fields if f not in layout]
+                    if missing:
+                        raise ValueError(f"O arquivo {self.kind}{uf}{year % 100:02d}{month:02d} não tem os campos " + ", ".join(missing) + ".")
+                    towns: dict[str, dict[tuple, list]] = {}
+                    outside = 0
+                    label = f"{self.kind}{uf}{year % 100:02d}{month:02d}"
 
-                def scan(done, total):
-                    if progress: progress(f"Organizando {source.name} por município · {done:,} de {total:,} {self.record_word} (só na primeira vez)".replace(",", "."))
+                    def scan(done, total):
+                        if progress: progress(f"Organizando {label} por município · {done:,} de {total:,} {self.record_word} (só na primeira vez)".replace(",", "."))
 
-                for raw in tb.iter_dbf_fields(dbf, self.fields, scan_callback=scan):
-                    item = self.row(month, dict(zip(self.fields, raw)), uf)
-                    if item is None:
-                        outside += 1
-                        continue
-                    town, key, numbers = item
-                    current = towns.setdefault(town, {}).setdefault(key, [0] * (self.n_values + 1))
-                    for i, n in enumerate(numbers):
-                        current[i] += n
-                    current[-1] += 1
-            finally:
-                dbf.unlink(missing_ok=True)
-            payload = {"formato": self.fmt, "origem": stamp, "arquivo": source.name, "fora_da_uf": outside,
-                       "municipios": {t: [[*k, *(round(x, 2) if isinstance(x, float) else x for x in v)] for k, v in rows.items()] for t, rows in towns.items()}}
-            temporary = target.with_suffix(".tmp")
-            with gzip.open(temporary, "wt", encoding="utf-8") as output:
-                json.dump(payload, output, ensure_ascii=True, separators=(",", ":"))
-            temporary.replace(target)
-            return payload
+                    for raw in tb.iter_dbf_fields(dbf, self.fields, scan_callback=scan):
+                        item = self.row(month, dict(zip(self.fields, raw)), uf)
+                        if item is None:
+                            outside += 1
+                            continue
+                        town, key, numbers = item
+                        current = towns.setdefault(town, {}).setdefault(key, [0] * (self.n_values + 1))
+                        for i, n in enumerate(numbers):
+                            current[i] += n
+                        current[-1] += 1
+                finally:
+                    dbf.unlink(missing_ok=True)
+                payload = {"formato": self.fmt, "origem": stamp, "arquivo": f"{self.kind}{uf}{year % 100:02d}{month:02d}.dbc", "fora_da_uf": outside,
+                           "municipios": {t: [[*k, *(round(x, 2) if isinstance(x, float) else x for x in v)] for k, v in rows.items()] for t, rows in towns.items()}}
+                temporary = target.with_suffix(".tmp")
+                with gzip.open(temporary, "wt", encoding="utf-8") as output:
+                    json.dump(payload, output, ensure_ascii=True, separators=(",", ":"))
+                temporary.replace(target)
+                return payload
+        finally:
+            if is_temporary:
+                source.unlink(missing_ok=True)
 
     def published_months(self, recorte: dict[str, Any]) -> list[int]:
         # Oferece o ano todo (até o mês corrente): o que o DATASUS ainda não publicou vira nota no cálculo.
@@ -1257,7 +1327,7 @@ class SihSource(DatasusMonthlySource):
     n_values = 4
     record_word = "AIHs"
 
-    def dictionaries(self, recorte: dict[str, Any]) -> dict[str, Any]:
+    def _build_dictionaries(self, recorte: dict[str, Any]) -> dict[str, Any]:
         out: dict[str, Any] = {"cid": {code: f"{code} · {name}" for code, name in tb._sim_cid_names().items()}}
         out["cid"]["NI"] = "Diagnóstico não informado"
         try:
@@ -1304,7 +1374,7 @@ class SiaSource(DatasusMonthlySource):
     n_values = 4
     record_word = "registros"
 
-    def dictionaries(self, recorte: dict[str, Any]) -> dict[str, Any]:
+    def _build_dictionaries(self, recorte: dict[str, Any]) -> dict[str, Any]:
         out: dict[str, Any] = {}
         try:
             tb.ensure_archive("SIA")
@@ -1356,49 +1426,49 @@ class CnesSource(DatasusMonthlySource):
     folder_name = "cnes"
     archive = "SIA"
 
-    def _ensure_file(self, uf: str, year: int, month: int, progress=None) -> Path | None:
+    def _library_file(self, uf: str, year: int, month: int) -> Path | None:
+        return None  # o CNES não fica na biblioteca: sempre baixa, organiza e apaga
+
+    def _ensure_file(self, uf: str, year: int, month: int, progress=None) -> tuple[Path, bool] | None:
         from ftplib import FTP, error_perm
-        folder = STUDIO_CACHE / "cnes" / "arquivos"
+        folder = STUDIO_CACHE / "temporarios"
         folder.mkdir(parents=True, exist_ok=True)
         name = f"{self.kind}{uf}{year % 100:02d}{month:02d}.dbc"
-        target = folder / name
-        absent = folder / (name + ".ausente")
-        if target.is_file() and target.stat().st_size > 0:
-            return target
+        absent = STUDIO_CACHE / "cnes" / f"{name}.ausente"
         if absent.is_file() and time.time() - absent.stat().st_mtime < 12 * 3600:
             return None
-        with tb.interprocess_lock(folder / (name + ".lock")):
-            if target.is_file() and target.stat().st_size > 0:
-                return target
-            remote = f"{CNES_DIRECTORY}/{self.kind}/{name}"
-            ftp = FTP("ftp.datasus.gov.br", timeout=60)
+        target = folder / f"{name}.{os.getpid()}.part"
+        remote = f"{CNES_DIRECTORY}/{self.kind}/{name}"
+        ftp = FTP("ftp.datasus.gov.br", timeout=60)
+        try:
+            ftp.login(); ftp.set_pasv(True)
             try:
-                ftp.login(); ftp.set_pasv(True)
-                try:
-                    size = ftp.size(remote)
-                except error_perm as exc:
-                    if "550" in str(exc):
-                        absent.write_text(str(time.time()), encoding="utf-8")
-                        return None
-                    raise
-                if progress: progress(f"Baixando {name} do CNES/DATASUS (só na primeira vez)")
-                temporary = target.with_suffix(".part")
-                with temporary.open("wb") as stream:
-                    ftp.retrbinary("RETR " + remote, stream.write, blocksize=1024 * 1024)
-                if size and temporary.stat().st_size != size:
-                    temporary.unlink(missing_ok=True)
-                    raise ValueError(f"O arquivo {name} chegou incompleto do DATASUS.")
-                temporary.replace(target)
-                absent.unlink(missing_ok=True)
-                return target
-            finally:
-                try: ftp.close()
-                except OSError: pass
+                size = ftp.size(remote)
+            except error_perm as exc:
+                if "550" in str(exc):
+                    absent.parent.mkdir(parents=True, exist_ok=True)
+                    absent.write_text(str(time.time()), encoding="utf-8")
+                    return None
+                raise
+            if progress: progress(f"Baixando {name} do CNES/DATASUS (o arquivo é apagado depois de organizado)")
+            with target.open("wb") as stream:
+                ftp.retrbinary("RETR " + remote, stream.write, blocksize=1024 * 1024)
+            if size and target.stat().st_size != size:
+                target.unlink(missing_ok=True)
+                raise ValueError(f"O arquivo {name} chegou incompleto do DATASUS.")
+            absent.unlink(missing_ok=True)
+            return target, True
+        except Exception:
+            target.unlink(missing_ok=True)
+            raise
+        finally:
+            try: ftp.close()
+            except OSError: pass
 
     def _cube_path(self, uf: str, year: int, month: int) -> Path:
         return self._folder(uf) / f"{self.kind}-{year}{month:02d}-f{self.fmt}.json.gz"
 
-    def dictionaries(self, recorte: dict[str, Any]) -> dict[str, Any]:
+    def _build_dictionaries(self, recorte: dict[str, Any]) -> dict[str, Any]:
         out: dict[str, Any] = {}
         try:
             tb.ensure_archive("SIA")
@@ -1420,7 +1490,7 @@ class CnesSource(DatasusMonthlySource):
             # Fotografia: a competência mais recente do período que já foi publicada.
             chosen = None
             for month in sorted(recorte["meses"], reverse=True):
-                if self._ensure_file(recorte["uf"], recorte["ano"], month, progress) is not None:
+                if self._build_month(recorte["uf"], recorte["ano"], month, progress) is not None:
                     chosen = month
                     break
             if chosen is None:
@@ -1454,8 +1524,8 @@ class CnesLtSource(CnesSource):
     kind, fmt, n_values, record_word = "LT", 1, 3, "registros de leitos"
     fields = ["CNES", "CODUFMUN", "TP_LEITO", "CODLEITO", "TP_UNID", "TPGESTAO", "NAT_JUR", "QT_EXIST", "QT_SUS", "QT_NSUS"]
 
-    def dictionaries(self, recorte: dict[str, Any]) -> dict[str, Any]:
-        out = super().dictionaries(recorte)
+    def _build_dictionaries(self, recorte: dict[str, Any]) -> dict[str, Any]:
+        out = super()._build_dictionaries(recorte)
         try:
             tb.ensure_archive("SIH")
             beds = tb.relation_mapping("SIH", {"relation": "CNV/LEITOS.CNV"}) or {}
