@@ -10,6 +10,7 @@
   "primeiro_ano": 2014,
   "uf_inteira": true,
   "unidade_contagem": "análises",
+  "rotulo_municipio": "Município da coleta",
   "cor": "#1f77b4",
   "campos": [
     "mes",

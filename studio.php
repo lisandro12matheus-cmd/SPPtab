@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f4f7f8"><meta name="csrf-token" content="<?= htmlspecialchars(tabwin2_csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
   <title>TabulaStudio · TabulaSUS</title>
-  <link rel="stylesheet" href="assets/app.css?v=22"><link rel="stylesheet" href="assets/brand.css?v=1"><link rel="stylesheet" href="assets/compact-headings.css?v=1"><link rel="stylesheet" href="assets/studio.css?v=6">
-  <script src="assets/sidebar.js?v=4" defer></script><script src="assets/studio.js?v=25" defer></script>
+  <link rel="stylesheet" href="assets/app.css?v=22"><link rel="stylesheet" href="assets/brand.css?v=1"><link rel="stylesheet" href="assets/compact-headings.css?v=1"><link rel="stylesheet" href="assets/studio.css?v=7">
+  <script src="assets/sidebar.js?v=4" defer></script><script src="assets/studio.js?v=26" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -34,29 +34,25 @@
       <section class="studio-head">
         <div class="studio-title">
           <div class="eyebrow"><span class="eyebrow-line"></span> PAINEL</div>
-          <input id="panelName" class="panel-name" type="text" maxlength="80" value="Novo painel" aria-label="Nome do painel">
-          <label class="base-select" title="Base usada pelo assistente e pelos novos blocos. Cada bloco guarda a própria base.">
-            <span class="base-dot" aria-hidden="true"></span>
-            <span class="base-label">Base</span>
-            <select id="baseSelect" aria-label="Base de dados"></select>
-          </label>
+          <input id="panelName" class="panel-name" type="text" maxlength="80" value="Novo painel" aria-label="Nome do painel" title="Clique para renomear o painel">
           <span class="panel-meta" id="panelMeta"></span>
         </div>
-        <div class="studio-actions">
-          <span class="undo-group"><button class="s-btn ghost icon" id="undoPanel" type="button" title="Desfazer (Ctrl+Z)" aria-label="Desfazer" disabled>↶</button><button class="s-btn ghost icon" id="redoPanel" type="button" title="Refazer (Ctrl+Y)" aria-label="Refazer" disabled>↷</button></span>
-          <button class="s-btn ghost" id="newPanel" type="button">Novo</button>
-          <button class="s-btn ghost" id="openTemplates" type="button">Modelos prontos</button>
-          <button class="s-btn ghost" id="openPanels" type="button">Abrir</button>
-          <button class="s-btn ghost" id="panelMore" type="button" aria-haspopup="menu" title="Imprimir, exportar ou importar">Mais ▾</button>
+        <div class="studio-actions" role="toolbar" aria-label="Ações do painel">
+          <span class="tool-group"><button class="s-btn ghost icon" id="undoPanel" type="button" title="Desfazer (Ctrl+Z)" aria-label="Desfazer" disabled>↶</button><button class="s-btn ghost icon" id="redoPanel" type="button" title="Refazer (Ctrl+Y)" aria-label="Refazer" disabled>↷</button></span>
+          <span class="tool-group"><button class="s-btn ghost" id="newPanel" type="button">Novo</button><button class="s-btn ghost" id="openTemplates" type="button">Modelos prontos</button><button class="s-btn ghost" id="openPanels" type="button">Abrir</button><button class="s-btn ghost" id="panelMore" type="button" aria-haspopup="menu" title="Imprimir, exportar ou importar">Mais ▾</button></span>
           <button class="s-btn primary" id="savePanel" type="button">Salvar painel</button>
           <input type="file" id="importFile" accept=".json,application/json" hidden>
         </div>
       </section>
 
-      <section class="recorte-bar" aria-label="Recorte do painel">
+      <section class="recorte-bar" aria-label="Base e recorte do painel">
+        <label class="r-field base-field" title="Base usada pelo assistente e pelos novos blocos. Cada bloco guarda a própria base.">
+          <span>Base de dados</span>
+          <span class="base-select"><span class="base-dot" aria-hidden="true"></span><select id="baseSelect" aria-label="Base de dados"></select></span>
+        </label>
         <label class="r-field"><span>UF</span><select id="recUf"></select></label>
-        <label class="r-field wide"><span>Município de residência</span><select id="recMun"><option>Carregando…</option></select></label>
-        <label class="r-field"><span>Ano</span><select id="recAno"></select></label>
+        <label class="r-field wide"><span>Município</span><select id="recMun"><option>Carregando…</option></select></label>
+        <label class="r-field narrow"><span>Ano</span><select id="recAno"></select></label>
         <div class="r-field months"><span>Meses</span>
           <button class="month-toggle" id="monthToggle" type="button" aria-expanded="false">jan–set</button>
           <div class="month-pop" id="monthPop" hidden></div>
@@ -70,22 +66,32 @@
 
       <section class="composer" aria-label="Assistente">
         <div class="composer-head">
-          <strong>Descreva o que você quer ver</strong>
-          <span class="mode-pill" title="Nesta versão um interpretador por regras procura termos do dicionário da base. Nenhum dado sai do computador e nada precisa ser baixado.">Assistente: modo básico · regras</span>
+          <strong>O que você quer ver?</strong>
+          <span class="mode-pill" title="Nesta versão um interpretador por regras procura termos do dicionário da base. Nenhum dado sai do computador e nada precisa ser baixado.">assistente por regras · sem IA</span>
         </div>
         <form class="composer-form" id="askForm" autocomplete="off">
-          <input id="askInput" type="text" maxlength="400" placeholder="Ex.: cobertura da tríplice viral por mês" aria-label="Pedido em português">
-          <button class="s-btn primary" type="submit" id="askButton">Interpretar</button>
-          <button class="s-btn ghost" type="button" id="manualButton" title="Montar o bloco pelos menus, sem escrever">Montar com cliques</button>
-          <button class="s-btn ghost" type="button" id="writeSpec" title="Escrever o bloco na linguagem simplificada (base, linhas, medidas, filtro…)">Linguagem simplificada</button>
-          <button class="s-btn ghost" type="button" id="addTextBlock" title="Título de seção ou observação no painel">+ Bloco de texto</button>
+          <div class="ask-box">
+            <svg class="ask-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+            <input id="askInput" type="text" maxlength="400" placeholder="Ex.: cobertura da tríplice viral por mês" aria-label="Pedido em português" aria-describedby="askKeys">
+            <kbd class="ask-key" id="askKeys" title="Atalho: tecla / leva ao pedido">/</kbd>
+            <button class="s-btn primary" type="submit" id="askButton">Interpretar</button>
+          </div>
+          <div class="ask-alt"><span>ou</span>
+            <button class="link-btn" type="button" id="manualButton" title="Montar o bloco pelos menus, sem escrever">montar com cliques</button>
+            <button class="link-btn" type="button" id="writeSpec" title="Escrever o bloco na linguagem simplificada (base, linhas, medidas, filtro…)">escrever na linguagem simplificada</button>
+            <button class="link-btn" type="button" id="addTextBlock" title="Título de seção ou observação no painel">adicionar um bloco de texto</button>
+          </div>
         </form>
-        <p class="base-hint" id="baseHint"></p>
-        <div class="suggestions" id="suggestions"></div>
+        <div class="suggest-row"><span class="suggest-label">Experimente</span><div class="suggestions" id="suggestions"></div></div>
+        <details class="base-about"><summary>Sobre esta base</summary><p class="base-hint" id="baseHint"></p></details>
         <div class="interp" id="interp" hidden></div>
       </section>
 
       <section class="canvas" id="canvas" aria-label="Painel">
+        <div class="panel-progress" id="panelProgress" hidden role="status" aria-live="polite">
+          <div class="pp-text"><strong id="ppTitle">Calculando o painel</strong><span id="ppStage"></span></div>
+          <div class="pp-track"><span id="ppFill"></span></div>
+        </div>
         <div class="panel-filters" id="panelFilters" aria-live="polite"></div>
         <div class="canvas-empty" id="canvasEmpty">
           <div class="empty-art" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
@@ -96,7 +102,7 @@
         <div class="blocks" id="blocks"></div>
       </section>
 
-      <footer class="studio-foot">Protótipo do TabulaStudio · bases PNI (RNDS) e SINASC · a cobertura sai do mesmo cálculo do relatório pronto do indicador 4.</footer>
+      <footer class="studio-foot">Protótipo do TabulaStudio · os números saem dos mesmos arquivos oficiais dos relatórios prontos · nenhum dado sai deste computador.</footer>
     </main>
   </div>
 

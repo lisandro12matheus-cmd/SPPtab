@@ -92,6 +92,8 @@ class Base:
         self.fields: list[str] = data["campos"]
         self.index = {name: i for i, name in enumerate(self.fields)}
         self.dims.setdefault("municipio", dict(MUNICIPALITY_DIM))
+        if data.get("rotulo_municipio"):  # ex.: SIA conta pelo estabelecimento, violência pela notificação
+            self.dims["municipio"]["rotulo"] = data["rotulo_municipio"]
         self.index["municipio"] = len(self.fields)
         # Números somados por ficha (ex.: contatos examinados) vêm depois do município no fato.
         self.values: list[str] = list(data.get("valores") or [])
@@ -1815,7 +1817,7 @@ def panel_delete(payload: dict[str, Any]) -> dict[str, Any]:
 
 JOBS = STUDIO_ROOT / "jobs"
 RESULT_LIFETIME = 30 * 60
-RESULT_FORMAT = 9  # muda quando o formato do resultado muda, para não reaproveitar cálculos antigos
+RESULT_FORMAT = 10  # muda quando o formato do resultado muda, para não reaproveitar cálculos antigos
 STALE_AFTER = 20 * 60
 
 

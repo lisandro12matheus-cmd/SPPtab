@@ -29,7 +29,8 @@
     panelFilters: $('panelFilters'), panelMeta: $('panelMeta'), baseSelect: $('baseSelect'), baseHint: $('baseHint'),
     editorDialog: $('editorDialog'), editorForm: $('editorForm'), editorBody: $('editorBody'), editorError: $('editorError'), editorTitle: $('editorTitle'),
     listDialog: $('listDialog'), listTitle: $('listTitle'), listSubtitle: $('listSubtitle'), listBody: $('listBody'),
-    specDialog: $('specDialog'), specDsl: $('specDsl'), specJson: $('specJson'), specTitle: $('specTitle'), specError: $('specError'), toast: $('toast')
+    specDialog: $('specDialog'), specDsl: $('specDsl'), specJson: $('specJson'), specTitle: $('specTitle'), specError: $('specError'), toast: $('toast'),
+    progress: $('panelProgress'), ppTitle: $('ppTitle'), ppStage: $('ppStage'), ppFill: $('ppFill')
   };
 
   const state = {
@@ -396,7 +397,11 @@
     } else {
       const block = { id: uid(), especificacao: pending.especificacao, titulo: pending.titulo, pedido: pending.pedido, largura: defaultWidth(pending.especificacao), proprio, compararProprio: ownCompare(pending.especificacao), vista: 'grafico' };
       state.panel.blocos.push(block); renderBlocks(); enqueue(block);
-      requestAnimationFrame(() => document.getElementById(`b-${block.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+      requestAnimationFrame(() => {
+        const node = document.getElementById(`b-${block.id}`); if (!node) return;
+        node.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        node.classList.add('is-new'); setTimeout(() => node.classList.remove('is-new'), 1800);
+      });
     }
     el.askInput.value = '';
     closeInterpretation(); saveDraft();
@@ -500,7 +505,7 @@
     }
     existing.forEach((node) => node.remove());
     order.forEach((node) => el.blocks.append(node));
-    updatePanelMeta();
+    updatePanelMeta(); updateProgress();
   }
   // Onde o bloco olha: município do painel, comparação ou município filtrado.
   function placeLabel(spec) {
@@ -515,7 +520,8 @@
     return recorte.incluir_principal === false ? `${shown} (sem ${main})` : `${main} + ${shown}`;
   }
   function baseTag(baseId) {
-    if (state.bases.length < 2) return '';
+    const used = new Set(state.panel.blocos.filter((b) => !isText(b)).map((b) => b.especificacao.base));
+    if (used.size < 2) return '';
     const base = state.bases.find((b) => b.id === baseId);
     return base ? `<em class="base-tag" style="--c:${escapeHtml(base.cor || BASE_COLOR)}">${escapeHtml(base.nome_curto)}</em>` : '';
   }
@@ -545,8 +551,61 @@
         : (textHtml(block.texto) || '<p class="muted">Bloco de texto vazio. Use ⋯ → Editar texto.</p>')}</div>`;
     if (editing) node.querySelector('.text-input').focus();
   }
+  // Esqueleto no formato do visual pedido: o usuário já vê onde o resultado vai aparecer.
+  function skeletonHtml(kind) {
+    const sh = (style = '') => `<i class="sk-shape" style="${style}"></i>`;
+    let shape;
+    if (kind === 'indicador') shape = `<div class="sk-kpi">${sh()}${sh()}</div>`;
+    else if (kind === 'barras_horizontais') shape = `<div class="sk-hbars">${[78, 64, 52, 40, 28].map((w) => `<div>${sh()}${sh(`width:${w}%`)}</div>`).join('')}</div>`;
+    else if (kind === 'rosca') shape = `<div class="sk-donut">${sh()}<div>${sh('width:80%')}${sh('width:64%')}${sh('width:72%')}${sh('width:50%')}</div></div>`;
+    else if (kind === 'tabela') shape = `<div class="sk-table">${[100, 92, 96, 88, 94, 80].map((w) => sh(`width:${w}%`)).join('')}</div>`;
+    else if (kind === 'linha' || kind === 'area' || kind === 'mapa') shape = `<div class="sk-line sk-shape"></div>`;
+    else shape = `<div class="sk-bars">${[46, 72, 58, 88, 64, 78, 52, 68].map((h) => sh(`height:${h}%`)).join('')}</div>`;
+    return `<div class="sk">${shape}<div class="sk-status queued"><b></b><span>Na fila: os blocos são calculados três por vez.</span></div></div>`;
+  }
+  // "Organizando VIOL 2025 · 100.000 de 737.540 fichas" -> 14%
+  function stagePercent(text) {
+    const m = String(text).match(/([\d.]+)\s+de\s+([\d.]+)/);
+    if (!m) return null;
+    const done = Number(m[1].replace(/\./g, '')); const total = Number(m[2].replace(/\./g, ''));
+    return total > 0 && done <= total ? Math.round((100 * done) / total) : null;
+  }
+  function showStage(block, text) {
+    block.etapa = text;
+    const box = document.querySelector(`#b-${block.id} .sk-status`); if (!box) return;
+    box.classList.remove('queued');
+    const pct = stagePercent(text);
+    box.querySelector('span').textContent = `${text}${pct === null ? '…' : ''}`;
+    let bar = box.parentElement.querySelector('.sk-progress');
+    if (pct !== null) {
+      if (!bar) { bar = document.createElement('div'); bar.className = 'sk-progress'; bar.innerHTML = '<span></span>'; box.after(bar); }
+      bar.firstElementChild.style.width = `${pct}%`;
+    }
+    updateProgress();
+  }
+  // Barra do painel: quantos blocos faltam e a etapa mais demorada no momento.
+  function updateProgress() {
+    if (!el.progress) return;
+    const blocks = state.panel.blocos.filter((b) => !isText(b));
+    const pending = blocks.filter((b) => !b.resultado && !b.erro);
+    if (!pending.length) { el.progress.hidden = true; return; }
+    const done = blocks.length - pending.length;
+    const running = pending.filter((b) => b.etapa);
+    const stage = running.map((b) => b.etapa).find((t) => stagePercent(t) !== null) || running[0]?.etapa || 'Preparando o cálculo';
+    const pct = stagePercent(stage);
+    el.progress.hidden = false;
+    el.ppTitle.textContent = `Calculando ${pending.length === 1 ? '1 bloco' : `${pending.length} blocos`}${done ? ` · ${done} de ${blocks.length} prontos` : ''}`;
+    el.ppStage.textContent = pct === null ? `${stage}…` : `${stage} (${pct}%)`;
+    const track = el.ppFill.parentElement;
+    track.classList.toggle('indet', pct === null);
+    el.ppFill.style.width = pct === null ? '' : `${pct}%`;
+  }
+  function accentOf(baseId) {
+    return state.bases.find((b) => b.id === baseId)?.cor || state.catalogs[baseId]?.base?.cor || BASE_COLOR;
+  }
   function drawBlock(node, block) {
     if (isText(block)) { drawText(node, block); return; }
+    node.style.setProperty('--accent', accentOf(block.especificacao.base));
     const spec = block.especificacao;
     const recorte = spec.recorte;
     const status = block.erro ? 'error' : block.resultado ? 'ok' : 'loading';
@@ -555,22 +614,25 @@
       : panelInfo?.ignorados?.length ? `<em class="pf-badge off" title="${escapeHtml(panelInfo.ignorados.map((f) => f.motivo).join(' '))}">filtro do painel não se aplica</em>` : '';
     node.innerHTML = `<header class="block-head">
         <button type="button" class="grip" draggable="true" title="Arrastar para reorganizar" aria-label="Arrastar bloco">⠿</button>
-        <div class="block-title"><h3 title="${escapeHtml(block.pedido || block.titulo || '')}">${escapeHtml(block.titulo || 'Calculando…')}</h3>
+        <div class="block-title"><h3 title="${escapeHtml(block.pedido || block.titulo || '')}">${block.titulo ? escapeHtml(block.titulo) : '<i class="sk-shape sk-title" aria-label="Calculando"></i>'}</h3>
           <small>${block.drill?.length ? `<button type="button" class="drill-up" data-act="drill-up" title="Voltar ao nível anterior">◂ voltar</button><em class="drill-tag">detalhe: ${escapeHtml(block.drill.map((d) => d.rotulo).join(' › '))}</em>` : ''}${baseTag(spec.base)}${escapeHtml(placeLabel(spec))} · ${escapeHtml(periodText(recorte))}${block.proprio ? ' <em class="own">recorte próprio</em>' : ''}${filterBadge}</small></div>
         <button type="button" class="more" data-act="menu" title="Opções do bloco" aria-haspopup="menu">⋯</button></header>
       <div class="block-body" data-status="${status}"></div>
       ${block.resultado?.notas?.length ? `<details class="block-notes"><summary>Notas e fonte (${block.resultado.notas.length})</summary><ul>${block.resultado.notas.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul></details>` : ''}`;
     const body = node.querySelector('.block-body');
-    if (status === 'loading') body.innerHTML = `<div class="skeleton"><span></span><p>Preparando o cálculo…</p></div>`;
+    if (status === 'loading') {
+      body.innerHTML = skeletonHtml(block.vista === 'tabela' ? 'tabela' : spec.visual.tipo);
+      if (block.etapa) showStage(block, block.etapa);
+    }
     else if (status === 'error') body.innerHTML = `<div class="block-error"><strong>Não foi possível calcular</strong><p>${escapeHtml(block.erro)}</p><button type="button" class="s-btn ghost" data-act="retry">Tentar de novo</button></div>`;
     else renderResult(body, block);
   }
   function enqueue(block) {
     if (isText(block)) return;
-    block.resultado = null; block.erro = null;
+    block.resultado = null; block.erro = null; block.etapa = null;
     const node = document.getElementById(`b-${block.id}`); if (node) drawBlock(node, block);
     state.queue = state.queue.filter((b) => b.id !== block.id); state.queue.push(block);
-    pump();
+    pump(); updateProgress();
   }
   // O cálculo roda num processo em segundo plano; aqui só se acompanha o andamento,
   // para não prender o servidor local, que atende um pedido por vez.
@@ -590,7 +652,8 @@
       const block = state.queue.shift(); state.running += 1;
       const filters = panelFiltersFor(block);
       const key = JSON.stringify([block.especificacao, filters]);
-      const stage = (text) => { const p = document.querySelector(`#b-${block.id} .skeleton p`); if (p) p.textContent = `${text}…`; };
+      showStage(block, 'Preparando o cálculo');
+      const stage = (text) => showStage(block, text);
       runSpec(block.especificacao, stage, filters)
         .then((result) => { if (JSON.stringify([block.especificacao, panelFiltersFor(block)]) === key) { block.resultado = result; block.especificacao = result.especificacao; if (!block.titulo) block.titulo = result.titulo; block.drillPending = false; } })
         .catch((error) => {
@@ -603,10 +666,10 @@
           block.erro = error.message;
         })
         .finally(() => {
-          state.running -= 1;
+          state.running -= 1; block.etapa = null;
           const node = document.getElementById(`b-${block.id}`);
           if (node && state.panel.blocos.includes(block) && (block.resultado || block.erro)) drawBlock(node, block);
-          pump();
+          pump(); updateProgress();
         });
     }
   }
@@ -800,6 +863,9 @@
   function axisMax(result, series) {
     let max = Math.max(0, ...series.flatMap((s) => s.values.filter((v) => v !== null)));
     if (result.meta?.valor) max = Math.max(max, result.meta.valor * 1.08);
+    // Percentual que não passa de 100: o eixo para em 100%.
+    const unit = result.medidas[0]?.unit; const raw = Math.max(0, ...series.flatMap((s) => s.values.filter((v) => v !== null)), result.meta?.valor || 0);
+    if (unit === '%' && raw <= 100) return Math.min(100, niceMax(max * 1.05));
     return niceMax(max * 1.05);
   }
   function measureFmt(result) { const m = result.medidas[0]; return (v) => fmt(v, m.decimals, m.unit); }
@@ -892,7 +958,9 @@
     const values = {}; for (const code of result.linhas) { const v = (map.get(`${code}|`) || {})[m.id]; if (typeof v === 'number') values[code] = v; }
     const nums = Object.values(values); const lo = Math.min(...nums); const hi = Math.max(...nums);
     const sel = selectedCode(block, 'municipio'); const main = result.especificacao.recorte.municipio;
-    const fill = (v) => (typeof v !== 'number' ? '#eef1f3' : `color-mix(in srgb, ${color} ${Math.round(10 + (hi > lo ? (v - lo) / (hi - lo) : 0.5) * 82)}%, #f6f3fa)`);
+    // Contagens: escala raiz quadrada, para um município muito grande não apagar a diferença entre os demais.
+    const counts = !m.unit && lo >= 0; const tf = (v) => (counts ? Math.sqrt(v) : v);
+    const fill = (v) => (typeof v !== 'number' ? '#eef1f3' : `color-mix(in srgb, ${color} ${Math.round(10 + (tf(hi) > tf(lo) ? (tf(v) - tf(lo)) / (tf(hi) - tf(lo)) : 0.5) * 82)}%, #f6f3fa)`);
     let paths = '';
     for (const [code, d] of Object.entries(geo.municipios)) {
       const v = values[code]; const name = result.rotulos.linhas[code] || code;
@@ -968,7 +1036,7 @@
     const series = seriesOf(result); const labels = result.linhas.map((r) => result.rotulos.linhas[r]); const fmtv = measureFmt(result);
     const rowDim = result.dimensoes.linhas; const colDim = result.dimensoes.colunas;
     const perBar = series.length === 1 && hasFixedColors(rowDim);
-    const rowH = series.length > 1 ? 12 * series.length + 12 : 28; const top = 6; const left = Math.min(180, Math.max(96, width * 0.32)); const right = 70;
+    const rowH = series.length > 1 ? Math.max(34, 12 * series.length + 12) : 34; const top = 6; const left = Math.min(width >= 640 ? 240 : 190, Math.max(104, width * 0.34)); const right = 74;
     const H = top + rowH * labels.length + 8; const w = width - left - right; const max = axisMax(result, series);
     const selRow = selectedCode(block, rowDim);
     let svg = `<svg class="chart" viewBox="0 0 ${width} ${H}" role="img" aria-label="Gráfico de barras horizontais">`;
@@ -977,8 +1045,9 @@
       const y0 = top + rowH * i; const rowCode = result.linhas[i];
       const detail = result.detalhes?.[rowCode] || '';
       const dimRow = selRow && selRow !== rowCode;
-      const maxChars = Math.floor((left - 10) / 6.3);
-      svg += `<text x="${left - 9}" y="${y0 + rowH / 2 + 4}" class="tick strong ${dimRow ? 'dim' : ''}" text-anchor="end"><title>${escapeHtml(detail || label)}</title>${escapeHtml(String(label).length > maxChars ? String(label).slice(0, maxChars - 1) + '…' : label)}</text>`;
+      const lines = wrapLabel(label, Math.floor((left - 12) / 6.1));
+      const firstY = y0 + rowH / 2 + 4 - (lines.length - 1) * 6;
+      svg += `<text x="${left - 9}" y="${firstY}" class="tick strong ${dimRow ? 'dim' : ''}" text-anchor="end"><title>${escapeHtml(detail || label)}</title>${lines.map((line, k) => `<tspan x="${left - 9}" ${k ? 'dy="12"' : ''}>${escapeHtml(line)}</tspan>`).join('')}</text>`;
       svg += `<rect x="${left}" y="${y0 + 3}" width="${w}" height="${rowH - 6}" rx="4" class="track"/>`;
       series.forEach((s, j) => {
         const v = s.values[i]; if (v === null) return;
@@ -990,6 +1059,16 @@
       });
     });
     return svg + '</svg>';
+  }
+  // Quebra o rótulo em até duas linhas no espaço disponível (só corta se não couber em duas).
+  function wrapLabel(label, maxChars) {
+    const text = String(label ?? ''); if (text.length <= maxChars) return [text];
+    const words = text.split(' '); let first = '';
+    while (words.length && (first + (first ? ' ' : '') + words[0]).length <= maxChars) first += (first ? ' ' : '') + words.shift();
+    if (!first) { first = text.slice(0, maxChars); words.splice(0, words.length, text.slice(maxChars)); }
+    let second = words.join(' ');
+    if (second.length > maxChars) second = second.slice(0, maxChars - 1) + '…';
+    return second ? [first, second] : [first];
   }
   function donutSvg(result, width, _H, block) {
     const series = seriesOf(result)[0]; const labels = result.linhas.map((r) => result.rotulos.linhas[r]); const fmtv = measureFmt(result);
@@ -1031,7 +1110,11 @@
     const comp = result.componentes?.[m.id];
     let sub = '';
     if (comp) sub = `${fmt(comp.num)} ${comp.rotulo_num} ÷ ${fmt(comp.den)} ${comp.rotulo_den}`;
-    else if (!m.unit) sub = `${lowerLabel(m.label)} · ${monthRange(result.meses_publicados)}/${result.especificacao.recorte.ano}`;
+    else if (!m.unit) {
+      // O período já está no cabeçalho; só repete quando é outro (ex.: fotografia do CNES em dez/2025).
+      const shown = monthRange(result.meses_publicados); const asked = monthRange(result.especificacao.recorte.meses || []);
+      sub = lowerLabel(m.label) + (shown && shown !== asked ? ` · ${shown}/${result.especificacao.recorte.ano}` : '');
+    }
     const gaps = result.meses_incompletos || [];
     const gapNote = gaps.length ? `<small class="kpi-gap">sem ${monthRange(gaps)}: SINASC incompleto</small>` : '';
     let goal = '';
@@ -1431,6 +1514,9 @@
   });
   document.addEventListener('keydown', (event) => {
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName);
+    if (event.key === '/' && !typing && !event.ctrlKey && !event.metaKey && !document.querySelector('dialog[open]')) {
+      event.preventDefault(); el.askInput.focus(); el.askInput.select(); return;
+    }
     if ((event.ctrlKey || event.metaKey) && !typing && !document.querySelector('dialog[open]')) {
       const key = event.key.toLowerCase();
       if (key === 'z' && !event.shiftKey) { event.preventDefault(); undo(); return; }

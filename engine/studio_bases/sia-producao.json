@@ -10,6 +10,7 @@
   "primeiro_ano": 2008,
   "uf_inteira": true,
   "unidade_contagem": "procedimentos",
+  "rotulo_municipio": "Município do estabelecimento",
   "cor": "#0f7c8a",
   "campos": [
     "mes",

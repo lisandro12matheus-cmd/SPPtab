@@ -10,6 +10,7 @@
   "primeiro_ano": 2015,
   "uf_inteira": true,
   "unidade_contagem": "notificações",
+  "rotulo_municipio": "Município de notificação",
   "cor": "#9c3d6b",
   "campos": [
     "mes",
