@@ -436,6 +436,27 @@ def interpret(payload: dict[str, Any]) -> dict[str, Any]:
         spec["filtros"] = [item for item in spec["filtros"] if item.get("campo") != new["campo"]]
         spec["filtros"].append(new)
 
+    # 0. Código CNES do estabelecimento (7 dígitos): "hospital 2332981", "cnes nº 2332981 e 2333023".
+    # Vem antes de tudo para "estabelecimento"/"hospital"/"unidade" colados ao código não virarem medida ou agrupamento.
+    cnes_dim = next((d for d, info in base.dims.items() if info.get("valores") == "dicionario:cnes"), None)
+    if cnes_dim:
+        prefix = r"(?:(?:no |na |do |da |pelo |pela |o |a )?(?:estabelecimento|hospital|unidade|cnes)(?: cnes)?(?: no| n| numero| codigo| cod)? )?"
+        cnes_codes: list[str] = []
+        for match in list(text.regex(rf" ({prefix})(\d{{7}})(?= )")):
+            text.take((match.start() + 1, match.end()))
+            if match.group(2) not in cnes_codes:
+                cnes_codes.append(match.group(2))
+        if cnes_codes:
+            names = base.labels(cnes_dim, dictionaries)
+            unknown = [c for c in cnes_codes if c not in names]
+            add_filter({"campo": cnes_dim, "valores": cnes_codes[:20]})
+            shown = ", ".join(f"{names[c]} (CNES {c})" if c in names else f"CNES {c}" for c in cnes_codes[:20])
+            recognized.append({"trecho": " ".join(cnes_codes[:20]), "tipo": "filtro", "texto": f"{base.dims[cnes_dim]['rotulo']}: {shown}"})
+            if unknown:
+                assumptions.append(f"Não achei o CNES {', '.join(unknown)} no cadastro de {recorte['uf']} desta base: filtrei pelo código mesmo assim. Confira o número.")
+            if len(cnes_codes) > 20:
+                assumptions.append("Use até 20 códigos CNES por bloco: fiquei com os 20 primeiros.")
+
     # 1. Atalhos declarados na base (ex.: "indicador 4" -> cobertura por vacina do indicador)
     def apply_shortcut(shortcut):
         hits = []
@@ -1715,7 +1736,12 @@ def catalog(payload: dict[str, Any]) -> dict[str, Any]:
 # Painéis salvos (uploads/.cache/studio/paineis/*.json)
 # ---------------------------------------------------------------------------
 
-WIDTHS = (3, 4, 6, 8, 12)
+WIDTHS = tuple(range(3, 13))  # colunas de uma grade de 12; arrastar a alça deixa escolher qualquer uma
+
+
+def _height(value: Any) -> dict[str, int]:
+    """Altura escolhida ao esticar o bloco (px da área do gráfico); sem ela, altura automática."""
+    return {"altura": int(value)} if isinstance(value, (int, float)) and not isinstance(value, bool) and 120 <= value <= 1000 else {}
 
 
 def _width(value: Any, spec: dict[str, Any]) -> int:
@@ -1830,13 +1856,13 @@ def panel_save(payload: dict[str, Any]) -> dict[str, Any]:
             clean_blocks.append({"id": re.sub(r"[^a-z0-9]", "", str(block.get("id") or ""))[:16] or secrets.token_hex(6), "tipo": "texto",
                                  "titulo": str(block.get("titulo") or "")[:140], "texto": text,
                                  "largura": int(block["largura"]) if block.get("largura") in WIDTHS else 12,
-                                 "pagina": block.get("pagina") if block.get("pagina") in page_ids else pages[0]["id"]})
+                                 "pagina": block.get("pagina") if block.get("pagina") in page_ids else pages[0]["id"], **_height(block.get("altura"))})
             continue
         spec, _notes = validate(_upgrade_spec(block.get("especificacao")))
         clean_blocks.append({"id": re.sub(r"[^a-z0-9]", "", str(block.get("id") or ""))[:16] or secrets.token_hex(6),
                              "especificacao": spec, "titulo": str(block.get("titulo") or "")[:140],
                              "pedido": str(block.get("pedido") or "")[:400], "largura": _width(block.get("largura"), spec),
-                             "pagina": block.get("pagina") if block.get("pagina") in page_ids else pages[0]["id"]})
+                             "pagina": block.get("pagina") if block.get("pagina") in page_ids else pages[0]["id"], **_height(block.get("altura"))})
     for page in pages:
         if sum(1 for b in clean_blocks if b["pagina"] == page["id"]) > 40:
             raise ValueError(f"A página “{page['nome']}” passou de 40 blocos: divida em mais páginas.")

@@ -2734,6 +2734,73 @@
      "gestor"
     ]
    }
+  },
+  {
+   "grupo": "cnes-codigo",
+   "base": "sia-producao",
+   "texto": "quantidade aprovada no cnes 2332981",
+   "espera": {
+    "medidas": [
+     "qtd_aprovada"
+    ],
+    "filtros": {
+     "estabelecimento": [
+      "2332981"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "cnes-codigo",
+   "base": "sia-producao",
+   "texto": "valor aprovado por mes do hospital 2332981 e 2333023",
+   "espera": {
+    "medidas": [
+     "valor_aprovado"
+    ],
+    "linhas": [
+     "mes"
+    ],
+    "filtros": {
+     "estabelecimento": [
+      "2332981",
+      "2333023"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "cnes-codigo",
+   "base": "sih-internacoes",
+   "texto": "internacoes por mes no hospital 2332981",
+   "espera": {
+    "medidas": [
+     "internacoes"
+    ],
+    "linhas": [
+     "mes"
+    ],
+    "filtros": {
+     "hospital": [
+      "2332981"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "cnes-codigo",
+   "base": "cnes-leitos",
+   "texto": "leitos do estabelecimento 2332981",
+   "espera": {
+    "medidas": [
+     "leitos"
+    ],
+    "filtros": {
+     "estabelecimento": [
+      "2332981"
+     ]
+    }
+   }
   }
  ]
 }

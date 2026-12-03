@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f4f7f8"><meta name="csrf-token" content="<?= htmlspecialchars(tabwin2_csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
   <title>TabulaStudio · TabulaSUS</title>
-  <link rel="stylesheet" href="assets/app.css?v=22"><link rel="stylesheet" href="assets/brand.css?v=1"><link rel="stylesheet" href="assets/compact-headings.css?v=1"><link rel="stylesheet" href="assets/studio.css?v=9">
-  <script src="assets/sidebar.js?v=4" defer></script><script src="assets/studio.js?v=29" defer></script>
+  <link rel="stylesheet" href="assets/app.css?v=22"><link rel="stylesheet" href="assets/brand.css?v=1"><link rel="stylesheet" href="assets/compact-headings.css?v=1"><link rel="stylesheet" href="assets/studio.css?v=11">
+  <script src="assets/sidebar.js?v=4" defer></script><script src="assets/studio.js?v=31" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -83,7 +83,7 @@
       <section class="recorte-bar" aria-label="Base e recorte do painel">
         <div class="r-field base-field" title="Base usada pelo assistente e pelos novos blocos. Cada bloco guarda a própria base.">
           <span>Base de dados</span>
-          <button class="base-picker" id="basePicker" type="button" aria-haspopup="dialog"><span class="base-dot" aria-hidden="true"></span><span class="bp-text"><small id="bpCat"></small><strong id="bpName">Carregando…</strong></span><span class="bp-change">Trocar</span></button>
+          <button class="base-picker" id="basePicker" type="button" aria-haspopup="dialog"><span class="base-dot" aria-hidden="true"></span><span class="bp-text"><small id="bpCat"></small><strong id="bpName">Carregando…</strong></span><span class="bp-change">Trocar base</span></button>
           <select id="baseSelect" aria-hidden="true" tabindex="-1" hidden></select>
         </div>
         <label class="r-field"><span>UF</span><select id="recUf"></select></label>
@@ -103,7 +103,6 @@
       <section class="composer" aria-label="Assistente">
         <div class="composer-head">
           <strong>O que você quer ver?</strong>
-          <span class="mode-pill" title="Nesta versão um interpretador por regras procura termos do dicionário da base. Nenhum dado sai do computador e nada precisa ser baixado.">assistente por regras · sem IA</span>
         </div>
         <form class="composer-form" id="askForm" autocomplete="off">
           <div class="ask-box">

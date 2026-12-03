@@ -655,3 +655,30 @@ button.lg{cursor:pointer}button.lg:hover{color:#17393a}.lg.dim{opacity:.4}
 .pt-add:hover{background:var(--studio-soft);border-color:var(--studio-2)}
 .pt-add:disabled{opacity:.4;cursor:not-allowed}
 @media print{.page-tabs,.setup-bar{display:none!important}}
+/* Campo "O que você quer ver?": ao clicar só a borda escurece, sem sombreado verde nem contorno interno */
+.ask-box:focus-within{border-color:#8fc9bc;box-shadow:none}
+.composer-form .ask-box input:focus,.composer-form .ask-box input:focus-visible{outline:none!important;box-shadow:none!important}
+.composer-form.refining .ask-box{box-shadow:none}
+/* Escolha da base: com cara de botão (fundo, seta e "Trocar base" destacado) */
+.base-picker{background:color-mix(in srgb,var(--base-color,var(--vig)) 5%,#fff);border:1.5px solid color-mix(in srgb,var(--base-color,var(--vig)) 30%,#dfe7e9);box-shadow:0 1px 2px rgba(20,45,52,.06)}
+.base-picker:hover{border-color:var(--studio-2);background:color-mix(in srgb,var(--base-color,var(--vig)) 9%,#fff);box-shadow:0 4px 12px rgba(20,45,52,.08)}
+.bp-change{display:inline-flex;align-items:center;gap:6px;color:#fff;background:var(--studio);border-color:var(--studio);padding:8px 14px;font-size:12px}
+.bp-change::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-2px)}
+.base-picker:hover .bp-change{background:var(--studio-2);border-color:var(--studio-2)}
+/* Cartões da lista de bases: só nome, frase curta e anos */
+.base-card{gap:4px;padding:13px 16px 12px}
+.bc-name{font-weight:500;color:var(--muted);line-height:1.4}
+.bc-foot{margin-top:4px}
+/* Esticar o bloco: alça no canto inferior direito, contorno com o tamanho novo enquanto arrasta */
+.block{position:relative}
+.resize-handle{position:absolute;right:3px;bottom:3px;width:18px;height:18px;cursor:nwse-resize;border-radius:5px;opacity:0;transition:opacity .15s,background .15s;z-index:3;touch-action:none;
+  background:linear-gradient(135deg,transparent 0 52%,#9db4b8 52% 58%,transparent 58% 68%,#9db4b8 68% 74%,transparent 74% 84%,#9db4b8 84% 90%,transparent 90%)}
+.block:hover .resize-handle,.block:focus-within .resize-handle,.block.is-resizing .resize-handle{opacity:1}
+.resize-handle:hover{background-color:#eef4f5}
+.resize-ghost{position:absolute;left:-1px;top:-1px;border:2px dashed var(--studio-2);border-radius:16px;background:rgba(17,143,128,.05);pointer-events:none;z-index:20}
+.resize-ghost span{position:absolute;right:8px;bottom:8px;background:var(--studio);color:#fff;font:600 11px 'DM Sans',sans-serif;padding:4px 9px;border-radius:7px;white-space:nowrap}
+.block.is-resizing{z-index:15;user-select:none}
+.block[data-h] .block-body,.block[data-h] .text-body{min-height:var(--bh)}
+.block[data-h] .table-wrap{max-height:max(140px,calc(var(--bh) - 16px))}
+.block[data-h] .map-wrap svg{max-height:var(--bh)}
+@media(hover:none){.resize-handle{opacity:.7}}

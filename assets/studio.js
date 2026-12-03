@@ -15,6 +15,10 @@
   const BASE_COLOR = '#7753a6';
   let drawBase = null;  // base do bloco que está sendo desenhado
   const WIDTHS = [3, 4, 6, 8, 12];
+  const validSpan = (value) => Number.isInteger(value) && value >= 3 && value <= 12;
+  const MIN_HEIGHT = 120; const MAX_HEIGHT = 1000;
+  const validHeight = (value) => (Number.isFinite(value) && value >= MIN_HEIGHT && value <= MAX_HEIGHT ? Math.round(value) : undefined);
+  const RESIZE_HANDLE = '<span class="resize-handle" title="Arraste para mudar a largura e a altura · clique duplo volta à altura automática" aria-hidden="true"></span>';
   const WIDTH_LABELS = { 3: '¼', 4: '⅓', 6: '½', 8: '⅔', 12: 'inteiro' };
   const FIRST_YEAR = 2026;
   const RECORTE_KEY = 'spptab-studio-recorte-v1';
@@ -121,8 +125,8 @@
     recordHistory();
   }
   function stripBlock(block) {
-    if (block.tipo === 'texto') return { id: block.id, tipo: 'texto', titulo: block.titulo, texto: block.texto, largura: block.largura, pagina: block.pagina };
-    return { id: block.id, especificacao: block.especificacao, titulo: block.titulo, pedido: block.pedido, largura: block.largura, proprio: block.proprio, vista: block.vista, pagina: block.pagina, ...(block.compararProprio ? { compararProprio: true } : {}), ...(block.drill?.length ? { drill: block.drill } : {}) };
+    if (block.tipo === 'texto') return { id: block.id, tipo: 'texto', titulo: block.titulo, texto: block.texto, largura: block.largura, pagina: block.pagina, ...(validHeight(block.altura) ? { altura: block.altura } : {}) };
+    return { id: block.id, especificacao: block.especificacao, titulo: block.titulo, pedido: block.pedido, largura: block.largura, proprio: block.proprio, vista: block.vista, pagina: block.pagina, ...(validHeight(block.altura) ? { altura: block.altura } : {}), ...(block.compararProprio ? { compararProprio: true } : {}), ...(block.drill?.length ? { drill: block.drill } : {}) };
   }
   const isText = (block) => block?.tipo === 'texto';
   function fixedFilters() { return state.panelFilters.filter((f) => f.fixo).map(({ campo, valores, rotulo, rotuloCampo, base }) => ({ campo, valores, rotulo, rotuloCampo, base })); }
@@ -165,7 +169,7 @@
   function undo() { if (!history.past.length) return; history.future.push(history.last); restoreSnapshot(history.past.pop()); }
   function redo() { if (!history.future.length) return; history.past.push(history.last); restoreSnapshot(history.future.pop()); }
   function normalizeWidth(value, spec) {
-    if (WIDTHS.includes(value)) return value;
+    if (validSpan(value)) return value;
     if (value === 2) return 12;
     return defaultWidth(spec);
   }
@@ -333,6 +337,16 @@
     updateSetupSummary();
   }
   const fold = (text) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  // Cartão da base: nome curto, uma frase só quando acrescenta algo e até onde vão os dados.
+  function baseSubtitle(b) {
+    const phrase = String(b.nome || '').split(' · ').slice(1).join(' · ') || String(b.nome || '');
+    return phrase && !fold(b.nome_curto || '').includes(fold(phrase)) ? phrase : '';
+  }
+  function baseYears(b) {
+    const now = new Date().getFullYear();
+    if (!b.primeiro_ano) return '';
+    return Number(b.primeiro_ano) >= now ? `dados de ${now}` : `dados de ${b.primeiro_ano} a ${now}`;
+  }
   function renderBaseList() {
     const query = fold(el.baseSearch.value.trim());
     const groups = new Map();
@@ -343,11 +357,10 @@
       groups.get(key).push(base);
     }
     el.baseList.innerHTML = groups.size ? [...groups].map(([category, items]) => `<section class="bl-group"><h3>${escapeHtml(category)} <span>${items.length}</span></h3><div class="bl-grid">${items.map((b) => `
-      <button type="button" class="base-card${b.id === state.base ? ' is-current' : ''}" data-pick-base="${escapeHtml(b.id)}" style="--c:${escapeHtml(b.cor || BASE_COLOR)}" aria-pressed="${b.id === state.base}">
+      <button type="button" class="base-card${b.id === state.base ? ' is-current' : ''}" data-pick-base="${escapeHtml(b.id)}" title="${escapeHtml(b.descricao || b.nome)}" style="--c:${escapeHtml(b.cor || BASE_COLOR)}" aria-pressed="${b.id === state.base}">
         <span class="bc-top"><span class="bc-dot" aria-hidden="true"></span><strong>${escapeHtml(b.nome_curto || b.nome)}</strong>${b.id === state.base ? '<span class="bc-current">em uso</span>' : ''}</span>
-        <span class="bc-name">${escapeHtml(b.nome)}</span>
-        <span class="bc-desc">${escapeHtml(b.descricao || '')}</span>
-        <span class="bc-foot">${b.primeiro_ano ? `dados desde ${b.primeiro_ano}` : ''}${b.modelos?.length ? ` · ${b.modelos.length === 1 ? '1 modelo pronto' : `${b.modelos.length} modelos prontos`}` : ''}</span>
+        ${baseSubtitle(b) ? `<span class="bc-name">${escapeHtml(baseSubtitle(b))}</span>` : ''}
+        <span class="bc-foot">${escapeHtml(baseYears(b))}</span>
       </button>`).join('')}</div></section>`).join('') : '<p class="muted bl-empty">Nenhuma base com esse termo.</p>';
   }
   function openBaseDialog() {
@@ -636,7 +649,8 @@
     const existing = new Map(Array.from(el.blocks.children).map((node) => [node.dataset.id, node]));
     const order = [];
     for (const block of visible) {
-      block.largura = isText(block) ? (WIDTHS.includes(block.largura) ? block.largura : 12) : normalizeWidth(block.largura, block.especificacao);
+      block.largura = isText(block) ? (validSpan(block.largura) ? block.largura : 12) : normalizeWidth(block.largura, block.especificacao);
+      block.altura = validHeight(block.altura);
       let node = existing.get(block.id);
       if (!node) {
         node = document.createElement('article');
@@ -645,6 +659,7 @@
       existing.delete(block.id);
       node.style.setProperty('--span', block.largura);
       node.dataset.span = block.largura;
+      if (block.altura) { node.style.setProperty('--bh', `${block.altura}px`); node.dataset.h = '1'; } else { node.style.removeProperty('--bh'); delete node.dataset.h; }
       node.classList.toggle('kpi', !isText(block) && block.especificacao.visual.tipo === 'indicador' && block.vista !== 'tabela');
       node.classList.toggle('text-block', isText(block));
       drawBlock(node, block);
@@ -696,6 +711,7 @@
            <textarea class="text-input" rows="5" maxlength="4000" placeholder="Escreva uma observação ou o contexto do painel. Use # para subtítulo, - para lista e **negrito**.">${escapeHtml(block.texto || '')}</textarea>
            <div class="text-actions"><button type="button" class="s-btn ghost" data-act="text-cancel">Cancelar</button><button type="button" class="s-btn primary" data-act="text-save">Salvar texto</button></div>`
         : (textHtml(block.texto) || '<p class="muted">Bloco de texto vazio. Use ⋯ → Editar texto.</p>')}</div>`;
+    node.insertAdjacentHTML('beforeend', RESIZE_HANDLE);
     if (editing) node.querySelector('.text-input').focus();
   }
   // Esqueleto no formato do visual pedido: o usuário já vê onde o resultado vai aparecer.
@@ -766,6 +782,7 @@
         <button type="button" class="more" data-act="menu" title="Opções do bloco" aria-haspopup="menu">⋯</button></header>
       <div class="block-body" data-status="${status}"></div>
       ${block.resultado?.notas?.length ? `<details class="block-notes"><summary>Notas e fonte (${block.resultado.notas.length})</summary><ul>${block.resultado.notas.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul></details>` : ''}`;
+    node.insertAdjacentHTML('beforeend', RESIZE_HANDLE);
     const body = node.querySelector('.block-body');
     if (status === 'loading') {
       body.innerHTML = skeletonHtml(block.vista === 'tabela' ? 'tabela' : spec.visual.tipo);
@@ -977,11 +994,16 @@
     }
     const draw = () => {
       const width = Math.max(240, body.clientWidth || 520);
-      const tall = block.largura >= 8 ? 270 : 240;
+      let tall = block.largura >= 8 ? 270 : 240;
+      if (block.altura) tall = Math.max(110, block.altura - (body._legendH ?? 40) - 20);
       drawBase = spec.base;
       const draw = { linha: lineSvg, area: (r, w, h, b) => lineSvg(r, w, h, b, true), barras: barsSvg, barras_horizontais: hbarsSvg, rosca: donutSvg,
         barras_empilhadas: (r, w, h, b) => stackedSvg(r, w, h, b, false), barras_100: (r, w, h, b) => stackedSvg(r, w, h, b, true), combinado: comboSvg }[kind] || barsSvg;
       body.innerHTML = draw(result, width, tall, block) + legendHtml(result, kind, block);
+      if (block.altura) {  // mede a legenda de verdade e acerta o gráfico para caber na altura pedida
+        const legendH = Math.max(0, body.scrollHeight - (body.querySelector('svg.chart')?.getBoundingClientRect().height || tall) - 20);
+        if (Math.abs(legendH - (body._legendH ?? 40)) > 6) { body._legendH = legendH; const fit = Math.max(110, block.altura - legendH - 20); body.innerHTML = draw(result, width, fit, block) + legendHtml(result, kind, block); }
+      }
     };
     draw();
     if (!body._observer) {
@@ -1631,7 +1653,7 @@
     state.panel.nome = el.panelName.value.trim() || 'Painel sem nome';
     try {
       const { painel } = await api('studio_panel_save', { painel: { id: state.panel.id, nome: state.panel.nome, recorte: state.panel.recorte, filtros: fixedFilters(), paginas: state.panel.paginas,
-        blocos: state.panel.blocos.map((b) => (isText(b) ? { id: b.id, tipo: 'texto', titulo: b.titulo, texto: b.texto, largura: b.largura, pagina: b.pagina } : { id: b.id, especificacao: b.especificacao, titulo: b.titulo, pedido: b.pedido, largura: b.largura, pagina: b.pagina })) } });
+        blocos: state.panel.blocos.map((b) => ({ ...(isText(b) ? { id: b.id, tipo: 'texto', titulo: b.titulo, texto: b.texto, largura: b.largura, pagina: b.pagina } : { id: b.id, especificacao: b.especificacao, titulo: b.titulo, pedido: b.pedido, largura: b.largura, pagina: b.pagina }), ...(validHeight(b.altura) ? { altura: b.altura } : {}) })) } });
       state.panel.id = painel.id; saveDraft(); toast('Painel salvo na biblioteca local.');
     } catch (error) { toast(error.message); }
   }
@@ -1686,6 +1708,49 @@
     panelMenuEl.style.top = `${rect.bottom + window.scrollY + 4}px`;
   }
 
+  // Redimensionar: a alça do canto mostra um contorno com o tamanho novo e aplica ao soltar.
+  let resizing = null;
+  el.blocks.addEventListener('pointerdown', (event) => {
+    const handle = event.target.closest('.resize-handle'); if (!handle || event.button !== 0) return;
+    const node = handle.closest('.block'); const block = state.panel.blocos.find((b) => b.id === node?.dataset.id); if (!block) return;
+    event.preventDefault(); handle.setPointerCapture(event.pointerId);
+    const gap = parseFloat(getComputedStyle(el.blocks).columnGap) || 16;
+    const colW = (el.blocks.clientWidth - gap * 11) / 12;
+    const rect = node.getBoundingClientRect(); const body = node.querySelector('.block-body,.text-body');
+    const ghost = document.createElement('div'); ghost.className = 'resize-ghost'; ghost.innerHTML = '<span></span>';
+    node.append(ghost); node.classList.add('is-resizing');
+    resizing = { block, node, handle, ghost, gap, colW, x: event.clientX, y: event.clientY, rectW: rect.width, rectH: rect.height, bodyH: body ? body.getBoundingClientRect().height : rect.height, span: block.largura, height: null, moved: false };
+    moveResize(event);
+  });
+  function moveResize(event) {
+    const r = resizing; if (!r) return;
+    const dx = event.clientX - r.x; const dy = event.clientY - r.y;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) r.moved = true;
+    r.newSpan = Math.max(3, Math.min(12, Math.round((r.rectW + dx + r.gap) / (r.colW + r.gap))));
+    r.height = Math.abs(dy) > 3 ? Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, Math.round(r.bodyH + dy))) : null;
+    const width = r.colW * r.newSpan + r.gap * (r.newSpan - 1);
+    r.ghost.style.width = `${width}px`; r.ghost.style.height = `${Math.max(80, r.rectH + dy)}px`;
+    r.ghost.firstChild.textContent = `${r.newSpan} de 12 colunas${r.height ? ` · ${r.height} px de altura` : ''}`;
+  }
+  document.addEventListener('pointermove', (event) => { if (resizing) moveResize(event); });
+  function endResize(apply) {
+    const r = resizing; if (!r) return; resizing = null;
+    r.ghost.remove(); r.node.classList.remove('is-resizing');
+    if (!apply || !r.moved) return;
+    const changed = r.newSpan !== r.block.largura || (r.height && r.height !== r.block.altura);
+    if (!changed) return;
+    r.block.largura = r.newSpan; if (r.height) r.block.altura = r.height;
+    renderBlocks(); saveDraft();
+  }
+  document.addEventListener('pointerup', () => endResize(true));
+  document.addEventListener('pointercancel', () => endResize(false));
+  document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && resizing) endResize(false); });
+  el.blocks.addEventListener('dblclick', (event) => {
+    if (!event.target.closest('.resize-handle')) return;
+    const block = state.panel.blocos.find((b) => b.id === event.target.closest('.block')?.dataset.id);
+    if (block?.altura) { delete block.altura; renderBlocks(); saveDraft(); }
+  });
+
   // ---------------------------------------------------------------- eventos
   el.askForm.addEventListener('submit', (event) => { event.preventDefault(); const text = el.askInput.value.trim(); if (text) interpret(text); });
   el.manualButton.addEventListener('click', () => openEditor(null, state.pending?.especificacao || null));
@@ -1702,7 +1767,8 @@
     const target = event.target.closest('button');
     if (!event.target.closest('.block-menu') && !target?.dataset.act?.startsWith('menu')) closeMenu();
     if (!event.target.closest('.slicer') && !target?.dataset.pfAdd) closeSlicer();
-    if (!target?.dataset.panelAct && target?.id !== 'panelMore') closePanelMenu();
+    // O menu ⋯ da página abre no mesmo clique que chega aqui: não pode ser fechado por ele.
+    if (!target?.dataset.panelAct && !target?.dataset.pageAct && target?.id !== 'panelMore' && !event.target.closest('[data-page-menu]')) closePanelMenu();
     if (!target) return;
     if (target.dataset.panelAct) {
       const act = target.dataset.panelAct; closePanelMenu();
