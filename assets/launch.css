@@ -21,3 +21,16 @@
 .municipal-manager-setting strong,.municipal-manager-setting small{display:block}
 .municipal-manager-setting strong{color:#304b5b;font-size:10px;font-weight:700}
 .municipal-manager-setting small{margin-top:3px;color:#718498;font-size:9px;line-height:1.45}
+.launch-splash__hello{position:relative;display:flex;align-items:flex-end;justify-content:center;margin-bottom:-14px}
+.launch-splash__mascot{display:block;width:clamp(150px,27vh,220px);height:auto;transform-origin:50% 92%;animation:spp-mascot-in .7s cubic-bezier(.2,1.5,.45,1) both,spp-mascot-wave 1.5s ease-in-out .75s 2 both,spp-mascot-float 2.8s ease-in-out 3.8s infinite;filter:drop-shadow(0 10px 14px rgba(23,96,189,.18))}
+.launch-splash__bubble{position:absolute;left:calc(100% - 22px);top:8%;margin:0;padding:10px 14px 9px;border-radius:14px 14px 14px 4px;background:#fff;box-shadow:0 8px 24px rgba(32,52,111,.13),0 0 0 1px #e3eaf6;color:#20346f;font:700 16px/1.2 'DM Sans',Arial,sans-serif;white-space:nowrap;transform-origin:0 100%;animation:spp-bubble-in .45s cubic-bezier(.2,1.4,.5,1) .55s both}
+.launch-splash__bubble small{display:block;margin-top:3px;color:#5d6f92;font-size:11.5px;font-weight:500}
+.launch-splash__wave{display:inline-block;transform-origin:70% 80%;animation:spp-hand-wave 1.2s ease-in-out .9s 3}
+.launch-splash__logo{width:min(340px,74vw)}
+@keyframes spp-mascot-in{0%{opacity:0;transform:translateY(60px) scale(.6)}100%{opacity:1;transform:none}}
+@keyframes spp-mascot-wave{0%,100%{transform:rotate(0)}20%{transform:rotate(-7deg) translateY(-6px)}45%{transform:rotate(6deg)}70%{transform:rotate(-4deg) translateY(-3px)}}
+@keyframes spp-mascot-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes spp-bubble-in{0%{opacity:0;transform:scale(.4)}100%{opacity:1;transform:none}}
+@keyframes spp-hand-wave{0%,100%{transform:rotate(0)}15%,45%{transform:rotate(18deg)}30%,60%{transform:rotate(-10deg)}75%{transform:rotate(0)}}
+@media(max-width:560px){.launch-splash__bubble{left:50%;top:-34px;transform-origin:50% 100%;translate:-50% 0}}
+@media(prefers-reduced-motion:reduce){.launch-splash__mascot,.launch-splash__bubble,.launch-splash__wave{animation:none}}

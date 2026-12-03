@@ -13,7 +13,7 @@ tabwin2_page_security();
   <link rel="stylesheet" href="assets/app.css?v=23">
   <link rel="stylesheet" href="assets/file-selection.css?v=1">
   <link rel="stylesheet" href="assets/brand.css?v=1">
-  <link rel="stylesheet" href="assets/launch.css?v=4">
+  <link rel="stylesheet" href="assets/launch.css?v=5">
   <link rel="stylesheet" href="assets/search-loading.css?v=3">
   <link rel="stylesheet" href="assets/compact-headings.css?v=1">
   <link rel="stylesheet" href="assets/location-entry.css?v=1">
@@ -22,6 +22,10 @@ tabwin2_page_security();
 </head>
 <body>
   <div class="launch-splash" id="launchSplash" role="status" aria-live="polite">
+    <div class="launch-splash__hello" aria-hidden="true">
+      <img class="launch-splash__mascot" src="assets/mascote.png?v=1" alt="" width="320" height="320" decoding="async">
+      <p class="launch-splash__bubble"><span id="launchGreeting">Olá!</span> <span class="launch-splash__wave">👋</span><small>Bem-vindo ao TabulaSUS</small></p>
+    </div>
     <img class="launch-splash__logo" src="assets/tabulasus-logo.png?v=2" alt="TabulaSUS">
     <div class="launch-splash__loader" aria-hidden="true">
       <span class="launch-splash__tile"></span><span class="launch-splash__tile"></span><span class="launch-splash__tile"></span>
@@ -128,6 +132,6 @@ tabwin2_page_security();
   </div>
   <script src="assets/app.js?v=27" defer></script>
   <script src="assets/tabulations-nav.js?v=1" defer></script>
-  <script src="assets/launch-splash.js?v=3" defer></script>
+  <script src="assets/launch-splash.js?v=4" defer></script>
 </body>
 </html>

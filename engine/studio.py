@@ -1656,6 +1656,7 @@ def _compute(base: Base, spec: dict[str, Any], ctx: dict[str, Any], notes: list[
         "meta": {"valor": goal} if goal and not transform else {},
         "componentes": components,
         "meses_incompletos": base.source.gap_months(calc),
+        "rotulo_incompleto": getattr(base.source, "gap_label", "SINASC incompleto"),
         "meses_publicados": ctx["published"], "meses_ausentes": ctx.get("missing", []),
         "notas": notes, "registros": sum(f[-1] for f in calc.facts), "segundos": round(time.time() - ctx["started"], 2),
     }
@@ -1667,7 +1668,11 @@ def _compute(base: Base, spec: dict[str, Any], ctx: dict[str, Any], notes: list[
 
 def bases(_payload: dict[str, Any]) -> dict[str, Any]:
     return {"ok": True, "bases": [{"id": b.id, "nome": b.name, "nome_curto": b.data["nome_curto"], "categoria": b.data["categoria"],
-                                    "cor": b.data.get("cor"), "descricao": b.data["descricao"], "primeiro_ano": b.data.get("primeiro_ano")}
+                                    "cor": b.data.get("cor"), "descricao": b.data["descricao"], "primeiro_ano": b.data.get("primeiro_ano"),
+                                    "modelos": [{"id": m["id"], "nome": m["nome"], "descricao": m.get("descricao", ""),
+                                                 "blocos": len(m.get("blocos") or []),
+                                                 "layout": [{"largura": _width(part.get("largura"), part), "tipo": part["visual"]["tipo"]} for part in m.get("blocos") or []]}
+                                                for m in b.data.get("modelos") or []]}
                                    for b in all_bases()]}
 
 
@@ -1728,6 +1733,28 @@ def _panel_path(panel_id: str) -> Path:
     return PANELS / f"{panel_id}.json"
 
 
+def _first_page_blocks(data: dict[str, Any]) -> list[dict[str, Any]]:
+    pages = data.get("paginas") or []
+    blocks = data.get("blocos") or []
+    if not pages:
+        return blocks
+    first = pages[0].get("id")
+    return [b for b in blocks if b.get("pagina", first) == first]
+
+
+def _thumb(block: dict[str, Any]) -> dict[str, Any]:
+    """Miniatura do bloco para a tela inicial: largura na grade e tipo de visual."""
+    if block.get("tipo") == "texto":
+        return {"largura": 12, "tipo": "texto"}
+    spec = block.get("especificacao") or {}
+    kind = ((spec.get("visual") or {}).get("tipo")) or "barras"
+    try:
+        width = _width(block.get("largura"), {"visual": {"tipo": kind}})
+    except (TypeError, KeyError):
+        width = 6
+    return {"largura": width, "tipo": "tabela" if block.get("vista") == "tabela" else kind}
+
+
 def panel_list(_payload: dict[str, Any]) -> dict[str, Any]:
     items = []
     if PANELS.is_dir():
@@ -1736,7 +1763,9 @@ def panel_list(_payload: dict[str, Any]) -> dict[str, Any]:
                 data = json.loads(path.read_text(encoding="utf-8"))
                 items.append({"id": data["id"], "nome": data.get("nome") or "Painel sem nome", "blocos": len(data.get("blocos") or []),
                               "recorte": data.get("recorte"), "atualizado_em": data.get("atualizado_em", 0),
-                              "bases": sorted({b["especificacao"].get("base", DEFAULT_BASE) for b in data.get("blocos") or [] if b.get("tipo") != "texto"})})
+                              "bases": sorted({b["especificacao"].get("base", DEFAULT_BASE) for b in data.get("blocos") or [] if b.get("tipo") != "texto"}),
+                              "paginas": len(data.get("paginas") or []) or 1,
+                              "layout": [_thumb(b) for b in _first_page_blocks(data)[:12]]})
             except (OSError, ValueError, KeyError):
                 continue
     items.sort(key=lambda item: -float(item["atualizado_em"] or 0))
@@ -1763,14 +1792,32 @@ def panel_get(payload: dict[str, Any]) -> dict[str, Any]:
     return {"ok": True, "painel": data}
 
 
+def _clean_pages(raw: Any) -> list[dict[str, str]]:
+    """Páginas (telas) do painel; painéis antigos têm uma só."""
+    pages, seen = [], set()
+    for item in raw if isinstance(raw, list) else []:
+        if not isinstance(item, dict):
+            continue
+        page_id = re.sub(r"[^a-z0-9]", "", str(item.get("id") or ""))[:16]
+        if not page_id or page_id in seen:
+            continue
+        seen.add(page_id)
+        pages.append({"id": page_id, "nome": str(item.get("nome") or "").strip()[:40] or f"Página {len(pages) + 1}"})
+        if len(pages) >= 12:
+            break
+    return pages or [{"id": "p1", "nome": "Página 1"}]
+
+
 def panel_save(payload: dict[str, Any]) -> dict[str, Any]:
     panel = payload.get("painel")
     if not isinstance(panel, dict):
         raise ValueError("Painel inválido.")
     name = str(panel.get("nome") or "").strip()[:80] or "Painel sem nome"
     blocks = panel.get("blocos")
-    if not isinstance(blocks, list) or len(blocks) > 40:
-        raise ValueError("O painel precisa ter até 40 blocos.")
+    if not isinstance(blocks, list) or len(blocks) > 160:
+        raise ValueError("O painel precisa ter até 160 blocos.")
+    pages = _clean_pages(panel.get("paginas"))
+    page_ids = {page["id"] for page in pages}
     recorte_raw = panel.get("recorte") or {}
     clean_blocks = []
     for block in blocks:
@@ -1782,17 +1829,22 @@ def panel_save(payload: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError("O texto de um bloco pode ter até 4.000 caracteres.")
             clean_blocks.append({"id": re.sub(r"[^a-z0-9]", "", str(block.get("id") or ""))[:16] or secrets.token_hex(6), "tipo": "texto",
                                  "titulo": str(block.get("titulo") or "")[:140], "texto": text,
-                                 "largura": int(block["largura"]) if block.get("largura") in WIDTHS else 12})
+                                 "largura": int(block["largura"]) if block.get("largura") in WIDTHS else 12,
+                                 "pagina": block.get("pagina") if block.get("pagina") in page_ids else pages[0]["id"]})
             continue
         spec, _notes = validate(_upgrade_spec(block.get("especificacao")))
         clean_blocks.append({"id": re.sub(r"[^a-z0-9]", "", str(block.get("id") or ""))[:16] or secrets.token_hex(6),
                              "especificacao": spec, "titulo": str(block.get("titulo") or "")[:140],
-                             "pedido": str(block.get("pedido") or "")[:400], "largura": _width(block.get("largura"), spec)})
+                             "pedido": str(block.get("pedido") or "")[:400], "largura": _width(block.get("largura"), spec),
+                             "pagina": block.get("pagina") if block.get("pagina") in page_ids else pages[0]["id"]})
+    for page in pages:
+        if sum(1 for b in clean_blocks if b["pagina"] == page["id"]) > 40:
+            raise ValueError(f"A página “{page['nome']}” passou de 40 blocos: divida em mais páginas.")
     data_blocks = [b for b in clean_blocks if b.get("tipo") != "texto"]
     recorte = _clean_recorte(recorte_raw, get_base(data_blocks[0]["especificacao"]["base"] if data_blocks else DEFAULT_BASE))
     fixed = _clean_panel_filters(panel.get("filtros"))
     panel_id = panel.get("id") if re.fullmatch(r"[a-f0-9]{16}", str(panel.get("id") or "")) else secrets.token_hex(8)
-    data = {"versao": 3, "id": panel_id, "nome": name, "recorte": recorte, "blocos": clean_blocks, "filtros": fixed, "atualizado_em": time.time()}
+    data = {"versao": 4, "id": panel_id, "nome": name, "recorte": recorte, "paginas": pages, "blocos": clean_blocks, "filtros": fixed, "atualizado_em": time.time()}
     PANELS.mkdir(parents=True, exist_ok=True)
     target = _panel_path(panel_id)
     temporary = target.with_suffix(".tmp")
@@ -1817,7 +1869,7 @@ def panel_delete(payload: dict[str, Any]) -> dict[str, Any]:
 
 JOBS = STUDIO_ROOT / "jobs"
 RESULT_LIFETIME = 30 * 60
-RESULT_FORMAT = 10  # muda quando o formato do resultado muda, para não reaproveitar cálculos antigos
+RESULT_FORMAT = 12  # muda quando o formato do resultado muda, para não reaproveitar cálculos antigos
 STALE_AFTER = 20 * 60
 
 

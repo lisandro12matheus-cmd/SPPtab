@@ -23,7 +23,9 @@
     "sexo",
     "faixa_etaria",
     "carater",
-    "residencia"
+    "residencia",
+    "gestor",
+    "esfera_gestao"
   ],
   "valores": [
     "qtd_aprovada",
@@ -34,7 +36,8 @@
   "notas": [
     "Fonte: SIA/SUS, arquivos PA (produção ambulatorial) da UF no DATASUS, pelo município do estabelecimento que atendeu e competência de processamento ({ano}). Os arquivos ficam na biblioteca do TabulaSUS, como na tela Buscar arquivos.",
     "Quantidade e valor aprovados são o padrão do TabNet. No BPA consolidado (BPA-C) não há dados do paciente: sexo, idade, caráter e residência aparecem como não informados.",
-    "Um mês do Pará tem cerca de 1,5 milhão de registros: a primeira consulta de cada competência leva alguns segundos para organizar e depois fica salva neste computador."
+    "Um mês do Pará tem cerca de 1,5 milhão de registros: a primeira consulta de cada competência leva alguns segundos para organizar e depois fica salva neste computador.",
+    "Gestor da produção (PA_GESTAO, mesmo campo do TabWin): o código da UF seguido de 0000 é a gestão estadual (SESPA, no Pará); os demais são a secretaria municipal que gere o estabelecimento (SESMA, em Belém)."
   ],
   "palavras_neutras": [
     "casos",
@@ -868,6 +871,75 @@
         "0": "#14a391",
         "1": "#e08a2c",
         "9": "#d9dee3"
+      }
+    },
+    "gestor": {
+      "rotulo": "Gestor da produção",
+      "agrupa": true,
+      "valores": "dicionario:gestor",
+      "muitos_valores": true,
+      "apelidos": [
+        "gestor",
+        "gestor da producao",
+        "secretaria gestora"
+      ],
+      "frases_agrupar": [
+        "por gestor",
+        "por gestor da producao",
+        "por secretaria gestora"
+      ]
+    },
+    "esfera_gestao": {
+      "rotulo": "Esfera de gestão",
+      "agrupa": true,
+      "valores": {
+        "estadual": "Gestão estadual (SESPA)",
+        "municipal": "Gestão municipal (SMS · ex.: SESMA em Belém)",
+        "ni": "Gestor não informado"
+      },
+      "apelidos": [
+        "esfera de gestao",
+        "tipo de gestao",
+        "gestao"
+      ],
+      "frases_agrupar": [
+        "por esfera de gestao",
+        "por tipo de gestao",
+        "estadual e municipal",
+        "estado e municipio"
+      ],
+      "poucos_valores": true,
+      "termos": [
+        {
+          "frases": [
+            "gestao estadual",
+            "sespa",
+            "sob gestao do estado",
+            "gestao do estado"
+          ],
+          "valores": [
+            "estadual"
+          ],
+          "rotulo": "Gestão estadual"
+        },
+        {
+          "frases": [
+            "gestao municipal",
+            "sesma",
+            "sob gestao municipal",
+            "gestao do municipio",
+            "gestao da prefeitura"
+          ],
+          "valores": [
+            "municipal"
+          ],
+          "rotulo": "Gestão municipal"
+        }
+      ],
+      "cores": {
+        "estadual": "#2f78dc",
+        "municipal": "#14a391",
+        "ni": "#d9dee3"
       }
     }
   },

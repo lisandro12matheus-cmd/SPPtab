@@ -30,7 +30,11 @@
     editorDialog: $('editorDialog'), editorForm: $('editorForm'), editorBody: $('editorBody'), editorError: $('editorError'), editorTitle: $('editorTitle'),
     listDialog: $('listDialog'), listTitle: $('listTitle'), listSubtitle: $('listSubtitle'), listBody: $('listBody'),
     specDialog: $('specDialog'), specDsl: $('specDsl'), specJson: $('specJson'), specTitle: $('specTitle'), specError: $('specError'), toast: $('toast'),
-    progress: $('panelProgress'), ppTitle: $('ppTitle'), ppStage: $('ppStage'), ppFill: $('ppFill')
+    progress: $('panelProgress'), ppTitle: $('ppTitle'), ppStage: $('ppStage'), ppFill: $('ppFill'),
+    home: $('studioHome'), editor: $('studioEditor'), homePanels: $('homePanels'), homeTemplates: $('homeTemplates'), homeTplFilter: $('homeTplFilter'),
+    homeSearch: $('homeSearch'), homeCount: $('homeCount'), basePicker: $('basePicker'), bpCat: $('bpCat'), bpName: $('bpName'),
+    baseDialog: $('baseDialog'), baseList: $('baseList'), baseSearch: $('baseSearch'),
+    setupBar: $('setupBar'), setupToggle: $('setupToggle'), setupPanel: $('setupPanel'), ssBase: $('ssBase'), ssRecorte: $('ssRecorte'), pageTabs: $('pageTabs')
   };
 
   const state = {
@@ -117,15 +121,15 @@
     recordHistory();
   }
   function stripBlock(block) {
-    if (block.tipo === 'texto') return { id: block.id, tipo: 'texto', titulo: block.titulo, texto: block.texto, largura: block.largura };
-    return { id: block.id, especificacao: block.especificacao, titulo: block.titulo, pedido: block.pedido, largura: block.largura, proprio: block.proprio, vista: block.vista, ...(block.compararProprio ? { compararProprio: true } : {}), ...(block.drill?.length ? { drill: block.drill } : {}) };
+    if (block.tipo === 'texto') return { id: block.id, tipo: 'texto', titulo: block.titulo, texto: block.texto, largura: block.largura, pagina: block.pagina };
+    return { id: block.id, especificacao: block.especificacao, titulo: block.titulo, pedido: block.pedido, largura: block.largura, proprio: block.proprio, vista: block.vista, pagina: block.pagina, ...(block.compararProprio ? { compararProprio: true } : {}), ...(block.drill?.length ? { drill: block.drill } : {}) };
   }
   const isText = (block) => block?.tipo === 'texto';
   function fixedFilters() { return state.panelFilters.filter((f) => f.fixo).map(({ campo, valores, rotulo, rotuloCampo, base }) => ({ campo, valores, rotulo, rotuloCampo, base })); }
 
   // Desfazer/refazer: fotografias da estrutura do painel (blocos, nome e filtros fixos).
   const history = { past: [], future: [], last: null, restoring: false };
-  function snapshot() { return JSON.stringify({ nome: state.panel.nome, blocos: state.panel.blocos.map(stripBlock), filtros: fixedFilters() }); }
+  function snapshot() { return JSON.stringify({ nome: state.panel.nome, paginas: state.panel.paginas, blocos: state.panel.blocos.map(stripBlock), filtros: fixedFilters() }); }
   function updateUndoButtons() {
     const undo = document.getElementById('undoPanel'); const redo = document.getElementById('redoPanel');
     if (undo) undo.disabled = !history.past.length;
@@ -144,6 +148,7 @@
     const old = new Map(state.panel.blocos.map((b) => [b.id, b]));
     const filtersChanged = JSON.stringify(data.filtros) !== JSON.stringify(fixedFilters());
     state.panel.nome = data.nome; el.panelName.value = data.nome;
+    if (data.paginas) state.panel.paginas = data.paginas;
     state.panel.blocos = data.blocos.map((b) => {
       const previous = old.get(b.id);
       if (isText(b)) return { ...b };
@@ -151,7 +156,7 @@
       return { ...b, resultado: same && !filtersChanged ? previous.resultado : null, erro: null };
     });
     state.panelFilters = [...data.filtros.map((f) => ({ ...f, fixo: true, origem: 'painel' })), ...state.panelFilters.filter((f) => !f.fixo)];
-    renderPanelFilters(); renderBlocks();
+    renderPanelFilters(); renderBlocks(); renderPageTabs();
     state.panel.blocos.filter((b) => !isText(b) && !b.resultado).forEach(enqueue);
     history.last = snap;
     saveDraft();
@@ -190,6 +195,7 @@
     const mainName = el.mun.selectedOptions[0]?.dataset.name || 'município do painel';
     el.compareToggle.textContent = c === 'uf' ? 'UF inteira' : c?.length ? (state.compareIncludeMain === false ? `só ${c.length} (sem ${mainName})` : `+ ${c.length} município${c.length > 1 ? 's' : ''}`) : 'nenhum';
     el.compareToggle.title = c === 'uf' ? 'Todos os municípios da UF (bases que permitem)' : (c || []).map((code) => state.municipalities.find((m) => m.code === code)?.name || code).join(', ');
+    updateSetupSummary();
   }
   function buildComparePop() {
     const chosen = state.compare === 'uf' ? [] : state.compare || [];
@@ -204,6 +210,7 @@
   function updateMonthToggle() {
     const r = readRecorte();
     el.monthToggle.textContent = r.meses.length ? monthRange(r.meses) : 'nenhum mês';
+    updateSetupSummary();
   }
   function buildMonthPop(selected, published) {
     el.monthPop.innerHTML = `<div class="month-grid">${MONTHS.map((m, i) => {
@@ -301,9 +308,63 @@
     state.base = state.bases.some((b) => b.id === saved) ? saved : state.bases[0].id;
     el.baseSelect.innerHTML = state.bases.map((b) => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.categoria ? `${b.categoria} · ` : '')}${escapeHtml(b.nome)}</option>`).join('');
     el.baseSelect.value = state.base;
+    syncBasePicker();
+  }
+  function setSetup(open) {
+    el.setupPanel.hidden = !open;
+    el.setupToggle.setAttribute('aria-expanded', String(open));
+    el.setupBar.classList.toggle('open', open);
+  }
+  function updateSetupSummary() {
+    const base = state.bases.find((b) => b.id === state.base);
+    el.ssBase.textContent = base?.nome || '';
+    el.setupBar.style.setProperty('--base-color', base?.cor || BASE_COLOR);
+    const option = el.mun.selectedOptions[0];
+    const town = option?.dataset.name || option?.textContent || '';
+    const compare = el.compareToggle.textContent.trim();
+    el.ssRecorte.textContent = [town, el.ano.value ? `${el.monthToggle.textContent}/${el.ano.value}` : '', compare && compare !== 'nenhum' ? `comparar: ${compare}` : ''].filter(Boolean).join(' · ');
+  }
+  function syncBasePicker() {
+    const base = state.bases.find((b) => b.id === state.base); if (!base) return;
+    el.bpCat.textContent = base.categoria || 'Base';
+    el.bpName.textContent = base.nome;
+    el.basePicker.style.setProperty('--base-color', base.cor || BASE_COLOR);
+    el.basePicker.title = `${base.nome} · clique para trocar de base`;
+    updateSetupSummary();
+  }
+  const fold = (text) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  function renderBaseList() {
+    const query = fold(el.baseSearch.value.trim());
+    const groups = new Map();
+    for (const base of state.bases) {
+      if (query && !fold(`${base.nome} ${base.nome_curto} ${base.categoria} ${base.descricao}`).includes(query)) continue;
+      const key = base.categoria || 'Outras';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(base);
+    }
+    el.baseList.innerHTML = groups.size ? [...groups].map(([category, items]) => `<section class="bl-group"><h3>${escapeHtml(category)} <span>${items.length}</span></h3><div class="bl-grid">${items.map((b) => `
+      <button type="button" class="base-card${b.id === state.base ? ' is-current' : ''}" data-pick-base="${escapeHtml(b.id)}" style="--c:${escapeHtml(b.cor || BASE_COLOR)}" aria-pressed="${b.id === state.base}">
+        <span class="bc-top"><span class="bc-dot" aria-hidden="true"></span><strong>${escapeHtml(b.nome_curto || b.nome)}</strong>${b.id === state.base ? '<span class="bc-current">em uso</span>' : ''}</span>
+        <span class="bc-name">${escapeHtml(b.nome)}</span>
+        <span class="bc-desc">${escapeHtml(b.descricao || '')}</span>
+        <span class="bc-foot">${b.primeiro_ano ? `dados desde ${b.primeiro_ano}` : ''}${b.modelos?.length ? ` · ${b.modelos.length === 1 ? '1 modelo pronto' : `${b.modelos.length} modelos prontos`}` : ''}</span>
+      </button>`).join('')}</div></section>`).join('') : '<p class="muted bl-empty">Nenhuma base com esse termo.</p>';
+  }
+  function openBaseDialog() {
+    el.baseSearch.value = ''; renderBaseList();
+    el.baseDialog.showModal();
+    el.baseDialog.querySelector('.is-current')?.scrollIntoView({ block: 'nearest' });
+    el.baseSearch.focus();
+  }
+  async function pickBase(baseId) {
+    if (el.baseDialog.open) el.baseDialog.close();
+    if (baseId === state.base) return;
+    el.baseSelect.value = baseId;
+    await changeBase(baseId);
   }
   async function changeBase(baseId) {
     state.base = baseId;
+    syncBasePicker();
     try { localStorage.setItem(BASE_KEY, baseId); } catch (_) {}
     if (state.refining) setRefining(null);
     closeInterpretation();
@@ -375,6 +436,7 @@
   function setRefining(blockId) {
     state.refining = blockId;
     const block = state.panel.blocos.find((b) => b.id === blockId);
+    if (block) setSetup(true);
     el.askForm.classList.toggle('refining', Boolean(block));
     el.askButton.textContent = block ? 'Ajustar' : 'Interpretar';
     el.askInput.placeholder = block ? 'Ex.: agora só mulheres · troca para faixa etária · em barras' : `Ex.: ${state.catalog?.sugestoes?.[0] || 'cobertura da tríplice viral por mês'}`;
@@ -481,14 +543,99 @@
 
   // ---------------------------------------------------------------- blocos
   function updatePanelMeta() {
-    const n = state.panel.blocos.length;
-    el.panelMeta.textContent = n ? `${n} bloco${n > 1 ? 's' : ''} · ${state.panel.id ? 'salvo na biblioteca' : 'rascunho não salvo'}` : '';
+    const n = state.panel.blocos.length; const pages = state.panel.paginas?.length || 1;
+    el.panelMeta.textContent = n ? `${n} bloco${n > 1 ? 's' : ''}${pages > 1 ? ` em ${pages} páginas` : ''} · ${state.panel.id ? 'salvo na biblioteca' : 'rascunho não salvo'}` : '';
+  }
+  // ---------------------------------------------------------------- páginas (telas) do painel
+  function ensurePages() {
+    if (!Array.isArray(state.panel.paginas) || !state.panel.paginas.length) state.panel.paginas = [{ id: 'p1', nome: 'Página 1' }];
+    const ids = new Set(state.panel.paginas.map((p) => p.id));
+    if (!ids.has(state.page)) state.page = state.panel.paginas[0].id;
+    for (const block of state.panel.blocos) {
+      if (!block.pagina) block.pagina = state.page;            // bloco novo: vai para a página aberta
+      else if (!ids.has(block.pagina)) block.pagina = state.panel.paginas[0].id;
+    }
+  }
+  const onPage = (block) => block.pagina === state.page;
+  function renderPageTabs() {
+    ensurePages();
+    const pages = state.panel.paginas;
+    el.pageTabs.innerHTML = `<div class="pt-list" role="tablist">${pages.map((p) => {
+      const n = state.panel.blocos.filter((b) => b.pagina === p.id).length; const on = p.id === state.page;
+      return `<div class="pt-tab${on ? ' on' : ''}" data-page-tab="${escapeHtml(p.id)}"><button type="button" role="tab" aria-selected="${on}" class="pt-name" data-page="${escapeHtml(p.id)}" title="${on ? 'Clique duas vezes para renomear' : `Abrir ${escapeHtml(p.nome)}`}">${escapeHtml(p.nome)}<span class="pt-count">${n}</span></button>${on ? `<button type="button" class="pt-more" data-page-menu="${escapeHtml(p.id)}" aria-label="Opções da página" title="Renomear, duplicar, mover ou excluir">⋯</button>` : ''}</div>`;
+    }).join('')}<button type="button" class="pt-add" data-page-add title="Nova página" ${pages.length >= 12 ? 'disabled' : ''}>+ Página</button></div>`;
+  }
+  function switchPage(id) {
+    if (id === state.page) return;
+    closeMenu(); closePanelMenu();
+    state.page = id; renderPageTabs();
+    el.blocks.innerHTML = ''; renderBlocks();
+    state.panel.blocos.filter((b) => onPage(b) && !isText(b) && !b.resultado && !b.erro && !state.queue.includes(b)).forEach(enqueue);
+    updateProgress();
+  }
+  function addPage() {
+    if (state.panel.paginas.length >= 12) { toast('Use até 12 páginas por painel.'); return; }
+    const used = new Set(state.panel.paginas.map((p) => p.nome)); let n = state.panel.paginas.length + 1;
+    while (used.has(`Página ${n}`)) n += 1;
+    const page = { id: uid(), nome: `Página ${n}` };
+    state.panel.paginas.push(page); switchPage(page.id); saveDraft();
+    setTimeout(() => renamePage(page.id), 30);
+  }
+  function renamePage(id) {
+    const page = state.panel.paginas.find((p) => p.id === id); const button = el.pageTabs.querySelector(`[data-page="${CSS.escape(id)}"]`);
+    if (!page || !button) return;
+    const input = document.createElement('input'); input.className = 'pt-input'; input.value = page.nome; input.maxLength = 40; input.setAttribute('aria-label', 'Nome da página');
+    button.replaceWith(input); input.focus(); input.select();
+    let done = false;
+    const finish = (save) => { if (done) return; done = true; if (save) { page.nome = input.value.trim() || page.nome; saveDraft(); } renderPageTabs(); };
+    input.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); finish(true); } if (event.key === 'Escape') { event.stopPropagation(); finish(false); } });
+    input.addEventListener('blur', () => finish(true));
+  }
+  function duplicatePage(id) {
+    const page = state.panel.paginas.find((p) => p.id === id); if (!page) return;
+    if (state.panel.paginas.length >= 12) { toast('Use até 12 páginas por painel.'); return; }
+    const copy = { id: uid(), nome: `${page.nome} (cópia)`.slice(0, 40) };
+    state.panel.paginas.splice(state.panel.paginas.indexOf(page) + 1, 0, copy);
+    for (const block of state.panel.blocos.filter((b) => b.pagina === id)) {
+      state.panel.blocos.push(isText(block) ? { ...stripBlock(block), id: uid(), pagina: copy.id } : { ...stripBlock(block), id: uid(), pagina: copy.id, especificacao: JSON.parse(JSON.stringify(block.especificacao)), resultado: block.resultado });
+    }
+    switchPage(copy.id); saveDraft(); toast(`Página “${page.nome}” duplicada.`);
+  }
+  function movePage(id, step) {
+    const list = state.panel.paginas; const i = list.findIndex((p) => p.id === id); const j = i + step;
+    if (i < 0 || j < 0 || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]]; renderPageTabs(); saveDraft();
+  }
+  function deletePage(id) {
+    const list = state.panel.paginas; const page = list.find((p) => p.id === id); if (!page) return;
+    if (list.length === 1) { toast('O painel precisa de pelo menos uma página.'); return; }
+    const n = state.panel.blocos.filter((b) => b.pagina === id).length;
+    if (n && !confirm(`Excluir a página “${page.nome}” e ${n === 1 ? 'o bloco dela' : `os ${n} blocos dela`}?`)) return;
+    const i = list.indexOf(page);
+    state.panel.blocos = state.panel.blocos.filter((b) => b.pagina !== id);
+    list.splice(i, 1);
+    state.page = null; switchPage(list[Math.max(0, i - 1)].id); saveDraft();
+  }
+  function openPageMenu(button, id) {
+    closePanelMenu();
+    const list = state.panel.paginas; const i = list.findIndex((p) => p.id === id);
+    panelMenuEl = document.createElement('div'); panelMenuEl.className = 'block-menu';
+    panelMenuEl.innerHTML = `<button type="button" data-page-act="rename" data-id="${escapeHtml(id)}">Renomear</button><button type="button" data-page-act="duplicate" data-id="${escapeHtml(id)}">Duplicar página</button><div class="menu-sep"></div><button type="button" data-page-act="left" data-id="${escapeHtml(id)}" ${i === 0 ? 'disabled' : ''}>Mover para a esquerda</button><button type="button" data-page-act="right" data-id="${escapeHtml(id)}" ${i === list.length - 1 ? 'disabled' : ''}>Mover para a direita</button><div class="menu-sep"></div><button type="button" class="danger" data-page-act="delete" data-id="${escapeHtml(id)}" ${list.length === 1 ? 'disabled' : ''}>Excluir página</button>`;
+    document.body.append(panelMenuEl);
+    const rect = button.getBoundingClientRect();
+    panelMenuEl.style.left = `${Math.max(12, Math.min(window.innerWidth - 240, rect.left))}px`;
+    panelMenuEl.style.top = `${rect.bottom + window.scrollY + 4}px`;
   }
   function renderBlocks() {
-    el.canvasEmpty.hidden = state.panel.blocos.length > 0;
+    ensurePages();
+    const visible = state.panel.blocos.filter(onPage);
+    el.canvasEmpty.hidden = visible.length > 0;
+    el.canvasEmpty.classList.toggle('page-empty', state.panel.blocos.length > 0);
+    const emptyTitle = document.getElementById('emptyTitle');
+    if (emptyTitle) emptyTitle.textContent = state.panel.blocos.length ? `“${state.panel.paginas.find((p) => p.id === state.page)?.nome || 'Página'}” ainda está vazia` : 'Painel vazio';
     const existing = new Map(Array.from(el.blocks.children).map((node) => [node.dataset.id, node]));
     const order = [];
-    for (const block of state.panel.blocos) {
+    for (const block of visible) {
       block.largura = isText(block) ? (WIDTHS.includes(block.largura) ? block.largura : 12) : normalizeWidth(block.largura, block.especificacao);
       let node = existing.get(block.id);
       if (!node) {
@@ -505,7 +652,7 @@
     }
     existing.forEach((node) => node.remove());
     order.forEach((node) => el.blocks.append(node));
-    updatePanelMeta(); updateProgress();
+    updatePanelMeta(); updateProgress(); renderPageTabs();
   }
   // Onde o bloco olha: município do painel, comparação ou município filtrado.
   function placeLabel(spec) {
@@ -586,7 +733,7 @@
   // Barra do painel: quantos blocos faltam e a etapa mais demorada no momento.
   function updateProgress() {
     if (!el.progress) return;
-    const blocks = state.panel.blocos.filter((b) => !isText(b));
+    const blocks = state.panel.blocos.filter((b) => !isText(b) && onPage(b));
     const pending = blocks.filter((b) => !b.resultado && !b.erro);
     if (!pending.length) { el.progress.hidden = true; return; }
     const done = blocks.length - pending.length;
@@ -630,6 +777,7 @@
   function enqueue(block) {
     if (isText(block)) return;
     block.resultado = null; block.erro = null; block.etapa = null;
+    if (block.pagina && !onPage(block)) { state.queue = state.queue.filter((b) => b.id !== block.id); return; }  // calcula ao abrir a página
     const node = document.getElementById(`b-${block.id}`); if (node) drawBlock(node, block);
     state.queue = state.queue.filter((b) => b.id !== block.id); state.queue.push(block);
     pump(); updateProgress();
@@ -721,7 +869,7 @@
     menuEl.className = 'block-menu'; menuEl.setAttribute('role', 'menu'); menuEl.dataset.block = block.id;
     const widths = `<div class="menu-label">Largura</div><div class="menu-widths">${WIDTHS.map((w) => `<button type="button" data-act="width" data-width="${w}" class="${block.largura === w ? 'on' : ''}">${WIDTH_LABELS[w]}</button>`).join('')}</div>`;
     if (isText(block)) {
-      menuEl.innerHTML = `<button type="button" data-act="text-edit">Editar texto</button><div class="menu-sep"></div>${widths}<div class="menu-sep"></div><button type="button" data-act="duplicate">Duplicar</button><button type="button" data-act="remove" class="danger">Remover</button>`;
+      menuEl.innerHTML = `<button type="button" data-act="text-edit">Editar texto</button><div class="menu-sep"></div>${widths}<div class="menu-sep"></div>${moveTargets(block)}<button type="button" data-act="duplicate">Duplicar</button><button type="button" data-act="remove" class="danger">Remover</button>`;
       placeMenu(button); return;
     }
     const spec = block.especificacao; const canTable = spec.visual.tipo !== 'tabela';
@@ -735,9 +883,13 @@
       <div class="menu-widths">${WIDTHS.map((w) => `<button type="button" data-act="width" data-width="${w}" class="${block.largura === w ? 'on' : ''}">${WIDTH_LABELS[w]}</button>`).join('')}</div>
       <div class="menu-sep"></div>
       <button type="button" data-act="csv" ${block.resultado ? '' : 'disabled'}>Baixar CSV</button>
-      <button type="button" data-act="duplicate">Duplicar</button>
+      ${moveTargets(block)}<button type="button" data-act="duplicate">Duplicar</button>
       <button type="button" data-act="remove" class="danger">Remover</button>`;
     placeMenu(button);
+  }
+  function moveTargets(block) {
+    const others = (state.panel.paginas || []).filter((p) => p.id !== block.pagina);
+    return others.length ? `<div class="menu-label">Mover para</div>${others.map((p) => `<button type="button" data-act="move-page" data-page="${escapeHtml(p.id)}">${escapeHtml(p.nome)}</button>`).join('')}<div class="menu-sep"></div>` : '';
   }
   function placeMenu(button) {
     document.body.append(menuEl);
@@ -848,7 +1000,7 @@
     const series = seriesOf(result); const colDim = result.dimensoes.colunas;
     const selected = colDim ? selectedCode(block, colDim) : null;
     const goal = result.meta?.valor ? `<span class="lg goal"><i></i>Meta ${result.meta.valor}%</span>` : '';
-    const gap = result.meses_incompletos?.length && result.dimensoes.linhas === 'mes' ? '<span class="lg gap"><i></i>SINASC incompleto</span>' : '';
+    const gap = result.meses_incompletos?.length && result.dimensoes.linhas === 'mes' ? `<span class="lg gap"><i></i>${escapeHtml(gapLabel(result))}</span>` : '';
     const items = series.length > 1 ? series.map((s) => `<button type="button" class="lg ${selected && selected !== s.key ? 'dim' : ''}" data-dim="${escapeHtml(colDim)}" data-code="${escapeHtml(s.key)}" data-label="${escapeHtml(s.name)}"><i style="background:${s.color}"></i>${escapeHtml(s.name)}</button>`).join('') : '';
     if (!items && !goal && !gap) return '';
     return `<div class="legend">${items}${goal}${gap}</div>`;
@@ -894,7 +1046,7 @@
     if (gaps.length) {
       const half = n > 1 ? w / (n - 1) / 2 : w / 2;
       const gx0 = Math.max(left, x(gaps[0]) - half); const gx1 = Math.min(width - right, x(gaps[gaps.length - 1]) + half);
-      svg += `<defs><pattern id="hatch-${block.id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#dfe5e8" stroke-width="3"/></pattern></defs><rect x="${gx0}" y="${top}" width="${gx1 - gx0}" height="${h}" fill="url(#hatch-${block.id})"/><text x="${(gx0 + gx1) / 2}" y="${top + 12}" class="gap-text" text-anchor="middle">sem SINASC completo</text>`;
+      svg += `<defs><pattern id="hatch-${block.id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#dfe5e8" stroke-width="3"/></pattern></defs><rect x="${gx0}" y="${top}" width="${gx1 - gx0}" height="${h}" fill="url(#hatch-${block.id})"/><text x="${(gx0 + gx1) / 2}" y="${top + 12}" class="gap-text" text-anchor="middle">${escapeHtml(gapShort(result))}</text>`;
     }
     svg += gridLines(left, width - right, top, h, max, unit) + goalLine(result, left, width - right, top, h, max);
     const step = Math.ceil(n / Math.max(1, Math.floor(w / 46)));
@@ -923,6 +1075,18 @@
     if (series.length === 1 && n <= 12) series[0].values.forEach((v, i) => { if (v !== null) svg += `<text x="${x(i)}" y="${y(v) - 9}" class="val" text-anchor="middle">${compact(v, unit)}</text>`; });
     return svg + '</svg>';
   }
+  function gapLabel(result) { return result.rotulo_incompleto || 'SINASC incompleto'; }
+  function gapShort(result) { return result.rotulo_incompleto && !/SINASC/.test(result.rotulo_incompleto) ? 'incompleto' : 'sem SINASC completo'; }
+  // Meses incompletos em gráficos de colunas: faixa hachurada com aviso, atrás das barras.
+  function gapBands(result, left, band, top, h, id) {
+    if (result.dimensoes.linhas !== 'mes' || !result.meses_incompletos?.length) return '';
+    let out = `<defs><pattern id="gh-${id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#e7ebee" stroke-width="3"/></pattern></defs>`;
+    result.linhas.forEach((code, i) => {
+      if (!result.meses_incompletos.includes(Number(code))) return;
+      out += `<rect x="${left + band * i + 2}" y="${top}" width="${band - 4}" height="${h}" fill="url(#gh-${id})" rx="4"><title>${escapeHtml(gapLabel(result))}</title></rect><text x="${left + band * i + band / 2}" y="${top + h + 32}" class="gap-text" text-anchor="middle">${band > 54 ? 'incompleto' : '*'}</text>`;
+    });
+    return out;
+  }
   function barsSvg(result, width, H, block) {
     const series = seriesOf(result); const labels = result.linhas.map((r) => result.rotulos.linhas[r]);
     const top = 18, left = 48, right = 10, bottom = 34; const h = H - top - bottom; const w = width - left - right;
@@ -931,7 +1095,7 @@
     const rowDim = result.dimensoes.linhas; const colDim = result.dimensoes.colunas;
     const perBar = series.length === 1 && hasFixedColors(rowDim);
     const selRow = selectedCode(block, rowDim); const selCol = colDim ? selectedCode(block, colDim) : null;
-    let svg = `<svg class="chart" viewBox="0 0 ${width} ${H}" role="img" aria-label="Gráfico de barras">${gridLines(left, width - right, top, h, max, unit)}`;
+    let svg = `<svg class="chart" viewBox="0 0 ${width} ${H}" role="img" aria-label="Gráfico de barras">${gridLines(left, width - right, top, h, max, unit)}${gapBands(result, left, band, top, h, block.id)}`;
     labels.forEach((label, i) => {
       const cx = left + band * i + band / 2; const rowCode = result.linhas[i];
       series.forEach((s, j) => {
@@ -1013,7 +1177,7 @@
     const n = labels.length; const band = w / n; const bw = Math.min(46, band * 0.55) / bars.length;
     const x = (i) => left + band * i + band / 2; const y1 = (v) => top + h - (h * v) / max1;
     const rowDim = result.dimensoes.linhas; const sel = selectedCode(block, rowDim);
-    let svg = `<svg class="chart" viewBox="0 0 ${width} ${H}" role="img" aria-label="Barras e linha">${gridLines(left, width - right, top, h, max0, m0.unit)}`;
+    let svg = `<svg class="chart" viewBox="0 0 ${width} ${H}" role="img" aria-label="Barras e linha">${gridLines(left, width - right, top, h, max0, m0.unit)}${gapBands(result, left, band, top, h, block.id)}`;
     for (let i = 0; i <= 4; i += 1) svg += `<text x="${width - right + 7}" y="${top + h - (h * i) / 4 + 3}" class="tick" text-anchor="start">${compact((max1 * i) / 4, m1.unit)}</text>`;
     if (result.meta?.valor && m1.unit === '%') { const gy = y1(result.meta.valor); svg += `<line x1="${left}" x2="${width - right}" y1="${gy}" y2="${gy}" class="goal-line"/>`; }
     labels.forEach((label, i) => {
@@ -1116,7 +1280,7 @@
       sub = lowerLabel(m.label) + (shown && shown !== asked ? ` · ${shown}/${result.especificacao.recorte.ano}` : '');
     }
     const gaps = result.meses_incompletos || [];
-    const gapNote = gaps.length ? `<small class="kpi-gap">sem ${monthRange(gaps)}: SINASC incompleto</small>` : '';
+    const gapNote = gaps.length ? `<small class="kpi-gap">${monthRange(gaps)}: ${escapeHtml(gapLabel(result))}</small>` : '';
     let goal = '';
     if (result.meta?.valor && m.unit === '%') {
       const ok = v !== null && v >= result.meta.valor;
@@ -1145,7 +1309,7 @@
       const gap = dims.linhas === 'mes' && result.meses_incompletos?.includes(Number(row));
       const cells = cols.map((col) => measures.map((m) => { const v = (map.get(`${row}|${col}`) || {})[m.id]; return `<td${cellStyle(m, v)}>${fmt(v, m.decimals, m.unit)}</td>`; }).join('')).join('');
       const totals = showRowTotal ? measures.map((m) => `<td class="tot">${fmt(result.totais_linha?.[row]?.[m.id], m.decimals, m.unit)}</td>`).join('') : '';
-      return `<tr class="${gap ? 'gap' : ''}"><th scope="row" ${dims.linhas ? `data-dim="${escapeHtml(dims.linhas)}" data-code="${escapeHtml(row)}" data-label="${escapeHtml(label)}"` : ''}>${escapeHtml(label)}${gap ? ' <small class="gap-tag">SINASC incompleto</small>' : ''}${detail ? `<small>${escapeHtml(detail)}</small>` : ''}</th>${cells}${totals}</tr>`;
+      return `<tr class="${gap ? 'gap' : ''}"><th scope="row" ${dims.linhas ? `data-dim="${escapeHtml(dims.linhas)}" data-code="${escapeHtml(row)}" data-label="${escapeHtml(label)}"` : ''}>${escapeHtml(label)}${gap ? ` <small class="gap-tag">${escapeHtml(gapShort(result))}</small>` : ''}${detail ? `<small>${escapeHtml(detail)}</small>` : ''}</th>${cells}${totals}</tr>`;
     }).join('');
     const showTotal = dims.linhas && measures.some((m) => result.total_geral?.[m.id] !== null && result.total_geral?.[m.id] !== undefined);
     const totalRow = showTotal ? `<tr class="grand"><th scope="row">Total</th>${dims.colunas ? cols.map(() => measures.map(() => '<td></td>').join('')).join('') : ''}${measures.map((m) => `<td>${fmt(result.total_geral[m.id], m.decimals, m.unit)}</td>`).join('')}</tr>` : '';
@@ -1292,10 +1456,142 @@
       el.listBody.innerHTML = data.paineis.length ? `<ul class="panel-list">${data.paineis.map((p) => `<li><button type="button" data-open-panel="${escapeHtml(p.id)}"><strong>${escapeHtml(p.nome)}</strong><span>${p.blocos} blocos · ${escapeHtml(p.recorte?.municipio_nome || '')} · ${escapeHtml(periodText(p.recorte || { meses: [] }))} · ${new Date(p.atualizado_em * 1000).toLocaleString('pt-BR')}</span></button><button type="button" class="del" data-del-panel="${escapeHtml(p.id)}" title="Excluir painel">×</button></li>`).join('')}</ul>` : '<p class="muted">Nenhum painel salvo ainda.</p>';
     } catch (error) { el.listBody.innerHTML = `<p class="interp-error">${escapeHtml(error.message)}</p>`; }
   }
+  // ---------------------------------------------------------------- tela inicial (Seus painéis)
+  function ago(seconds) {
+    const diff = Math.max(0, Date.now() / 1000 - Number(seconds || 0));
+    if (diff < 60) return 'agora há pouco';
+    if (diff < 3600) return `há ${Math.round(diff / 60)} min`;
+    if (diff < 86400) return `há ${Math.round(diff / 3600)} h`;
+    if (diff < 2 * 86400) return 'ontem';
+    if (diff < 30 * 86400) return `há ${Math.round(diff / 86400)} dias`;
+    return new Date(seconds * 1000).toLocaleDateString('pt-BR');
+  }
+  function thumbHtml(layout) {
+    return `<span class="tpl-thumb" aria-hidden="true">${(layout || []).slice(0, 12).map((b) => `<i style="--s:${b.largura || 6}" class="${escapeHtml(b.tipo || 'barras')}"></i>`).join('') || '<i style="--s:12" class="vazio"></i>'}</span>`;
+  }
+  function baseChips(ids) {
+    return (ids || []).map((id) => { const b = state.bases.find((x) => x.id === id); return `<span class="base-chip" style="--c:${escapeHtml(b?.cor || BASE_COLOR)}">${escapeHtml(b?.nome_curto || id)}</span>`; }).join('');
+  }
+  function draftLayout() {
+    const first = state.panel.paginas?.[0]?.id;
+    return state.panel.blocos.filter((b) => !first || !b.pagina || b.pagina === first).map((b) => (isText(b) ? { largura: 12, tipo: 'texto' } : { largura: b.largura || defaultWidth(b.especificacao), tipo: b.vista === 'tabela' ? 'tabela' : b.especificacao.visual.tipo }));
+  }
+  let homeTplArea = '';
+  let homePanelsCache = [];
+  function drawHomePanels() {
+    const query = fold(el.homeSearch.value.trim());
+    const list = homePanelsCache.filter((p) => !query || fold(`${p.nome} ${p.recorte?.municipio_nome || ''}`).includes(query));
+    el.homeCount.textContent = homePanelsCache.length ? String(homePanelsCache.length) : '';
+    const cards = [];
+    if (!query) {
+      cards.push(`<button type="button" class="panel-card new-card" data-home="new"><span class="nc-plus" aria-hidden="true">+</span><strong>Painel em branco</strong><span>Comece pelo assistente, pelos menus ou por um modelo.</span></button>`);
+      if (state.panel.blocos.length) {
+        const saved = state.panel.id && homePanelsCache.find((p) => p.id === state.panel.id);
+        const bases = [...new Set(state.panel.blocos.filter((b) => !isText(b)).map((b) => b.especificacao.base))];
+        cards.push(`<article class="panel-card draft-card" style="--accent:${escapeHtml(accentOf(bases[0]))}">
+          <button type="button" class="pc-open" data-home="draft">${thumbHtml(draftLayout())}
+            <span class="pc-tag">${saved ? 'Em edição' : 'Rascunho não salvo'}</span>
+            <strong>${escapeHtml(el.panelName.value || state.panel.nome)}</strong>
+            <span class="pc-meta">${escapeHtml(state.panel.recorte?.municipio_nome || '')}${state.panel.recorte ? ` · ${escapeHtml(periodText(state.panel.recorte))}` : ''}</span>
+            <span class="pc-bases">${baseChips(bases)}</span>
+            <em>${state.panel.blocos.length} ${state.panel.blocos.length === 1 ? 'bloco' : 'blocos'} · continuar de onde parou</em>
+          </button></article>`);
+      }
+    }
+    for (const p of list) {
+      cards.push(`<article class="panel-card" style="--accent:${escapeHtml(accentOf(p.bases?.[0]))}">
+        <button type="button" class="pc-open" data-home-open="${escapeHtml(p.id)}" title="Abrir “${escapeHtml(p.nome)}”">${thumbHtml(p.layout)}
+          <strong>${escapeHtml(p.nome)}</strong>
+          <span class="pc-meta">${escapeHtml(p.recorte?.municipio_nome || '')}${p.recorte ? ` · ${escapeHtml(periodText(p.recorte))}` : ''}</span>
+          <span class="pc-bases">${baseChips(p.bases)}</span>
+          <em>${p.blocos} ${p.blocos === 1 ? 'bloco' : 'blocos'}${p.paginas > 1 ? ` · ${p.paginas} páginas` : ''} · salvo ${escapeHtml(ago(p.atualizado_em))}</em>
+        </button>
+        <div class="pc-actions"><button type="button" data-home-dup="${escapeHtml(p.id)}" title="Duplicar painel">Duplicar</button><button type="button" class="danger" data-home-del="${escapeHtml(p.id)}" title="Excluir painel">Excluir</button></div>
+      </article>`);
+    }
+    if (query && !list.length) cards.push('<p class="muted home-empty">Nenhum painel com esse nome.</p>');
+    else if (!homePanelsCache.length) cards.push('<div class="home-hint"><strong>Nenhum painel salvo ainda.</strong><span>Monte um painel e clique em “Salvar painel”: ele aparece aqui para você abrir, duplicar ou excluir.</span></div>');
+    el.homePanels.innerHTML = cards.join('');
+  }
+  function drawHomeTemplates() {
+    const areas = [...new Set(state.bases.filter((b) => b.modelos?.length).map((b) => b.categoria || 'Outras'))];
+    el.homeTplFilter.innerHTML = ['', ...areas].map((a) => `<button type="button" role="tab" aria-selected="${a === homeTplArea}" data-tpl-area="${escapeHtml(a)}">${escapeHtml(a || 'Todas')}</button>`).join('');
+    el.homeTemplates.innerHTML = state.bases.filter((b) => b.modelos?.length && (!homeTplArea || (b.categoria || 'Outras') === homeTplArea)).flatMap((b) => b.modelos.map((t) => `
+      <button type="button" class="template-card" data-home-template="${escapeHtml(b.id)}|${escapeHtml(t.id)}" style="--c:${escapeHtml(b.cor || BASE_COLOR)}">${thumbHtml(t.layout)}
+        <span class="base-chip" style="--c:${escapeHtml(b.cor || BASE_COLOR)}">${escapeHtml(b.nome_curto || b.nome)}</span>
+        <strong>${escapeHtml(t.nome)}</strong><span>${escapeHtml(t.descricao)}</span><em>${t.blocos} blocos</em></button>`)).join('');
+  }
+  async function renderHome() {
+    drawHomeTemplates();
+    drawHomePanels();
+    try { homePanelsCache = (await api('studio_panel_list')).paineis; }
+    catch (error) { homePanelsCache = []; toast(error.message); }
+    drawHomePanels();
+  }
+  function route() {
+    const editor = location.hash === '#painel';
+    el.home.hidden = editor; el.editor.hidden = !editor;
+    document.body.classList.toggle('studio-at-home', !editor);
+    if (editor) {
+      setSetup(!state.panel.blocos.length);
+      if (state.deferred) { state.deferred = false; el.blocks.innerHTML = ''; renderBlocks(); state.panel.blocos.forEach(enqueue); }
+      else renderBlocks();
+    } else { closeMenu(); renderHome(); }
+    window.scrollTo(0, 0);
+  }
+  function goEditor() { if (location.hash === '#painel') route(); else location.hash = '#painel'; }
+  function goHome() { if (location.hash === '#inicio') route(); else location.hash = '#inicio'; }
+  function draftIsUnsaved() { return state.panel.blocos.length > 0 && !state.panel.id; }
+  function startBlank() {
+    state.deferred = false;
+    state.page = null;
+    state.panel = { id: null, nome: 'Novo painel', recorte: state.panel.recorte, paginas: null, blocos: [] };
+    state.panelFilters = []; renderPanelFilters(); setRefining(null); closeInterpretation();
+    el.panelName.value = state.panel.nome; el.blocks.innerHTML = ''; renderBlocks(); saveDraft();
+  }
+  async function homeAction(target) {
+    if (target.dataset.home === 'new') {
+      if (draftIsUnsaved() && !confirm('O rascunho atual ainda não foi salvo e será substituído por um painel em branco. Continuar?')) return;
+      startBlank(); goEditor(); setTimeout(() => el.askInput.focus(), 60); return;
+    }
+    if (target.dataset.home === 'draft') { goEditor(); return; }
+    if (target.dataset.homeOpen) {
+      if (draftIsUnsaved() && !confirm('O rascunho atual ainda não foi salvo e será substituído. Abrir este painel mesmo assim?')) return;
+      state.deferred = false;
+      await openPanel(target.dataset.homeOpen); goEditor(); return;
+    }
+    if (target.dataset.homeTemplate) {
+      const [baseId, tplId] = target.dataset.homeTemplate.split('|');
+      if (draftIsUnsaved() && !confirm('O rascunho atual ainda não foi salvo e será substituído pelo modelo. Continuar?')) return;
+      startBlank();
+      if (baseId !== state.base) { el.baseSelect.value = baseId; await changeBase(baseId); }
+      goEditor(); useTemplate(tplId); return;
+    }
+    if (target.dataset.homeDup) {
+      try {
+        const { painel } = await api('studio_panel_get', { id: target.dataset.homeDup });
+        await api('studio_panel_save', { painel: { ...painel, id: null, nome: `${painel.nome} (cópia)`.slice(0, 80) } });
+        toast('Cópia criada.'); renderHome();
+      } catch (error) { toast(error.message); }
+      return;
+    }
+    if (target.dataset.homeDel) {
+      const panel = homePanelsCache.find((p) => p.id === target.dataset.homeDel);
+      if (!confirm(`Excluir o painel “${panel?.nome || ''}”? Esta ação não pode ser desfeita.`)) return;
+      try {
+        await api('studio_panel_delete', { id: target.dataset.homeDel });
+        if (state.panel.id === target.dataset.homeDel) state.panel.id = null;
+        toast('Painel excluído.'); renderHome();
+      } catch (error) { toast(error.message); }
+      return;
+    }
+    if (target.dataset.tplArea !== undefined) { homeTplArea = target.dataset.tplArea; drawHomeTemplates(); }
+  }
   async function loadPanelData(painel, id = null) {
     state.panelFilters = (painel.filtros || []).map((f) => ({ ...f, fixo: true, origem: 'painel', base: f.base || state.base }));
     renderPanelFilters();
-    state.panel = { id, nome: painel.nome || 'Painel importado', recorte: painel.recorte, blocos: (painel.blocos || []).map((b) => (isText(b) ? { ...b } : { ...b, especificacao: { base: 'pni-residentes', transformacao: '', ...b.especificacao }, vista: 'grafico', proprio: !sameRecorte(b.especificacao.recorte, painel.recorte) })) };
+    state.page = null;
+    state.panel = { id, nome: painel.nome || 'Painel importado', recorte: painel.recorte, paginas: painel.paginas, blocos: (painel.blocos || []).map((b) => (isText(b) ? { ...b } : { ...b, especificacao: { base: 'pni-residentes', transformacao: '', ...b.especificacao }, vista: 'grafico', proprio: !sameRecorte(b.especificacao.recorte, painel.recorte) })) };
     el.panelName.value = state.panel.nome;
     if (painel.recorte) {
       if (el.uf.value !== painel.recorte.uf) { el.uf.value = painel.recorte.uf; await loadMunicipalities(painel.recorte.uf, painel.recorte.municipio); }
@@ -1313,7 +1609,7 @@
     } catch (error) { toast(error.message); }
   }
   function exportPanel() {
-    const data = { formato: 'tabulastudio-painel', versao: 1, exportado_em: new Date().toISOString(), nome: el.panelName.value.trim() || 'Painel', recorte: state.panel.recorte, blocos: state.panel.blocos.map(stripBlock), filtros: fixedFilters() };
+    const data = { formato: 'tabulastudio-painel', versao: 2, exportado_em: new Date().toISOString(), nome: el.panelName.value.trim() || 'Painel', recorte: state.panel.recorte, paginas: state.panel.paginas, blocos: state.panel.blocos.map(stripBlock), filtros: fixedFilters() };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const link = document.createElement('a'); link.href = URL.createObjectURL(blob);
     link.download = `${(data.nome).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'painel'}.tabulastudio.json`;
@@ -1326,23 +1622,25 @@
       const data = JSON.parse(await file.text());
       if (data?.formato !== 'tabulastudio-painel' || !Array.isArray(data.blocos)) throw new Error('Este arquivo não é um painel do TabulaStudio.');
       if (state.panel.blocos.length && !confirm('Substituir o painel atual pelo painel importado?')) return;
-      await loadPanelData(data, null);
+      state.deferred = false;
+      await loadPanelData(data, null); goEditor();
       toast(`Painel “${data.nome}” importado. Clique em Salvar para guardá-lo na biblioteca.`);
     } catch (error) { toast(error.message.startsWith('Unexpected') ? 'O arquivo não é um JSON válido.' : error.message); }
   }
   async function savePanel() {
     state.panel.nome = el.panelName.value.trim() || 'Painel sem nome';
     try {
-      const { painel } = await api('studio_panel_save', { painel: { id: state.panel.id, nome: state.panel.nome, recorte: state.panel.recorte, filtros: fixedFilters(),
-        blocos: state.panel.blocos.map((b) => (isText(b) ? { id: b.id, tipo: 'texto', titulo: b.titulo, texto: b.texto, largura: b.largura } : { id: b.id, especificacao: b.especificacao, titulo: b.titulo, pedido: b.pedido, largura: b.largura })) } });
+      const { painel } = await api('studio_panel_save', { painel: { id: state.panel.id, nome: state.panel.nome, recorte: state.panel.recorte, filtros: fixedFilters(), paginas: state.panel.paginas,
+        blocos: state.panel.blocos.map((b) => (isText(b) ? { id: b.id, tipo: 'texto', titulo: b.titulo, texto: b.texto, largura: b.largura, pagina: b.pagina } : { id: b.id, especificacao: b.especificacao, titulo: b.titulo, pedido: b.pedido, largura: b.largura, pagina: b.pagina })) } });
       state.panel.id = painel.id; saveDraft(); toast('Painel salvo na biblioteca local.');
     } catch (error) { toast(error.message); }
   }
   function newPanel() {
     if (state.panel.blocos.length && !confirm('Começar um painel novo? O painel atual continua salvo se você já tiver clicado em Salvar.')) return;
-    state.panel = { id: null, nome: 'Novo painel', recorte: state.panel.recorte, blocos: [] };
+    state.page = null;
+    state.panel = { id: null, nome: 'Novo painel', recorte: state.panel.recorte, paginas: null, blocos: [] };
     state.panelFilters = []; renderPanelFilters(); setRefining(null); closeInterpretation();
-    el.panelName.value = state.panel.nome; renderBlocks(); saveDraft();
+    el.panelName.value = state.panel.nome; el.blocks.innerHTML = ''; renderBlocks(); saveDraft(); setSetup(true);
   }
   let specTarget = null;  // bloco sendo editado como texto (null = novo bloco)
   function showSpec(block) {
@@ -1439,6 +1737,7 @@
     closeMenu();
     if (act === 'remove') { state.panel.blocos = state.panel.blocos.filter((b) => b !== block); state.panelFilters = state.panelFilters.filter((f) => f.origem !== block.id); renderPanelFilters(); if (state.refining === block.id) setRefining(null); renderBlocks(); saveDraft(); }
     else if (act === 'width') { block.largura = Number(target.dataset.width); renderBlocks(); saveDraft(); }
+    else if (act === 'move-page') { const page = state.panel.paginas.find((p) => p.id === target.dataset.page); block.pagina = target.dataset.page; renderBlocks(); saveDraft(); toast(`Bloco movido para “${page?.nome || 'outra página'}”.`); }
     else if (act === 'toggle-view') { block.vista = block.vista === 'tabela' ? 'grafico' : 'tabela'; renderBlocks(); saveDraft(); }
     else if (act === 'edit') openEditor(block.id);
     else if (act === 'refine') { setRefining(block.id); window.scrollTo({ top: el.askForm.getBoundingClientRect().top + window.scrollY - 90, behavior: 'smooth' }); }
@@ -1462,7 +1761,47 @@
     el.editorForm.querySelectorAll(`.opts[data-name="${event.target.dataset.for}"] .opt`).forEach((opt) => { opt.hidden = query && !opt.dataset.text.includes(query); });
   });
   $('openTemplates').addEventListener('click', showTemplatesDialog);
-  $('openPanels').addEventListener('click', showPanelsDialog);
+  $('openPanels').addEventListener('click', goHome);
+  $('homeNew').addEventListener('click', () => homeAction({ dataset: { home: 'new' } }));
+  $('homeImport').addEventListener('click', () => $('importFile').click());
+  el.home.addEventListener('click', (event) => {
+    const target = event.target.closest('[data-home],[data-home-open],[data-home-template],[data-home-dup],[data-home-del],[data-tpl-area]');
+    if (target) homeAction(target);
+  });
+  el.homeSearch.addEventListener('input', drawHomePanels);
+  el.basePicker.addEventListener('click', openBaseDialog);
+  el.baseSearch.addEventListener('input', renderBaseList);
+  el.baseSearch.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); el.baseList.querySelector('[data-pick-base]')?.click(); } });
+  el.baseList.addEventListener('click', (event) => { const card = event.target.closest('[data-pick-base]'); if (card) pickBase(card.dataset.pickBase); });
+  window.addEventListener('hashchange', route);
+  el.setupToggle.addEventListener('click', () => setSetup(el.setupPanel.hidden));
+  $('setupAdd').addEventListener('click', () => { setSetup(true); el.askInput.focus(); el.askForm.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+  el.pageTabs.addEventListener('click', (event) => {
+    const add = event.target.closest('[data-page-add]'); if (add) { addPage(); return; }
+    const more = event.target.closest('[data-page-menu]'); if (more) { if (panelMenuEl) closePanelMenu(); else openPageMenu(more, more.dataset.pageMenu); return; }
+    const tab = event.target.closest('[data-page]'); if (tab) switchPage(tab.dataset.page);
+  });
+  // Arrastar um bloco até a aba de outra página move o bloco para lá.
+  el.pageTabs.addEventListener('dragover', (event) => {
+    const tab = event.target.closest('[data-page-tab]'); if (!dragId || !tab || tab.dataset.pageTab === state.page) return;
+    event.preventDefault(); el.pageTabs.querySelectorAll('.drop-on').forEach((n) => n.classList.remove('drop-on')); tab.classList.add('drop-on');
+  });
+  el.pageTabs.addEventListener('dragleave', (event) => { event.target.closest('[data-page-tab]')?.classList.remove('drop-on'); });
+  el.pageTabs.addEventListener('drop', (event) => {
+    const tab = event.target.closest('[data-page-tab]'); if (!dragId || !tab) return;
+    event.preventDefault();
+    const block = state.panel.blocos.find((b) => b.id === dragId); dragId = null;
+    el.blocks.querySelectorAll('.dragging,.drop-before,.drop-after').forEach((n) => n.classList.remove('dragging', 'drop-before', 'drop-after'));
+    if (!block || tab.dataset.pageTab === block.pagina) { renderPageTabs(); return; }
+    block.pagina = tab.dataset.pageTab; renderBlocks(); saveDraft();
+    toast(`Bloco movido para “${state.panel.paginas.find((p) => p.id === block.pagina)?.nome}”.`);
+  });
+  el.pageTabs.addEventListener('dblclick', (event) => { const tab = event.target.closest('[data-page]'); if (tab && tab.dataset.page === state.page) renamePage(tab.dataset.page); });
+  document.addEventListener('click', (event) => {
+    const item = event.target.closest('[data-page-act]'); if (!item) return;
+    const id = item.dataset.id; const act = item.dataset.pageAct; closePanelMenu();
+    if (act === 'rename') renamePage(id); else if (act === 'duplicate') duplicatePage(id); else if (act === 'left') movePage(id, -1); else if (act === 'right') movePage(id, 1); else if (act === 'delete') deletePage(id);
+  });
   $('savePanel').addEventListener('click', savePanel);
   $('newPanel').addEventListener('click', newPanel);
   $('panelMore').addEventListener('click', (event) => { if (panelMenuEl) closePanelMenu(); else openPanelMenu(event.currentTarget); });
@@ -1515,7 +1854,9 @@
   document.addEventListener('keydown', (event) => {
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName);
     if (event.key === '/' && !typing && !event.ctrlKey && !event.metaKey && !document.querySelector('dialog[open]')) {
-      event.preventDefault(); el.askInput.focus(); el.askInput.select(); return;
+      event.preventDefault();
+      if (el.editor.hidden) el.homeSearch.focus(); else { setSetup(true); el.askInput.focus(); el.askInput.select(); }
+      return;
     }
     if ((event.ctrlKey || event.metaKey) && !typing && !document.querySelector('dialog[open]')) {
       const key = event.key.toLowerCase();
@@ -1558,7 +1899,7 @@
     let draft = null;
     try { draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch (_) {}
     if (draft?.blocos?.length) {
-      state.panel = { id: draft.id || null, nome: draft.nome || 'Novo painel', recorte: state.panel.recorte, blocos: draft.blocos.map((b) => (isText(b) ? { ...b } : { ...b, especificacao: { base: 'pni-residentes', transformacao: '', ...b.especificacao }, resultado: null, erro: null })) };
+      state.panel = { id: draft.id || null, nome: draft.nome || 'Novo painel', recorte: state.panel.recorte, paginas: draft.paginas, blocos: draft.blocos.map((b) => (isText(b) ? { ...b } : { ...b, especificacao: { base: 'pni-residentes', transformacao: '', ...b.especificacao }, resultado: null, erro: null })) };
       state.panelFilters = (draft.filtros || []).map((f) => ({ ...f, fixo: true, origem: 'painel' }));
       renderPanelFilters();
       el.panelName.value = state.panel.nome;
@@ -1566,8 +1907,9 @@
         if (isText(block) || block.proprio) continue;
         keepOwnCompare(block, state.panel.recorte);
       }
-      renderBlocks(); state.panel.blocos.forEach(enqueue);
-    } else renderBlocks();
+      state.deferred = true;
+    }
     history.last = snapshot(); updateUndoButtons();
+    route();
   })();
 })();

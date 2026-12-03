@@ -9,6 +9,12 @@
   }
   try { sessionStorage.setItem('spptab-launch-shown', '1'); } catch (_) {}
 
+  const greeting = document.getElementById('launchGreeting');
+  if (greeting) {
+    const hour = new Date().getHours();
+    greeting.textContent = hour >= 5 && hour < 12 ? 'Bom dia!' : hour >= 12 && hour < 18 ? 'Boa tarde!' : 'Boa noite!';
+  }
+
   const message = document.getElementById('launchMessage');
   const messages = ['Carregando recursos', 'Ajustando caminhos', 'Preparando seus dados', 'Quase pronto'];
   let messageIndex = 0;

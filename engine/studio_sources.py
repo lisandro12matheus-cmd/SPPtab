@@ -356,7 +356,7 @@ class SinascSource:
                            "municipios": {mun: [[*key, count] for key, count in rows.items()] for mun, rows in by_uf.get(uf, {}).items()}}
                 temporary = folder / f"{uf}.tmp"
                 with gzip.open(temporary, "wt", encoding="utf-8") as output:
-                    json.dump(payload, output, ensure_ascii=True, separators=(",", ":"))
+                    output.write(json.dumps(payload, ensure_ascii=True, separators=(",", ":")))  # dumps usa o codificador em C
                 temporary.replace(folder / f"{uf}.json.gz")
             done.write_text(json.dumps({"lidos": scanned, "atualizado": updated_at, "montado_em": time.time()}), encoding="utf-8")
         for old in (STUDIO_CACHE / "sinasc").glob(f"{year}-*"):
@@ -584,7 +584,7 @@ class SinanArboSource(SinascSource):
                            "municipios": {mun: [[*key, count] for key, count in rows.items()] for mun, rows in by_uf.get(uf, {}).items()}}
                 temporary = folder / f"{uf}.tmp"
                 with gzip.open(temporary, "wt", encoding="utf-8") as output:
-                    json.dump(payload, output, ensure_ascii=True, separators=(",", ":"))
+                    output.write(json.dumps(payload, ensure_ascii=True, separators=(",", ":")))  # dumps usa o codificador em C
                 temporary.replace(folder / f"{uf}.json.gz")
             updated = "; ".join(dates)
             (folder / "pronto.json").write_text(json.dumps({"lidos": read, "sem_residencia_ou_data": skipped, "atualizado": updated, "montado_em": time.time()}), encoding="utf-8")
@@ -778,7 +778,7 @@ class SinanDbcSource(SinascSource):
                                "municipios": {m: [[*k, *v] for k, v in rows.items()] for m, rows in by_uf.get(uf, {}).items()}}
                     temporary = folder / f"{uf}.tmp"
                     with gzip.open(temporary, "wt", encoding="utf-8") as output:
-                        json.dump(payload, output, ensure_ascii=True, separators=(",", ":"))
+                        output.write(json.dumps(payload, ensure_ascii=True, separators=(",", ":")))  # dumps usa o codificador em C
                     temporary.replace(folder / f"{uf}.json.gz")
                 info = {"estagio": stage, "fichas": processed[0], "montado_em": time.time(), "data_download": time.strftime("%Y-%m-%d")}
                 marker.write_text(json.dumps(info), encoding="utf-8")
@@ -913,7 +913,7 @@ class AnnualCubeSource(SinascSource):
                            "municipios": {mun: [[*key, count] for key, count in rows.items()] for mun, rows in by_uf.get(uf, {}).items()}}
                 temporary = folder / f"{uf}.tmp"
                 with gzip.open(temporary, "wt", encoding="utf-8") as output:
-                    json.dump(payload, output, ensure_ascii=True, separators=(",", ":"))
+                    output.write(json.dumps(payload, ensure_ascii=True, separators=(",", ":")))  # dumps usa o codificador em C
                 temporary.replace(folder / f"{uf}.json.gz")
             updated = self.updated_at
             (folder / "pronto.json").write_text(json.dumps({"lidos": read, "atualizado": updated, "montado_em": time.time()}), encoding="utf-8")
@@ -1153,7 +1153,7 @@ class DatasusMonthlySource(SinascSource):
     def dictionaries(self, recorte: dict[str, Any]) -> dict[str, Any]:
         """Nomes guardados num JSON pequeno (30 dias). O pacote de definições TAB_ que o Studio baixar
         só para isso é apagado depois; se o usuário já o tinha (a tela Tabular dados usa), fica."""
-        path = STUDIO_CACHE / "nomes" / f"{type(self).__name__}-{recorte['uf']}.json"
+        path = STUDIO_CACHE / "nomes" / f"{type(self).__name__}-{recorte['uf']}-v{self.fmt}.json"
         if path.is_file() and time.time() - path.stat().st_mtime < 30 * 86400:
             try:
                 return json.loads(path.read_text(encoding="utf-8"))
@@ -1213,6 +1213,39 @@ class DatasusMonthlySource(SinascSource):
             raise
         return target
 
+    def _remote_size(self, uf: str, year: int, month: int) -> int | None:
+        """Tamanho do arquivo no FTP do DATASUS (None quando não dá para saber)."""
+        import datasus
+        name = f"{self.kind}{uf}{year % 100:02d}{month:02d}.dbc"
+        ftp = None
+        try:
+            ftp = datasus.connect()
+            ftp.voidcmd("TYPE I")
+            return ftp.size(f"{datasus.REMOTE[self.system]}/{name}")
+        except Exception:
+            return None
+        finally:
+            try:
+                if ftp: ftp.close()
+            except OSError:
+                pass
+
+    def _republished(self, uf: str, year: int, month: int, cached: dict, target: Path) -> bool:
+        """Competências dos últimos 18 meses são conferidas no DATASUS no máximo a cada 3 dias."""
+        now = time.localtime()
+        age_months = (now.tm_year - year) * 12 + now.tm_mon - month
+        marker = target.with_name(target.name + ".conferido")
+        last_check = max(target.stat().st_mtime, marker.stat().st_mtime if marker.is_file() else 0)
+        if cached.get("origem") != "temporario" or age_months > 18 or time.time() - last_check < 3 * 86400:
+            return False
+        size = self._remote_size(uf, year, month)
+        if size is None:
+            return False
+        if cached.get("tamanho") == size:
+            marker.write_text(str(int(time.time())), encoding="utf-8")  # conferido agora: a próxima fica para daqui a 3 dias
+            return False
+        return True
+
     def _ensure_file(self, uf: str, year: int, month: int, progress=None) -> tuple[Path, bool] | None:
         """(arquivo, temporário?) ou None quando a competência ainda não foi publicada."""
         library = self._library_file(uf, year, month)
@@ -1221,24 +1254,111 @@ class DatasusMonthlySource(SinascSource):
         temporary = self._download_temporary(uf, year, month, progress)
         return (temporary, True) if temporary is not None else None
 
+    def _read_cube(self, uf: str, year: int, month: int) -> tuple[dict | None, bool]:
+        """(resumo guardado, ainda vale?) — o resumo vale enquanto o arquivo de origem não mudou."""
+        target = self._cube_path(uf, year, month)
+        if not target.is_file():
+            return None, False
+        with gzip.open(target, "rt", encoding="utf-8") as stream:
+            cached = json.load(stream)
+        return cached, self._still_valid(uf, year, month, cached, target)
+
+    def _still_valid(self, uf: str, year: int, month: int, cached: dict, target: Path) -> bool:
+        """Só refaz se o usuário tiver um arquivo novo na biblioteca para esta competência
+        ou se o DATASUS republicou um arquivo recente (os gestores mandam a produção aos poucos)."""
+        library = self._library_file(uf, year, month) if hasattr(self, "_library_file") else None
+        if library is None:
+            return not self._republished(uf, year, month, cached, target)
+        return cached.get("origem") == f"{library.stat().st_size}-{int(library.stat().st_mtime)}"
+
+    # Cópia do resumo dividida por município: um arquivo com cada município comprimido em separado
+    # e um índice com onde cada um começa. Um bloco de um município lê só a parte dele.
+    def _split_paths(self, target: Path) -> tuple[Path, Path]:
+        stem = target.name[:-len(".json.gz")] if target.name.endswith(".json.gz") else target.name
+        return target.with_name(stem + ".mun"), target.with_name(stem + ".mun.json")
+
+    def _write_split(self, target: Path, cube: dict) -> dict:
+        data_path, index_path = self._split_paths(target)
+        index: dict[str, list[int]] = {}
+        part = data_path.with_name(data_path.name + f".{os.getpid()}.tmp")
+        with part.open("wb") as output:
+            for town, rows in cube["municipios"].items():
+                blob = gzip.compress(json.dumps(rows, ensure_ascii=True, separators=(",", ":")).encode("ascii"), compresslevel=6, mtime=0)
+                index[town] = [output.tell(), len(blob)]
+                output.write(blob)
+        part.replace(data_path)
+        stat = target.stat()
+        meta = {"cubo": f"{stat.st_size}-{stat.st_mtime_ns}", "origem": cube.get("origem"), "tamanho": cube.get("tamanho"),
+                "fora_da_uf": cube.get("fora_da_uf", 0), "municipios": index}
+        part = index_path.with_name(index_path.name + f".{os.getpid()}.tmp")
+        part.write_text(json.dumps(meta, separators=(",", ":")), encoding="utf-8")
+        part.replace(index_path)
+        return meta
+
+    def _read_split(self, target: Path) -> dict | None:
+        data_path, index_path = self._split_paths(target)
+        try:
+            meta = json.loads(index_path.read_text(encoding="utf-8"))
+            stat = target.stat()
+        except (OSError, ValueError):
+            return None
+        if meta.get("cubo") != f"{stat.st_size}-{stat.st_mtime_ns}" or not data_path.is_file():
+            return None  # resumo refeito depois da divisão: a divisão é refeita
+        return meta
+
+    def _month_towns(self, uf: str, year: int, month: int, towns: list[str], progress=None) -> tuple[dict[str, list] | None, int]:
+        """Linhas de cada município pedido numa competência (None quando não foi publicada)."""
+        target = self._cube_path(uf, year, month)
+        meta = self._read_split(target) if target.is_file() else None
+        if meta is not None and self._still_valid(uf, year, month, meta, target):
+            data_path, _index = self._split_paths(target)
+            out: dict[str, list] = {}
+            try:
+                with data_path.open("rb") as stream:
+                    for town in towns:
+                        entry = meta["municipios"].get(town)
+                        if not entry:
+                            out[town] = []
+                            continue
+                        stream.seek(entry[0])
+                        out[town] = json.loads(gzip.decompress(stream.read(entry[1])))
+                return out, int(meta.get("fora_da_uf") or 0)
+            except (OSError, ValueError, EOFError):
+                pass  # divisão estragada: lê o resumo inteiro e refaz a divisão
+        cube = self._build_month(uf, year, month, progress)
+        if cube is None:
+            return None, 0
+        try:
+            self._write_split(target, cube)
+        except OSError:
+            pass
+        return {town: cube["municipios"].get(town, []) for town in towns}, int(cube.get("fora_da_uf") or 0)
+
+    def row_reader(self, month: int, uf: str):
+        """Leitor rápido opcional: recebe a tupla de campos e devolve o mesmo que row()."""
+        return None
+
     def _build_month(self, uf: str, year: int, month: int, progress=None) -> dict | None:
         target = self._cube_path(uf, year, month)
-        cached = None
-        if target.is_file():
-            with gzip.open(target, "rt", encoding="utf-8") as stream:
-                cached = json.load(stream)
-            library = self._library_file(uf, year, month) if hasattr(self, "_library_file") else None
-            # Resumo pronto: só refaz se o usuário tiver um arquivo novo na biblioteca para esta competência.
-            if library is None or cached.get("origem") == f"{library.stat().st_size}-{int(library.stat().st_mtime)}":
-                return cached
-        found = self._ensure_file(uf, year, month, progress)
-        if found is None:
+        cached, fresh = self._read_cube(uf, year, month)
+        if fresh:
             return cached
-        source, is_temporary = found
-        try:
-            stamp = "temporario" if is_temporary else f"{source.stat().st_size}-{int(source.stat().st_mtime)}"
-            self._folder(uf).mkdir(parents=True, exist_ok=True)
-            with tb.interprocess_lock(self._folder(uf) / f"{self.kind}-{year}{month:02d}.lock"):
+        self._folder(uf).mkdir(parents=True, exist_ok=True)
+        # A trava vem antes do download: blocos calculados ao mesmo tempo esperam um único download
+        # e um único resumo da competência, em vez de cada um baixar o mesmo arquivo.
+        with tb.interprocess_lock(self._folder(uf) / f"{self.kind}-{year}{month:02d}.lock"):
+            if target.is_file():
+                again, fresh = self._read_cube(uf, year, month)
+                if fresh:
+                    return again
+                cached = again
+            found = self._ensure_file(uf, year, month, progress)
+            if found is None:
+                return cached
+            source, is_temporary = found
+            try:
+                stamp = "temporario" if is_temporary else f"{source.stat().st_size}-{int(source.stat().st_mtime)}"
+                remote_size = source.stat().st_size
                 dbf = Path(tb.decompress(source))
                 try:
                     _c, _h, _r, layout = tb.dbf_layout(dbf)
@@ -1248,32 +1368,40 @@ class DatasusMonthlySource(SinascSource):
                     towns: dict[str, dict[tuple, list]] = {}
                     outside = 0
                     label = f"{self.kind}{uf}{year % 100:02d}{month:02d}"
+                    width = self.n_values + 1
 
                     def scan(done, total):
                         if progress: progress(f"Organizando {label} por município · {done:,} de {total:,} {self.record_word} (só na primeira vez)".replace(",", "."))
 
-                    for raw in tb.iter_dbf_fields(dbf, self.fields, scan_callback=scan):
-                        item = self.row(month, dict(zip(self.fields, raw)), uf)
+                    reader = self.row_reader(month, uf)
+                    fields = self.fields
+                    for raw in tb.iter_dbf_fields(dbf, fields, scan_callback=scan, processed_counter=[0], as_bytes=bool(getattr(reader, "as_bytes", False))):
+                        item = reader(raw) if reader else self.row(month, dict(zip(fields, raw)), uf)
                         if item is None:
                             outside += 1
                             continue
                         town, key, numbers = item
-                        current = towns.setdefault(town, {}).setdefault(key, [0] * (self.n_values + 1))
+                        bucket = towns.get(town)
+                        if bucket is None:
+                            bucket = towns[town] = {}
+                        current = bucket.get(key)
+                        if current is None:
+                            current = bucket[key] = [0] * width
                         for i, n in enumerate(numbers):
                             current[i] += n
                         current[-1] += 1
                 finally:
                     dbf.unlink(missing_ok=True)
-                payload = {"formato": self.fmt, "origem": stamp, "arquivo": f"{self.kind}{uf}{year % 100:02d}{month:02d}.dbc", "fora_da_uf": outside,
+                payload = {"formato": self.fmt, "origem": stamp, "tamanho": remote_size, "arquivo": f"{self.kind}{uf}{year % 100:02d}{month:02d}.dbc", "fora_da_uf": outside,
                            "municipios": {t: [[*k, *(round(x, 2) if isinstance(x, float) else x for x in v)] for k, v in rows.items()] for t, rows in towns.items()}}
                 temporary = target.with_suffix(".tmp")
                 with gzip.open(temporary, "wt", encoding="utf-8") as output:
-                    json.dump(payload, output, ensure_ascii=True, separators=(",", ":"))
+                    output.write(json.dumps(payload, ensure_ascii=True, separators=(",", ":")))  # dumps usa o codificador em C
                 temporary.replace(target)
                 return payload
-        finally:
-            if is_temporary:
-                source.unlink(missing_ok=True)
+            finally:
+                if is_temporary:
+                    source.unlink(missing_ok=True)
 
     def published_months(self, recorte: dict[str, Any]) -> list[int]:
         # Oferece o ano todo (até o mês corrente): o que o DATASUS ainda não publicou vira nota no cálculo.
@@ -1298,14 +1426,14 @@ class DatasusMonthlySource(SinascSource):
         n_dims = len(base.fields) - 1
         for month in recorte["meses"]:
             if progress: progress(f"Lendo {self.kind}{recorte['uf']} de {MONTHS_PT[month - 1]}/{recorte['ano']}")
-            cube = self._build_month(recorte["uf"], recorte["ano"], month, progress)
-            if cube is None:
+            by_town, out_of_uf = self._month_towns(recorte["uf"], recorte["ano"], month, municipalities, progress)
+            if by_town is None:
                 missing.append(month)
                 continue
             present.append(month)
-            outside += int(cube.get("fora_da_uf") or 0)
+            outside += out_of_uf
             for town in municipalities:
-                for row in cube["municipios"].get(town, []):
+                for row in by_town.get(town, []):
                     dims = [str(v) for v in row[1:1 + n_dims]]
                     values = row[1 + n_dims:-1]
                     facts.append(tuple([int(row[0]), *dims, town, *values, int(row[-1])]))
@@ -1363,13 +1491,13 @@ class SihSource(DatasusMonthlySource):
 
 
 SIA_FIELDS = ["PA_UFMUN", "PA_PROC_ID", "PA_DOCORIG", "PA_NIVCPL", "PA_TPFIN", "PA_CODUNI", "PA_CBOCOD", "PA_SEXO", "PA_IDADE",
-              "PA_CATEND", "PA_MUNPCN", "PA_QTDAPR", "PA_VALAPR", "PA_QTDPRO", "PA_VALPRO"]
+              "PA_CATEND", "PA_MUNPCN", "PA_GESTAO", "PA_QTDAPR", "PA_VALAPR", "PA_QTDPRO", "PA_VALPRO"]
 
 
 class SiaSource(DatasusMonthlySource):
     """SIA · produção ambulatorial (PA): soma pelo município do estabelecimento que atendeu."""
 
-    system, kind, folder_name, fmt, archive = "sia", "PA", "sia", 1, "SIA"
+    system, kind, folder_name, fmt, archive = "sia", "PA", "sia", 2, "SIA"
     fields = SIA_FIELDS
     n_values = 4
     record_word = "registros"
@@ -1385,6 +1513,12 @@ class SiaSource(DatasusMonthlySource):
         out["forma"] = {code.strip()[-6:]: name.strip().capitalize() for code, name in self._mapping("DBF/TB_FORMA.DBF").items() if code.strip()}
         out["cnes"] = {code.strip().zfill(7): (name.strip().title() or f"CNES {code}") for code, name in self._mapping(f"DBF/CADGER{recorte['uf']}.dbf", "FANTASIA").items() if code.strip()}
         out["cbo"] = {code.strip(): f"{code.strip()} · {name.strip()}" for code, name in self._mapping("DBF/CBO.dbf").items() if code.strip()}
+        managers = self._mapping("CNV/br_municgestor.cnv")
+        prefix = tb.PREDEFINED_UF_CODES.get(recorte["uf"], "")
+        if managers and prefix:
+            out["gestor"] = {code: re.sub(r"^\d{6}\s*", "", label) + " · gestão municipal" for code, label in managers.items()
+                             if code != "\x00ranges" and len(code) == 6 and code.startswith(prefix)}
+            out["gestor"][f"{prefix}0000"] = f"Gestão estadual · {recorte['uf']}"
         return out
 
     def row(self, month, row, uf):
@@ -1399,8 +1533,96 @@ class SiaSource(DatasusMonthlySource):
         key = (month, proc, row["PA_DOCORIG"].strip() or "?", _code(row["PA_NIVCPL"].strip() or "9", "0 1 2 3"),
                row["PA_TPFIN"].strip().zfill(2) or "99", re.sub(r"\D", "", row["PA_CODUNI"]).zfill(7), row["PA_CBOCOD"].strip() or "0",
                {"M": "1", "F": "2"}.get(row["PA_SEXO"].strip().upper(), "9"), band,
-               row["PA_CATEND"].strip().zfill(2) if row["PA_CATEND"].strip() else "99", resident)
+               row["PA_CATEND"].strip().zfill(2) if row["PA_CATEND"].strip() else "99", resident, *self._manager(row["PA_GESTAO"]))
         return town, key, [int(_sih_number(row["PA_QTDAPR"])), _sih_number(row["PA_VALAPR"]), int(_sih_number(row["PA_QTDPRO"])), _sih_number(row["PA_VALPRO"])]
+
+    def row_reader(self, month: int, uf: str):
+        """Mesmo resultado de row(), mas cada valor distinto de um campo é convertido uma vez só
+        (municípios, procedimentos, CNES e CBO se repetem milhares de vezes num mês)."""
+        def memo(fn):
+            # A chave são os bytes crus do campo; a conversão usa o mesmo texto que o leitor comum
+            # entregaria (latin1 e sem espaços nas pontas), então o resultado é idêntico ao de row().
+            cache: dict[bytes, Any] = {}
+
+            def get(value):
+                try:
+                    return cache[value]
+                except KeyError:
+                    result = cache[value] = fn(value.decode("latin1").strip())
+                    return result
+            return get
+
+        def band(age: str) -> str:
+            age = age.strip()
+            return next((key for key, low, high in SIM_AGE_BANDS if age.isdigit() and int(age) < 130 and low <= int(age) <= high), "ign")
+
+        town_of = memo(lambda v: re.sub(r"\D", "", v)[:6])
+        proc_of = memo(lambda v: re.sub(r"\D", "", v)[:10] or "0")
+        band_of = memo(band)
+        doc_of = memo(lambda v: v.strip() or "?")
+        level_of = memo(lambda v: _code(v.strip() or "9", "0 1 2 3"))
+        fin_of = memo(lambda v: v.strip().zfill(2) or "99")
+        cnes_of = memo(lambda v: re.sub(r"\D", "", v).zfill(7))
+        cbo_of = memo(lambda v: v.strip() or "0")
+        sex_of = memo(lambda v: {"M": "1", "F": "2"}.get(v.strip().upper(), "9"))
+        care_of = memo(lambda v: v.strip().zfill(2) if v.strip() else "99")
+        manager_of = memo(self._manager)
+        number = memo(_sih_number)
+        i = {name: n for n, name in enumerate(self.fields)}
+        (i_town, i_proc, i_doc, i_level, i_fin, i_cnes, i_cbo, i_sex, i_age, i_care, i_patient, i_manager,
+         i_qa, i_va, i_qp, i_vp) = (i[f] for f in ("PA_UFMUN", "PA_PROC_ID", "PA_DOCORIG", "PA_NIVCPL", "PA_TPFIN", "PA_CODUNI", "PA_CBOCOD",
+                                                    "PA_SEXO", "PA_IDADE", "PA_CATEND", "PA_MUNPCN", "PA_GESTAO", "PA_QTDAPR", "PA_VALAPR", "PA_QTDPRO", "PA_VALPRO"))
+        unknown = {"000000", "999999"}
+
+        def read(raw):
+            town = town_of(raw[i_town])
+            if len(town) != 6:
+                return None
+            patient = town_of(raw[i_patient])
+            resident = "9" if len(patient) != 6 or patient in unknown else ("0" if patient == town else "1")
+            key = (month, proc_of(raw[i_proc]), doc_of(raw[i_doc]), level_of(raw[i_level]), fin_of(raw[i_fin]), cnes_of(raw[i_cnes]),
+                   cbo_of(raw[i_cbo]), sex_of(raw[i_sex]), band_of(raw[i_age]), care_of(raw[i_care]), resident, *manager_of(raw[i_manager]))
+            return town, key, [int(number(raw[i_qa])), number(raw[i_va]), int(number(raw[i_qp])), number(raw[i_vp])]
+        read.as_bytes = True
+        return read
+
+    gap_label = "gestor ainda sem produção no DATASUS"
+
+    def load(self, recorte: dict[str, Any], spec: dict[str, Any], base, notes: list[str], progress=None, municipalities: list[str] | None = None) -> dict[str, Any]:
+        out = super().load(recorte, spec, base, notes, progress, municipalities)
+        if "gestor" not in base.index:
+            return out
+        position = base.index["gestor"]
+        by_month: dict[int, set[str]] = {m: set() for m in out["published"]}
+        for fact in out["facts"]:
+            by_month.setdefault(fact[0], set()).add(fact[position])
+        seen: dict[str, int] = {}
+        for managers in by_month.values():
+            for code in managers:
+                seen[code] = seen.get(code, 0) + 1
+        regular = {code for code, n in seen.items() if n >= 2 and code != "000000"}
+        lacking = {m: regular - managers for m, managers in by_month.items() if regular - managers}
+        if lacking:
+            names = out["dictionaries"].get("gestor", {})
+            out["incomplete"] = set(lacking)
+            groups: dict[tuple[str, ...], list[int]] = {}
+            for month, codes in sorted(lacking.items()):
+                groups.setdefault(tuple(sorted(names.get(c, c) for c in codes)), []).append(month)
+            parts = [f"{month_list(months)}: falta {', '.join(who)}" for who, months in groups.items()]
+            notes.insert(0, "Arquivo do DATASUS ainda incompleto (não é queda de produção) · " + "; ".join(parts)
+                         + ". O gestor ainda não enviou ou o DATASUS ainda não processou essa produção; o Studio confere o arquivo de novo a cada 3 dias.")
+        return out
+
+    def gap_months(self, calc) -> list[int]:
+        return sorted(m for m in calc.ctx.get("incomplete", set()) if m in calc.months_in_scope)
+
+    @staticmethod
+    def _manager(raw: str) -> tuple[str, str]:
+        """Gestor da produção (PA_GESTAO): código UF+0000 é a secretaria estadual; os demais, a municipal."""
+        code = re.sub(r"\D", "", raw)[:6]
+        if len(code) != 6:
+            return "000000", "ni"
+        return code, "estadual" if code.endswith("0000") else "municipal"
 
     def note(self, recorte, outside):
         return f"Arquivos PA{recorte['uf']} da biblioteca do TabulaSUS (competência = mês de processamento), pelo município do estabelecimento que atendeu."
@@ -1428,6 +1650,21 @@ class CnesSource(DatasusMonthlySource):
 
     def _library_file(self, uf: str, year: int, month: int) -> Path | None:
         return None  # o CNES não fica na biblioteca: sempre baixa, organiza e apaga
+
+    def _remote_size(self, uf: str, year: int, month: int) -> int | None:
+        import datasus
+        ftp = None
+        try:
+            ftp = datasus.connect()
+            ftp.voidcmd("TYPE I")
+            return ftp.size(f"{CNES_DIRECTORY}/{self.kind}/{self.kind}{uf}{year % 100:02d}{month:02d}.dbc")
+        except Exception:
+            return None
+        finally:
+            try:
+                if ftp: ftp.close()
+            except OSError:
+                pass
 
     def _ensure_file(self, uf: str, year: int, month: int, progress=None) -> tuple[Path, bool] | None:
         from ftplib import FTP, error_perm

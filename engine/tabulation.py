@@ -151,7 +151,7 @@ def dbf_layout(path: Path):
     if header_len+count*record_len>path.stat().st_size: raise ValueError("O DBF está incompleto.")
     return count,header_len,record_len,fields
 
-def iter_dbf_fields(path: Path, names: list[str], with_index: bool=False, pre_filter: tuple[str,str | list[str]] | list[tuple[str,str | list[str]]] | None=None, processed_counter: list[int] | None=None, scan_callback=None):
+def iter_dbf_fields(path: Path, names: list[str], with_index: bool=False, pre_filter: tuple[str,str | list[str]] | list[tuple[str,str | list[str]]] | None=None, processed_counter: list[int] | None=None, scan_callback=None, as_bytes: bool=False):
     count,header_len,record_len,fields=dbf_layout(path)
     ordered=list(dict.fromkeys(name.upper() for name in names))
     missing=[name for name in ordered if name not in fields]
@@ -179,7 +179,12 @@ def iter_dbf_fields(path: Path, names: list[str], with_index: bool=False, pre_fi
                         scan_callback(processed_counter[0],count)
                         next_report+=50000
                 if filter_slices and any(mapped[start+offset:start+offset+length].strip(b" \x00").lstrip(b"0") not in expected for (offset,length),expected in filter_slices): continue
-                values=tuple(mapped[start+offset:start+offset+length].decode("latin1").strip() for offset,length in slices)
+                if as_bytes:
+                    # Bytes crus do campo (sem decodificar nem aparar): quem chama converte cada valor distinto uma vez só.
+                    record=mapped[start:start+record_len]
+                    values=tuple(record[offset:offset+length] for offset,length in slices)
+                else:
+                    values=tuple(mapped[start+offset:start+offset+length].decode("latin1").strip() for offset,length in slices)
                 yield (index,values) if with_index else values
         finally:
             mapped.close()

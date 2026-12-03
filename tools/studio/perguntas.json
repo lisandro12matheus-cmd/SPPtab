@@ -2674,6 +2674,66 @@
      ]
     }
    }
+  },
+  {
+   "grupo": "gestor-sia",
+   "base": "sia-producao",
+   "texto": "valor aprovado por esfera de gestao",
+   "espera": {
+    "medidas": [
+     "valor_aprovado"
+    ],
+    "linhas": [
+     "esfera_gestao"
+    ]
+   }
+  },
+  {
+   "grupo": "gestor-sia",
+   "base": "sia-producao",
+   "texto": "procedimentos sob gestao estadual por mes",
+   "espera": {
+    "linhas": [
+     "mes"
+    ],
+    "filtros": {
+     "esfera_gestao": [
+      "estadual"
+     ]
+    }
+   }
+  },
+  {
+   "grupo": "gestor-sia",
+   "base": "sia-producao",
+   "texto": "valor aprovado na gestao municipal (sesma) por estabelecimento",
+   "espera": {
+    "medidas": [
+     "valor_aprovado"
+    ],
+    "linhas": [
+     "estabelecimento"
+    ],
+    "filtros": {
+     "esfera_gestao": [
+      "municipal"
+     ]
+    },
+    "outros_filtros": true
+   }
+  },
+  {
+   "grupo": "gestor-sia",
+   "base": "sia-producao",
+   "texto": "quantidade aprovada por gestor",
+   "espera": {
+    "medidas": [
+     "qtd_aprovada"
+    ],
+    "linhas": [
+     "gestor"
+    ]
+   }
   }
  ]
 }
