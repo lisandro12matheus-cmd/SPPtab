@@ -771,3 +771,11 @@ button.lg{cursor:pointer}button.lg:hover{color:#17393a}.lg.dim{opacity:.4}
 .template-card:hover .tpl-icon{color:color-mix(in srgb,var(--c,var(--studio)) 80%,#000)}
 .home-templates .template-card .tpl-head .base-chip{justify-self:auto}
 .template-card{border-top:3px solid color-mix(in srgb,var(--c,var(--studio)) 55%,#fff)}
+/* Ícone do modelo no centro, com respiro antes do texto; a etiqueta da base fica no canto */
+.template-card .tpl-head{position:relative;justify-content:center;padding:30px 0 6px;margin-bottom:16px}
+.template-card .tpl-head .base-chip{position:absolute;top:0;right:0}
+.tpl-icon svg{width:44px;height:44px;stroke-width:1.5}
+/* Cor do ícone suavizada (como as miniaturas antigas): a cor da base misturada com cinza claro */
+.tpl-icon{color:color-mix(in srgb,var(--c,var(--studio)) 50%,#c9d3d6)}
+.template-card:hover .tpl-icon{color:color-mix(in srgb,var(--c,var(--studio)) 70%,#c9d3d6)}
+.template-card{border-top-color:color-mix(in srgb,var(--c,var(--studio)) 40%,#e3e9eb)}

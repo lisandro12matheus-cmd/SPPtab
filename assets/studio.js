@@ -1506,7 +1506,7 @@
 
   // ---------------------------------------------------------------- modelos, painéis e especificação
   function templateCards() {
-    return (state.catalog?.modelos || []).map((t) => `<button type="button" class="template-card" data-template="${escapeHtml(t.id)}" style="--c:${escapeHtml(state.catalog?.base?.cor || BASE_COLOR)}"><span class="tpl-head">${chartIconHtml(t.blocos.map((b) => b.visual?.tipo))}</span><strong>${escapeHtml(t.nome)}</strong><span>${escapeHtml(t.descricao)}</span><em>${t.blocos.length} blocos</em></button>`).join('');
+    return (state.catalog?.modelos || []).map((t) => `<button type="button" class="template-card" data-template="${escapeHtml(t.id)}" style="--c:${escapeHtml(state.catalog?.base?.cor || BASE_COLOR)}"><span class="tpl-head">${chartIconHtml()}</span><strong>${escapeHtml(t.nome)}</strong><span>${escapeHtml(t.descricao)}</span><em>${t.blocos.length} blocos</em></button>`).join('');
   }
   function renderTemplates() { el.emptyTemplates.innerHTML = templateCards(); }
   function useTemplate(id) {
@@ -1547,23 +1547,10 @@
     if (diff < 30 * 86400) return `há ${Math.round(diff / 86400)} dias`;
     return new Date(seconds * 1000).toLocaleDateString('pt-BR');
   }
-  // Ícone do modelo pronto: o tipo de gráfico que mais aparece nele (sem contar indicadores e textos).
-  const CHART_ICONS = {
-    barras: '<path d="M4 20h16"/><rect x="5.5" y="11" width="3" height="7" rx="1"/><rect x="10.5" y="6" width="3" height="12" rx="1"/><rect x="15.5" y="9" width="3" height="9" rx="1"/>',
-    barras_horizontais: '<path d="M4 4v16"/><rect x="6" y="5.5" width="12" height="3" rx="1"/><rect x="6" y="10.5" width="8" height="3" rx="1"/><rect x="6" y="15.5" width="10" height="3" rx="1"/>',
-    combinado: '<path d="M4 20h16"/><rect x="5.5" y="12" width="3" height="6" rx="1"/><rect x="10.5" y="9" width="3" height="9" rx="1"/><rect x="15.5" y="11" width="3" height="7" rx="1"/><path d="m5 8 5-3 4 2 5-3"/>',
-    linha: '<path d="M4 20h16M4 4v16"/><path d="m7 15 4-5 3 3 5-7"/>',
-    rosca: '<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="3.5"/><path d="M12 4.5V8.5M19.5 12h-4"/>',
-    tabela: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M4 14.5h16M10 10v9"/>',
-    mapa: '<path d="m9 5-5 2v12l5-2 6 2 5-2V5l-5 2-6-2zM9 5v12M15 7v12"/>',
-    indicador: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 15v-3M12 15V9M16 15v-5"/>',
-  };
-  const ICON_OF = { barras_empilhadas: 'barras', area: 'linha', texto: 'indicador' };
-  function chartIconHtml(types) {
-    const counts = new Map();
-    types.forEach((t) => { const key = ICON_OF[t] || t; if (key !== 'indicador' && CHART_ICONS[key]) counts.set(key, (counts.get(key) || 0) + 1); });
-    const top = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] || 'indicador';
-    return `<span class="tpl-icon" aria-hidden="true"><svg viewBox="0 0 24 24">${CHART_ICONS[top]}</svg></span>`;
+  // Ícone dos modelos prontos: o mesmo gráfico de barras em todos, na cor suave da base.
+  const TEMPLATE_ICON = '<path d="M4 20h16"/><rect x="5.5" y="11" width="3" height="7" rx="1"/><rect x="10.5" y="6" width="3" height="12" rx="1"/><rect x="15.5" y="9" width="3" height="9" rx="1"/>';
+  function chartIconHtml() {
+    return `<span class="tpl-icon" aria-hidden="true"><svg viewBox="0 0 24 24">${TEMPLATE_ICON}</svg></span>`;
   }
   function thumbHtml(layout) {
     return `<span class="tpl-thumb" aria-hidden="true">${(layout || []).slice(0, 12).map((b) => `<i style="--s:${b.largura || 6}" class="${escapeHtml(b.tipo || 'barras')}"></i>`).join('') || '<i style="--s:12" class="vazio"></i>'}</span>`;
@@ -1617,7 +1604,7 @@
     el.homeTplFilter.innerHTML = ['', ...areas].map((a) => `<button type="button" role="tab" aria-selected="${a === homeTplArea}" data-tpl-area="${escapeHtml(a)}">${escapeHtml(a || 'Todas')}</button>`).join('');
     el.homeTemplates.innerHTML = state.bases.filter((b) => b.modelos?.length && (!homeTplArea || (b.categoria || 'Outras') === homeTplArea)).flatMap((b) => b.modelos.map((t) => `
       <button type="button" class="template-card" data-home-template="${escapeHtml(b.id)}|${escapeHtml(t.id)}" style="--c:${escapeHtml(b.cor || BASE_COLOR)}">
-        <span class="tpl-head">${chartIconHtml((t.layout || []).map((x) => x.tipo))}<span class="base-chip" style="--c:${escapeHtml(b.cor || BASE_COLOR)}">${escapeHtml(b.nome_curto || b.nome)}</span></span>
+        <span class="tpl-head">${chartIconHtml()}<span class="base-chip" style="--c:${escapeHtml(b.cor || BASE_COLOR)}">${escapeHtml(b.nome_curto || b.nome)}</span></span>
         <strong>${escapeHtml(t.nome)}</strong><span>${escapeHtml(t.descricao)}</span><em>${t.blocos} blocos</em></button>`)).join('');
   }
   // Modelo pronto: antes de abrir, a pessoa escolhe o ano e os meses, só entre os que a base tem.
