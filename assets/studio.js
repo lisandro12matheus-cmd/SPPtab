@@ -1604,8 +1604,9 @@
     el.homeTplFilter.innerHTML = ['', ...areas].map((a) => `<button type="button" role="tab" aria-selected="${a === homeTplArea}" data-tpl-area="${escapeHtml(a)}">${escapeHtml(a || 'Todas')}</button>`).join('');
     el.homeTemplates.innerHTML = state.bases.filter((b) => b.modelos?.length && (!homeTplArea || (b.categoria || 'Outras') === homeTplArea)).flatMap((b) => b.modelos.map((t) => `
       <button type="button" class="template-card" data-home-template="${escapeHtml(b.id)}|${escapeHtml(t.id)}" style="--c:${escapeHtml(b.cor || BASE_COLOR)}">
-        <span class="tpl-head">${chartIconHtml()}<span class="base-chip" style="--c:${escapeHtml(b.cor || BASE_COLOR)}">${escapeHtml(b.nome_curto || b.nome)}</span></span>
-        <strong>${escapeHtml(t.nome)}</strong><span>${escapeHtml(t.descricao)}</span><em>${t.blocos} blocos</em></button>`)).join('');
+        <span class="tpl-head">${chartIconHtml()}</span>
+        <strong>${escapeHtml(t.nome)}</strong><span>${escapeHtml(t.descricao)}</span>
+        <span class="tpl-foot"><small title="De onde vêm os dados">Fonte: ${escapeHtml(b.nome_curto || b.nome)}</small><em>${t.blocos} blocos</em></span></button>`)).join('');
   }
   // Modelo pronto: antes de abrir, a pessoa escolhe o ano e os meses, só entre os que a base tem.
   const tpl = { base: null, id: null, year: null, available: [], published: null, selected: new Set(), request: 0 };

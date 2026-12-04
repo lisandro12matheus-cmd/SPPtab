@@ -779,3 +779,10 @@ button.lg{cursor:pointer}button.lg:hover{color:#17393a}.lg.dim{opacity:.4}
 .tpl-icon{color:color-mix(in srgb,var(--c,var(--studio)) 50%,#c9d3d6)}
 .template-card:hover .tpl-icon{color:color-mix(in srgb,var(--c,var(--studio)) 70%,#c9d3d6)}
 .template-card{border-top-color:color-mix(in srgb,var(--c,var(--studio)) 40%,#e3e9eb)}
+/* Cards de modelo: sem etiqueta no topo; a fonte dos dados fica discreta no rodapé */
+.template-card .tpl-head{padding:14px 0 4px;margin-bottom:14px}
+.template-card .tpl-foot{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-top:auto;padding-top:8px;border-top:1px solid #eef2f3}
+.template-card .tpl-foot small{font-size:10.5px;color:#8a999d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.template-card .tpl-foot em{flex:none}
+.template-card>span.tpl-foot{font-size:inherit;color:inherit}
+.home-templates .template-card{display:flex;flex-direction:column;gap:5px}
