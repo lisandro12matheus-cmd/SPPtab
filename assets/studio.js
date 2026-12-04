@@ -38,7 +38,7 @@
     home: $('studioHome'), editor: $('studioEditor'), homePanels: $('homePanels'), homeTemplates: $('homeTemplates'), homeTplFilter: $('homeTplFilter'),
     homeSearch: $('homeSearch'), homeCount: $('homeCount'), basePicker: $('basePicker'), bpCat: $('bpCat'), bpName: $('bpName'),
     baseDialog: $('baseDialog'), baseList: $('baseList'), baseSearch: $('baseSearch'),
-    setupBar: $('setupBar'), setupToggle: $('setupToggle'), setupPanel: $('setupPanel'), ssBase: $('ssBase'), ssRecorte: $('ssRecorte'), pageTabs: $('pageTabs')
+    setupBar: $('setupBar'), setupAdd: $('setupAdd'), setupPanel: $('setupPanel'), pageTabs: $('pageTabs')
   };
 
   const state = {
@@ -314,19 +314,16 @@
     el.baseSelect.value = state.base;
     syncBasePicker();
   }
+  // A caixa de pergunta só aparece quando a pessoa vai criar ou ajustar um bloco: o resto do tempo o espaço é dos gráficos.
   function setSetup(open) {
     el.setupPanel.hidden = !open;
-    el.setupToggle.setAttribute('aria-expanded', String(open));
+    el.setupAdd.setAttribute('aria-expanded', String(open));
     el.setupBar.classList.toggle('open', open);
   }
   function updateSetupSummary() {
     const base = state.bases.find((b) => b.id === state.base);
-    el.ssBase.textContent = base?.nome || '';
     el.setupBar.style.setProperty('--base-color', base?.cor || BASE_COLOR);
-    const option = el.mun.selectedOptions[0];
-    const town = option?.dataset.name || option?.textContent || '';
-    const compare = el.compareToggle.textContent.trim();
-    el.ssRecorte.textContent = [town, el.ano.value ? `${el.monthToggle.textContent}/${el.ano.value}` : '', compare && compare !== 'nenhum' ? `comparar: ${compare}` : ''].filter(Boolean).join(' · ');
+    el.compareToggle.closest('.ctx-seg')?.classList.toggle('is-set', el.compareToggle.textContent.trim() !== 'nenhum');
   }
   function syncBasePicker() {
     const base = state.bases.find((b) => b.id === state.base); if (!base) return;
@@ -480,6 +477,7 @@
     }
     el.askInput.value = '';
     closeInterpretation(); saveDraft();
+    setSetup(false);  // bloco criado: a caixa fecha e o painel volta a ter o espaço
   }
 
   // ---------------------------------------------------------------- filtros do painel (filtro cruzado)
@@ -926,34 +924,95 @@
     event.dataTransfer.setData('text/plain', dragId);
     event.dataTransfer.setDragImage(node, 24, 18);
   });
+  // Onde o bloco vai cair. Ao soltar numa linha, ele se ajusta à largura que sobra nela;
+  // se não sobra nada, a linha inteira é redividida (até 4 blocos lado a lado).
+  const COLS = 12; const MIN_SPAN = 3;
+  const visibleBlockNodes = () => [...el.blocks.children].filter((n) => n.classList.contains('block') && !n.hidden && n.offsetParent !== null);
+  function dropTarget(event) {
+    const node = event.target.closest('.block');
+    if (node && el.blocks.contains(node)) {
+      const rect = node.getBoundingClientRect();
+      return { node, after: event.clientX > rect.left + rect.width / 2 };
+    }
+    // Espaço vazio do painel: vai para o fim da linha que está na altura do ponteiro (ou para o fim do painel).
+    const nodes = visibleBlockNodes().filter((n) => n.dataset.id !== dragId); if (!nodes.length) return null;
+    const row = nodes.filter((n) => { const r = n.getBoundingClientRect(); return event.clientY >= r.top && event.clientY <= r.bottom; });
+    const left = row.filter((n) => n.getBoundingClientRect().right <= event.clientX);
+    if (left.length) return { node: left.at(-1), after: true };
+    if (row.length) return { node: row[0], after: false };
+    return { node: nodes.at(-1), after: true };
+  }
+  function planDrop(target) {
+    const order = visibleBlockNodes().map((n) => n.dataset.id).filter((id) => id !== dragId);
+    const byId = new Map(state.panel.blocos.map((b) => [b.id, b]));
+    const moving = byId.get(dragId);
+    const index = order.indexOf(target.node.dataset.id) + (target.after ? 1 : 0);
+    const plan = { index, spans: new Map(), hint: 'Cabe aqui' };
+    // Em tela estreita o grade muda as larguras; aí só reordena.
+    if (!moving || window.innerWidth <= 1180) return plan;
+    // Linhas como o navegador monta (em ordem, sem pular buracos).
+    const rows = []; let row = []; let used = 0;
+    order.forEach((id) => {
+      const span = byId.get(id)?.largura || 6;
+      if (used + span > COLS && row.length) { rows.push(row); row = []; used = 0; }
+      row.push(id); used += span;
+    });
+    if (row.length) rows.push(row);
+    const rowOf = rows.find((r) => r.includes(target.node.dataset.id)) || rows.at(-1) || [];
+    const others = rowOf.reduce((sum, id) => sum + (byId.get(id)?.largura || 6), 0);
+    const free = COLS - others;
+    if (moving.largura <= free) return plan;
+    if (free >= MIN_SPAN) { plan.spans.set(moving.id, free); plan.hint = 'Ajusta a largura para caber'; return plan; }
+    const members = [...rowOf]; members.splice(Math.max(0, members.indexOf(target.node.dataset.id) + (target.after ? 1 : 0)), 0, moving.id);
+    if (members.length * MIN_SPAN > COLS) { plan.hint = 'Linha cheia: vai para baixo'; return plan; }
+    // Redivide a linha proporcionalmente, cada bloco com pelo menos 1/4 da largura.
+    const total = members.reduce((sum, id) => sum + (byId.get(id)?.largura || 6), 0);
+    const spans = members.map((id) => Math.max(MIN_SPAN, Math.round(((byId.get(id)?.largura || 6) * COLS) / total)));
+    let diff = COLS - spans.reduce((a, b) => a + b, 0);
+    while (diff !== 0) {
+      const pick = diff > 0 ? spans.indexOf(Math.min(...spans)) : spans.findIndex((v) => v === Math.max(...spans) && v > MIN_SPAN);
+      if (pick < 0) break;
+      spans[pick] += Math.sign(diff); diff -= Math.sign(diff);
+    }
+    members.forEach((id, i) => { if (spans[i] !== byId.get(id)?.largura) plan.spans.set(id, spans[i]); });
+    plan.hint = 'Divide a linha para caber';
+    return plan;
+  }
+  function clearDropMarks() {
+    el.blocks.querySelectorAll('.drop-before,.drop-after').forEach((n) => { n.classList.remove('drop-before', 'drop-after'); delete n.dataset.dropHint; });
+  }
   el.blocks.addEventListener('dragover', (event) => {
     if (!dragId) return;
-    const node = event.target.closest('.block'); if (!node || node.dataset.id === dragId) return;
+    const target = dropTarget(event); if (!target || target.node.dataset.id === dragId) return;
     event.preventDefault();
-    const rect = node.getBoundingClientRect();
-    const after = event.clientX > rect.left + rect.width / 2;
-    el.blocks.querySelectorAll('.drop-before,.drop-after').forEach((n) => n.classList.remove('drop-before', 'drop-after'));
-    node.classList.add(after ? 'drop-after' : 'drop-before');
+    event.dataTransfer.dropEffect = 'move';
+    clearDropMarks();
+    target.node.classList.add(target.after ? 'drop-after' : 'drop-before');
+    target.node.dataset.dropHint = planDrop(target).hint;
   });
   el.blocks.addEventListener('drop', (event) => {
     if (!dragId) return;
     event.preventDefault();
-    const node = event.target.closest('.block');
-    const after = node?.classList.contains('drop-after');
+    const target = dropTarget(event);
     // A alça arrastada é recriada ao redesenhar, então o "dragend" pode não chegar aqui: limpa já.
-    el.blocks.querySelectorAll('.dragging,.drop-before,.drop-after').forEach((n) => n.classList.remove('dragging', 'drop-before', 'drop-after'));
-    if (node && node.dataset.id !== dragId) {
+    clearDropMarks();
+    el.blocks.querySelectorAll('.dragging').forEach((n) => n.classList.remove('dragging'));
+    if (target && target.node.dataset.id !== dragId) {
+      const plan = planDrop(target);
       const moving = state.panel.blocos.find((b) => b.id === dragId);
+      plan.spans.forEach((span, id) => { const b = state.panel.blocos.find((x) => x.id === id); if (b) b.largura = span; });
       state.panel.blocos = state.panel.blocos.filter((b) => b.id !== dragId);
-      const index = state.panel.blocos.findIndex((b) => b.id === node.dataset.id) + (after ? 1 : 0);
+      const index = state.panel.blocos.findIndex((b) => b.id === target.node.dataset.id) + (target.after ? 1 : 0);
       state.panel.blocos.splice(index, 0, moving);
       renderBlocks(); saveDraft();
+      if (plan.spans.size) toast(plan.hint === 'Divide a linha para caber' ? 'A linha foi redividida para o bloco caber.' : 'A largura do bloco foi ajustada ao espaço da linha.');
     }
     dragId = null;
   });
   el.blocks.addEventListener('dragend', () => {
     dragId = null;
-    el.blocks.querySelectorAll('.dragging,.drop-before,.drop-after').forEach((n) => n.classList.remove('dragging', 'drop-before', 'drop-after'));
+    clearDropMarks();
+    el.blocks.querySelectorAll('.dragging').forEach((n) => n.classList.remove('dragging'));
   });
 
   // ---------------------------------------------------------------- gráficos (SVG próprio, sem bibliotecas externas)
@@ -1913,8 +1972,14 @@
   el.baseSearch.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); el.baseList.querySelector('[data-pick-base]')?.click(); } });
   el.baseList.addEventListener('click', (event) => { const card = event.target.closest('[data-pick-base]'); if (card) pickBase(card.dataset.pickBase); });
   window.addEventListener('hashchange', route);
-  el.setupToggle.addEventListener('click', () => setSetup(el.setupPanel.hidden));
-  $('setupAdd').addEventListener('click', () => { setSetup(true); el.askInput.focus(); el.askForm.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+  el.setupAdd.addEventListener('click', () => {
+    if (!el.setupPanel.hidden && !state.refining) { setSetup(false); return; }
+    setSetup(true); el.askInput.focus();
+  });
+  $('composerClose').addEventListener('click', () => { if (state.refining) setRefining(null); closeInterpretation(); setSetup(false); });
+  el.askInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !el.askInput.value && !state.pending && !state.refining) { event.stopPropagation(); setSetup(false); el.setupAdd.focus(); }
+  });
   el.pageTabs.addEventListener('click', (event) => {
     const add = event.target.closest('[data-page-add]'); if (add) { addPage(); return; }
     const more = event.target.closest('[data-page-menu]'); if (more) { if (panelMenuEl) closePanelMenu(); else openPageMenu(more, more.dataset.pageMenu); return; }

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f4f7f8"><meta name="csrf-token" content="<?= htmlspecialchars(tabwin2_csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
   <title>TabulaStudio · TabulaSUS</title>
-  <link rel="stylesheet" href="assets/app.css?v=22"><link rel="stylesheet" href="assets/brand.css?v=1"><link rel="stylesheet" href="assets/compact-headings.css?v=1"><link rel="stylesheet" href="assets/studio.css?v=12">
-  <script src="assets/sidebar.js?v=4" defer></script><script src="assets/studio.js?v=32" defer></script>
+  <link rel="stylesheet" href="assets/app.css?v=22"><link rel="stylesheet" href="assets/brand.css?v=1"><link rel="stylesheet" href="assets/compact-headings.css?v=1"><link rel="stylesheet" href="assets/studio.css?v=17">
+  <script src="assets/sidebar.js?v=4" defer></script><script src="assets/studio.js?v=33" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -70,39 +70,33 @@
         </div>
       </section>
 
-      <section class="setup-bar" id="setupBar" aria-label="Dados do painel">
-        <button class="setup-summary" id="setupToggle" type="button" aria-expanded="false" aria-controls="setupPanel" title="Mostrar ou esconder a base, o recorte e o assistente">
-          <span class="base-dot" aria-hidden="true"></span>
-          <span class="ss-text"><small>Base e recorte</small><strong id="ssBase">Carregando…</strong><span id="ssRecorte"></span></span>
-          <span class="ss-action"><span class="ss-open">Editar</span><span class="ss-close">Recolher</span><i aria-hidden="true"></i></span>
-        </button>
-        <button class="s-btn primary setup-add" id="setupAdd" type="button"><span aria-hidden="true">+</span> Adicionar visual</button>
+      <section class="ctx-bar" id="setupBar" aria-label="Base e recorte do painel">
+        <div class="ctx-strip">
+          <button class="ctx-base" id="basePicker" type="button" aria-haspopup="dialog"><span class="base-dot" aria-hidden="true"></span><span class="ctx-base-text"><small id="bpCat"></small><strong id="bpName">Carregando…</strong></span><i class="ctx-caret" aria-hidden="true"></i></button>
+          <select id="baseSelect" aria-hidden="true" tabindex="-1" hidden></select>
+          <label class="ctx-seg"><span>UF</span><select id="recUf"></select></label>
+          <label class="ctx-seg wide"><span>Município</span><select id="recMun"><option>Carregando…</option></select></label>
+          <label class="ctx-seg"><span>Ano</span><select id="recAno"></select></label>
+          <div class="ctx-seg pop"><span>Meses</span>
+            <button class="month-toggle" id="monthToggle" type="button" aria-expanded="false">jan–set</button>
+            <div class="month-pop" id="monthPop" hidden></div>
+          </div>
+          <div class="ctx-seg pop compare"><span>Comparar</span>
+            <button class="month-toggle" id="compareToggle" type="button" aria-expanded="false">nenhum</button>
+            <div class="month-pop compare-pop" id="comparePop" hidden></div>
+          </div>
+          <span class="ctx-info" tabindex="0" role="button" aria-label="Sobre esta base e o recorte" aria-describedby="ctxTip"><i aria-hidden="true">i</i>
+            <span class="ctx-tip" id="ctxTip" role="tooltip"><span id="recorteNote">Os blocos seguem este recorte, a menos que o pedido cite outro município ou período.</span><span class="ctx-tip-hint" id="baseHint"></span></span>
+          </span>
+        </div>
+        <button class="s-btn primary setup-add" id="setupAdd" type="button" aria-expanded="false" aria-controls="setupPanel"><span aria-hidden="true">+</span> Adicionar visual</button>
       </section>
 
       <div class="setup-panel" id="setupPanel" hidden>
-      <section class="recorte-bar" aria-label="Base e recorte do painel">
-        <div class="r-field base-field" title="Base usada pelo assistente e pelos novos blocos. Cada bloco guarda a própria base.">
-          <span>Base de dados</span>
-          <button class="base-picker" id="basePicker" type="button" aria-haspopup="dialog"><span class="base-dot" aria-hidden="true"></span><span class="bp-text"><small id="bpCat"></small><strong id="bpName">Carregando…</strong></span><span class="bp-change">Trocar base</span></button>
-          <select id="baseSelect" aria-hidden="true" tabindex="-1" hidden></select>
-        </div>
-        <label class="r-field"><span>UF</span><select id="recUf"></select></label>
-        <label class="r-field wide"><span>Município</span><select id="recMun"><option>Carregando…</option></select></label>
-        <label class="r-field narrow"><span>Ano</span><select id="recAno"></select></label>
-        <div class="r-field months"><span>Meses</span>
-          <button class="month-toggle" id="monthToggle" type="button" aria-expanded="false">jan–set</button>
-          <div class="month-pop" id="monthPop" hidden></div>
-        </div>
-        <div class="r-field months compare"><span>Comparar</span>
-          <button class="month-toggle" id="compareToggle" type="button" aria-expanded="false">nenhum</button>
-          <div class="month-pop compare-pop" id="comparePop" hidden></div>
-        </div>
-        <p class="recorte-note" id="recorteNote">Os blocos seguem este recorte, a menos que o pedido cite outro município ou período.</p>
-      </section>
-
       <section class="composer" aria-label="Assistente">
         <div class="composer-head">
           <strong>O que você quer ver?</strong>
+          <button class="composer-close" id="composerClose" type="button" aria-label="Fechar" title="Fechar (Esc)">×</button>
         </div>
         <form class="composer-form" id="askForm" autocomplete="off">
           <div class="ask-box">
@@ -118,7 +112,6 @@
           </div>
         </form>
         <div class="suggest-row"><span class="suggest-label">Experimente</span><div class="suggestions" id="suggestions"></div></div>
-        <details class="base-about"><summary>Sobre esta base</summary><p class="base-hint" id="baseHint"></p></details>
         <div class="interp" id="interp" hidden></div>
       </section>
       </div>
@@ -181,7 +174,7 @@
       <div class="editor-body tpl-body">
         <div class="tpl-row">
           <label class="tpl-field"><span>ANO</span><select id="tplYear"></select></label>
-          <div class="tpl-place"><span>LOCAL</span><strong id="tplPlace"></strong><small>troque depois em “Base e recorte”</small></div>
+          <div class="tpl-place"><span>LOCAL</span><strong id="tplPlace"></strong><small>troque depois na barra do painel</small></div>
         </div>
         <div class="tpl-months-head"><span>MESES</span>
           <div class="tpl-quick"><button type="button" data-tq="all">Todos com dados</button><button type="button" data-tq="last3">Últimos 3</button><button type="button" data-tq="s1">1º semestre</button><button type="button" data-tq="s2">2º semestre</button><button type="button" data-tq="clear">Limpar</button></div>
