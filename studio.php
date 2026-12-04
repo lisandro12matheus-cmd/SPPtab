@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f4f7f8"><meta name="csrf-token" content="<?= htmlspecialchars(tabwin2_csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
   <title>TabulaStudio · TabulaSUS</title>
-  <link rel="stylesheet" href="assets/app.css?v=22"><link rel="stylesheet" href="assets/brand.css?v=1"><link rel="stylesheet" href="assets/compact-headings.css?v=1"><link rel="stylesheet" href="assets/studio.css?v=11">
-  <script src="assets/sidebar.js?v=4" defer></script><script src="assets/studio.js?v=31" defer></script>
+  <link rel="stylesheet" href="assets/app.css?v=22"><link rel="stylesheet" href="assets/brand.css?v=1"><link rel="stylesheet" href="assets/compact-headings.css?v=1"><link rel="stylesheet" href="assets/studio.css?v=12">
+  <script src="assets/sidebar.js?v=4" defer></script><script src="assets/studio.js?v=32" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -173,6 +173,23 @@
       <header><div><div class="eyebrow"><span class="eyebrow-line"></span> BASE DE DADOS</div><h2 id="baseDialogTitle">Escolha a base</h2><p>A base vale para o assistente e para os próximos blocos. Cada bloco guarda a própria base, então dá para misturar bases no mesmo painel.</p></div><button class="x" value="cancel" aria-label="Fechar">×</button></header>
       <div class="base-dialog-search"><label class="home-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg><input type="search" id="baseSearch" placeholder="Buscar: dengue, internações, leitos, vacina…" aria-label="Buscar base"></label></div>
       <div class="editor-body base-list" id="baseList"></div>
+    </form>
+  </dialog>
+  <dialog class="s-dialog small tpl-dialog" id="tplDialog" aria-labelledby="tplTitle">
+    <form method="dialog" class="editor">
+      <header><div><div class="eyebrow"><span class="eyebrow-line"></span> RECORTE DO MODELO</div><h2 id="tplTitle">Modelo pronto</h2><p id="tplSub"></p></div><button class="x" value="cancel" aria-label="Fechar">×</button></header>
+      <div class="editor-body tpl-body">
+        <div class="tpl-row">
+          <label class="tpl-field"><span>ANO</span><select id="tplYear"></select></label>
+          <div class="tpl-place"><span>LOCAL</span><strong id="tplPlace"></strong><small>troque depois em “Base e recorte”</small></div>
+        </div>
+        <div class="tpl-months-head"><span>MESES</span>
+          <div class="tpl-quick"><button type="button" data-tq="all">Todos com dados</button><button type="button" data-tq="last3">Últimos 3</button><button type="button" data-tq="s1">1º semestre</button><button type="button" data-tq="s2">2º semestre</button><button type="button" data-tq="clear">Limpar</button></div>
+        </div>
+        <div class="tpl-months" id="tplMonths" role="group" aria-label="Meses"></div>
+        <p class="tpl-note" id="tplNote"></p>
+      </div>
+      <footer><span class="editor-error" id="tplError" role="alert"></span><button class="s-btn ghost" value="cancel">Cancelar</button><button class="s-btn primary" id="tplOpen" type="button">Abrir modelo</button></footer>
     </form>
   </dialog>
   <div class="toast" id="toast" role="status" hidden></div>

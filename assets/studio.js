@@ -1543,6 +1543,81 @@
         <span class="base-chip" style="--c:${escapeHtml(b.cor || BASE_COLOR)}">${escapeHtml(b.nome_curto || b.nome)}</span>
         <strong>${escapeHtml(t.nome)}</strong><span>${escapeHtml(t.descricao)}</span><em>${t.blocos} blocos</em></button>`)).join('');
   }
+  // Modelo pronto: antes de abrir, a pessoa escolhe o ano e os meses, só entre os que a base tem.
+  const tpl = { base: null, id: null, year: null, available: [], published: null, selected: new Set(), request: 0 };
+  async function openTemplateRecorte(baseId, tplId) {
+    const base = state.bases.find((b) => b.id === baseId); const model = base?.modelos?.find((t) => t.id === tplId);
+    if (!base || !model) return;
+    const recorte = readRecorte();
+    const thisYear = new Date().getFullYear(); const first = Math.min(thisYear, Number(base.primeiro_ano) || FIRST_YEAR);
+    Object.assign(tpl, { base, id: tplId, selected: new Set() });
+    $('tplTitle').textContent = model.nome;
+    $('tplSub').textContent = `${base.nome_curto || base.nome} · ${model.blocos} blocos. Escolha o período que o painel vai mostrar.`;
+    $('tplPlace').textContent = `${recorte.municipio_nome || 'Município do painel'} · ${recorte.uf}`;
+    const years = Array.from({ length: thisYear - first + 1 }, (_, i) => thisYear - i);
+    $('tplYear').innerHTML = years.map((y) => `<option>${y}</option>`).join('');
+    $('tplYear').value = String(years.includes(recorte.ano) ? recorte.ano : thisYear);
+    $('tplError').textContent = '';
+    $('tplDialog').showModal();
+    await loadTemplateMonths(recorte.ano === Number($('tplYear').value) ? recorte.meses : null);
+  }
+  async function loadTemplateMonths(keep) {
+    const year = Number($('tplYear').value); const ticket = ++tpl.request;
+    tpl.year = year;
+    $('tplOpen').disabled = true; $('tplMonths').classList.add('is-loading');
+    $('tplNote').textContent = 'Conferindo quais meses já têm dados…';
+    drawTemplateMonths();
+    let catalog = null;
+    try { catalog = await fetchCatalog(tpl.base.id, { ...readRecorte(), ano: year }); } catch (_) { catalog = null; }
+    if (ticket !== tpl.request) return;  // a pessoa trocou o ano no meio
+    const now = new Date(); const thisYear = now.getFullYear();
+    const all = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    tpl.published = catalog?.meses_publicados || null;
+    tpl.available = tpl.published ? tpl.published.slice() : all.filter((m) => year < thisYear || m <= now.getMonth() + 1);
+    const wanted = (keep || []).filter((m) => tpl.available.includes(m));
+    tpl.selected = new Set(wanted.length ? wanted : tpl.available);
+    $('tplMonths').classList.remove('is-loading');
+    $('tplNote').textContent = !tpl.available.length ? `Ainda não há dados de ${year} nesta base. Escolha outro ano.`
+      : tpl.published ? `Com dados em ${year}: ${monthRange(tpl.published)}. Os meses sem dados ficam bloqueados.`
+      : `Os meses com dados de ${year} aparecem depois do primeiro cálculo desta base; mês sem arquivo publicado entra como “não publicado”, nunca como zero.`;
+    drawTemplateMonths();
+  }
+  function drawTemplateMonths() {
+    $('tplMonths').innerHTML = MONTHS.map((m, i) => {
+      const value = i + 1; const ok = tpl.available.includes(value); const on = ok && tpl.selected.has(value);
+      return `<button type="button" class="tpl-month${on ? ' on' : ''}" data-tm="${value}" aria-pressed="${on}" ${ok ? '' : 'disabled title="Sem dados publicados neste mês"'}>${m}</button>`;
+    }).join('');
+    const n = tpl.selected.size;
+    $('tplOpen').disabled = !n;
+    $('tplOpen').textContent = n ? `Abrir modelo · ${monthRange([...tpl.selected].sort((a, b) => a - b))}/${tpl.year}` : 'Abrir modelo';
+  }
+  $('tplYear').addEventListener('change', () => loadTemplateMonths([...tpl.selected]));
+  $('tplMonths').addEventListener('click', (event) => {
+    const chip = event.target.closest('[data-tm]'); if (!chip || chip.disabled) return;
+    const value = Number(chip.dataset.tm);
+    if (tpl.selected.has(value)) tpl.selected.delete(value); else tpl.selected.add(value);
+    drawTemplateMonths();
+  });
+  document.querySelector('.tpl-quick').addEventListener('click', (event) => {
+    const q = event.target.closest('[data-tq]')?.dataset.tq; if (!q) return;
+    const pick = { all: tpl.available, last3: tpl.available.slice(-3), s1: tpl.available.filter((m) => m <= 6), s2: tpl.available.filter((m) => m > 6), clear: [] }[q];
+    tpl.selected = new Set(pick); drawTemplateMonths();
+  });
+  $('tplOpen').addEventListener('click', async () => {
+    const months = [...tpl.selected].sort((a, b) => a - b);
+    if (!months.length) { $('tplError').textContent = 'Escolha pelo menos um mês.'; return; }
+    const { base, id, year, published } = tpl;
+    $('tplDialog').close();
+    startBlank();
+    if (base.id !== state.base) { el.baseSelect.value = base.id; await changeBase(base.id); }
+    fillYears(year);
+    await refreshCatalog();
+    buildMonthPop(months, published || state.catalog?.meses_publicados || null);
+    updateMonthToggle();
+    state.panel.recorte = readRecorte();
+    try { localStorage.setItem(RECORTE_KEY, JSON.stringify(state.panel.recorte)); } catch (_) {}
+    goEditor(); useTemplate(id);
+  });
   async function renderHome() {
     drawHomeTemplates();
     drawHomePanels();
@@ -1585,9 +1660,7 @@
     if (target.dataset.homeTemplate) {
       const [baseId, tplId] = target.dataset.homeTemplate.split('|');
       if (draftIsUnsaved() && !confirm('O rascunho atual ainda não foi salvo e será substituído pelo modelo. Continuar?')) return;
-      startBlank();
-      if (baseId !== state.base) { el.baseSelect.value = baseId; await changeBase(baseId); }
-      goEditor(); useTemplate(tplId); return;
+      openTemplateRecorte(baseId, tplId); return;
     }
     if (target.dataset.homeDup) {
       try {
