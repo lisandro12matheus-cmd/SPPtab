@@ -786,3 +786,7 @@ button.lg{cursor:pointer}button.lg:hover{color:#17393a}.lg.dim{opacity:.4}
 .template-card .tpl-foot em{flex:none}
 .template-card>span.tpl-foot{font-size:inherit;color:inherit}
 .home-templates .template-card{display:flex;flex-direction:column;gap:5px}
+/* Cursor de digitação só onde se digita: com a navegação por cursor do navegador (F7) ligada,
+   clicar em números e títulos mostrava um cursor piscando como se o texto fosse editável. */
+body{caret-color:transparent}
+input,textarea,[contenteditable]:not([contenteditable="false"]){caret-color:auto}
