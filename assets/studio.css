@@ -764,3 +764,10 @@ button.lg{cursor:pointer}button.lg:hover{color:#17393a}.lg.dim{opacity:.4}
 @media(max-width:1180px){.ctx-base{flex:1 1 100%;max-width:none}.ctx-seg.wide{max-width:none}.ctx-info{margin-left:auto}}
 @media(max-width:1180px){.ctx-seg,.ctx-seg.wide{flex:1 1 0;min-width:0}.ctx-seg.wide{flex-grow:1.6}.ctx-seg #recUf,.ctx-seg #recAno,.ctx-seg .month-toggle{width:100%;min-width:0}}
 @media(max-width:760px){.ctx-seg,.ctx-seg.wide{flex:1 1 40%}}
+/* Modelos prontos: sem o quadro cinza de miniatura; um ícone do tipo de gráfico na cor da base */
+.template-card .tpl-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.tpl-icon{flex:none;display:inline-flex;color:var(--c,var(--studio))}
+.tpl-icon svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.template-card:hover .tpl-icon{color:color-mix(in srgb,var(--c,var(--studio)) 80%,#000)}
+.home-templates .template-card .tpl-head .base-chip{justify-self:auto}
+.template-card{border-top:3px solid color-mix(in srgb,var(--c,var(--studio)) 55%,#fff)}
