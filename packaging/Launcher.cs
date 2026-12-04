@@ -178,6 +178,25 @@ internal static class LauncherProgram
         return File.Exists(Path.Combine(appRoot, "studio.php")) && File.Exists(Path.Combine(appRoot, "engine", "studio.py"));
     }
 
+    // Versão do TabulaStudio instalado (null quando foi instalado antes deste controle existir).
+    private static string StudioVersionIn(string appRoot)
+    {
+        try
+        {
+            string text = File.ReadAllText(Path.Combine(appRoot, "engine", "studio_bases", "versao.txt")).Trim();
+            Version parsed;
+            return Version.TryParse(text, out parsed) ? parsed.ToString() : null;
+        }
+        catch { return null; }
+    }
+
+    private static void WriteStudioVersion(string appRoot, string version)
+    {
+        Version parsed;
+        if (String.IsNullOrEmpty(version) || !Version.TryParse(version.Trim(), out parsed)) return;
+        try { File.WriteAllText(Path.Combine(appRoot, "engine", "studio_bases", "versao.txt"), parsed.ToString(), Encoding.ASCII); } catch { }
+    }
+
     private static bool IsStudioEntry(string relative)
     {
         foreach (string name in StudioFiles)
@@ -193,7 +212,7 @@ internal static class LauncherProgram
         return Path.Combine(appRoot, relative.Replace('/', Path.DirectorySeparatorChar));
     }
 
-    private static void ExtractStudio(string archivePath, string expectedHash, string appRoot)
+    private static void ExtractStudio(string archivePath, string expectedHash, string appRoot, string version)
     {
         expectedHash = (expectedHash ?? String.Empty).Trim().ToLowerInvariant();
         if (!File.Exists(archivePath)) throw new InvalidOperationException("O pacote do TabulaStudio não foi encontrado.");
@@ -241,6 +260,7 @@ internal static class LauncherProgram
                 Directory.CreateDirectory(Path.GetDirectoryName(target));
                 File.Copy(StudioPath(stage, relative), target, true);
             }
+            WriteStudioVersion(appRoot, version);
         }
         finally
         {
@@ -320,7 +340,7 @@ internal static class LauncherProgram
                 return 0;
             }
             if (args.Length != 3) throw new InvalidOperationException("Use: --install-studio <pacote.zip> <sha256>");
-            ExtractStudio(args[1], args[2], AppPath);
+            ExtractStudio(args[1], args[2], AppPath, CurrentVersion);
             File.WriteAllText(log, "OK: TabulaStudio instalado.", Encoding.UTF8);
             return 0;
         }
@@ -418,7 +438,9 @@ internal static class LauncherProgram
             string studioNote = String.Empty;
             if (args.Length == 7)
             {
-                try { ExtractStudio(args[5], args[6], Path.Combine(payloadRoot, "app")); studioNote = " com o TabulaStudio"; }
+                string payloadVersion = String.Empty;
+                try { payloadVersion = File.ReadAllText(Path.Combine(payloadRoot, "VERSION.txt")).Trim(); } catch { }
+                try { ExtractStudio(args[5], args[6], Path.Combine(payloadRoot, "app"), payloadVersion); studioNote = " com o TabulaStudio"; }
                 catch (Exception studioError) { studioNote = " (o TabulaStudio não pôde ser atualizado: " + studioError.Message + ")"; }
                 finally { try { File.Delete(args[5]); } catch { } }
             }
@@ -944,6 +966,7 @@ internal static class LauncherProgram
                             update.Visible = true;
                             update.Enabled = true;
                             open.Enabled = true;
+                            RefreshStudioPanel(null);
                         }
                         else
                         {
@@ -955,6 +978,7 @@ internal static class LauncherProgram
                             updateStatus.Text = "Versão atualizada. Você já pode abrir o TabulaSUS.";
                             updateStatus.ForeColor = Color.DimGray;
                             open.Enabled = true;
+                            RefreshStudioPanel(null);
                         }
                     });
                 }
@@ -983,21 +1007,57 @@ internal static class LauncherProgram
             worker.Start();
         }
 
+        // O que o botão do quadro do TabulaStudio faz agora.
+        private enum StudioAction { Install, UpdateWithApp, Reinstall, Remove }
+        private StudioAction studioAction;
+
         private void RefreshStudioPanel(string message)
         {
             bool installed = StudioInstalledIn(AppPath);
-            studioStatus.Text = message ?? (installed
-                ? "TabulaStudio instalado: painéis livres com as bases de vigilância, na aba TabulaStudio do menu."
-                : "TabulaStudio (opcional): painéis livres com as bases de vigilância. Quem só tabula não precisa instalar.");
-            studioStatus.ForeColor = Color.FromArgb(76, 102, 127);
-            studioButton.Text = installed ? "Remover" : "Instalar";
-            studioButton.Enabled = !studioBusy;
+            string installedVersion = installed ? StudioVersionIn(AppPath) : null;
+            string defaultText;
+            if (!installed)
+            {
+                studioAction = StudioAction.Install;
+                defaultText = "TabulaStudio (opcional): painéis livres com as bases de vigilância. Quem só tabula não precisa instalar.";
+            }
+            else if (!String.IsNullOrEmpty(availableVersion))
+            {
+                // Release novo: o Studio novo depende do TabulaSUS novo, então atualiza os dois juntos.
+                studioAction = StudioAction.UpdateWithApp;
+                defaultText = "Nova versão do TabulaStudio (v" + availableVersion + "). Atualiza junto com o TabulaSUS; seus painéis ficam guardados.";
+            }
+            else if (installedVersion != null && IsNewerVersion(CurrentVersion, installedVersion))
+            {
+                studioAction = StudioAction.Reinstall;
+                defaultText = "O TabulaStudio está na v" + installedVersion + ". Atualize para a v" + CurrentVersion + ", a mesma do TabulaSUS.";
+            }
+            else
+            {
+                studioAction = StudioAction.Remove;
+                defaultText = "TabulaStudio v" + (installedVersion ?? CurrentVersion) + " instalado: painéis livres com as bases de vigilância, na aba TabulaStudio do menu.";
+            }
+            bool highlight = studioAction == StudioAction.UpdateWithApp || studioAction == StudioAction.Reinstall;
+            studioStatus.Text = message ?? defaultText;
+            studioStatus.ForeColor = highlight && message == null ? Color.FromArgb(34, 91, 176) : Color.FromArgb(76, 102, 127);
+            studioButton.Text = studioAction == StudioAction.Install ? "Instalar" : highlight ? "Atualizar" : "Remover";
+            studioButton.BackColor = highlight ? Color.FromArgb(45, 112, 218) : Color.White;
+            studioButton.ForeColor = highlight ? Color.White : Color.FromArgb(48, 76, 102);
+            studioButton.Font = new Font("Segoe UI", 9F, highlight ? FontStyle.Bold : FontStyle.Regular);
+            studioButton.FlatAppearance.BorderSize = highlight ? 0 : 1;
+            studioButton.Enabled = !studioBusy && !(studioAction == StudioAction.UpdateWithApp && !update.Enabled);
         }
 
         private void ToggleStudio()
         {
             if (studioBusy) return;
-            if (StudioInstalledIn(AppPath))
+            if (studioAction == StudioAction.UpdateWithApp)
+            {
+                BeginUpdateDownload();
+                return;
+            }
+            bool reinstall = studioAction == StudioAction.Reinstall;
+            if (!reinstall && StudioInstalledIn(AppPath))
             {
                 if (MessageBox.Show("Remover o TabulaStudio deste computador?\n\nOs painéis salvos continuam guardados e voltam se você instalar de novo.",
                     "TabulaStudio", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
@@ -1007,7 +1067,7 @@ internal static class LauncherProgram
             }
             studioBusy = true;
             studioButton.Enabled = false;
-            studioStatus.Text = "Baixando e conferindo o TabulaStudio…";
+            studioStatus.Text = reinstall ? "Baixando e conferindo a versão nova do TabulaStudio…" : "Baixando e conferindo o TabulaStudio…";
             Thread worker = new Thread(delegate()
             {
                 string message;
@@ -1016,11 +1076,11 @@ internal static class LauncherProgram
                 {
                     string hash;
                     string archive = DownloadStudioPackage("v" + CurrentVersion, out hash);
-                    try { ExtractStudio(archive, hash, AppPath); }
+                    try { ExtractStudio(archive, hash, AppPath, CurrentVersion); }
                     finally { try { File.Delete(archive); } catch { } }
-                    message = "TabulaStudio instalado. Recarregue o TabulaSUS no navegador e use a aba TabulaStudio.";
+                    message = reinstall ? "TabulaStudio atualizado. Recarregue o TabulaSUS no navegador." : "TabulaStudio instalado. Recarregue o TabulaSUS no navegador e use a aba TabulaStudio.";
                 }
-                catch (Exception ex) { message = "Não foi possível instalar: " + ex.Message; failed = true; }
+                catch (Exception ex) { message = (reinstall ? "Não foi possível atualizar: " : "Não foi possível instalar: ") + ex.Message; failed = true; }
                 try
                 {
                     BeginInvoke((MethodInvoker)delegate
@@ -1053,6 +1113,7 @@ internal static class LauncherProgram
         {
             if (String.IsNullOrEmpty(availableTag) || update.Enabled == false) return;
             update.Enabled = false;
+            studioButton.Enabled = false;
             open.Enabled = false;
             close.Enabled = false;
             updateStatus.ForeColor = Color.FromArgb(34, 91, 176);
@@ -1137,6 +1198,7 @@ internal static class LauncherProgram
                             close.Enabled = true;
                             open.Enabled = true;
                             update.Enabled = true;
+                            RefreshStudioPanel(null);
                             updateStatus.Text = "Não foi possível atualizar: " + ex.Message;
                             updateStatus.ForeColor = Color.Firebrick;
                         });
