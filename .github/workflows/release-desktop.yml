@@ -1,0 +1,45 @@
+name: Release desktop integrado
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-2025
+    steps:
+      - name: Baixar o código da versão marcada
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Montar o instalador e a versão portátil
+        shell: pwsh
+        run: .\packaging\build.ps1 -SkipSelfTests
+
+      - name: Publicar a versão integrada
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $notes = @"
+          Esta versão instala o TabulaSUS e o TabulaStudio juntos. O TabulaStudio agora faz parte do pacote desktop e recebe atualizações no mesmo fluxo.
+
+          Os painéis, bases baixadas e demais dados locais continuam preservados durante a atualização.
+          "@
+          Set-Content -LiteralPath 'dist\RELEASE-NOTES.md' -Value $notes -Encoding utf8
+          gh release create $env:GITHUB_REF_NAME `
+            --repo $env:GITHUB_REPOSITORY `
+            --title "TabulaSUS $env:GITHUB_REF_NAME" `
+            --notes-file 'dist\RELEASE-NOTES.md' `
+            --verify-tag `
+            --latest `
+            'dist\SPPtab-Setup.exe' `
+            'dist\SHA256SUM.txt' `
+            'dist\SPPtab-Portable.zip' `
+            'dist\SPPtab-Portable-SHA256SUM.txt'
+          if ($LASTEXITCODE -ne 0) { throw 'Não foi possível publicar os arquivos do release.' }

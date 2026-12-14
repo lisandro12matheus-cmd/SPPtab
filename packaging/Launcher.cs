@@ -34,8 +34,6 @@ internal static class LauncherProgram
         {
             if (args.Length > 0 && string.Equals(args[0], "--apply-update", StringComparison.OrdinalIgnoreCase))
                 return ApplyUpdate(args);
-            if (args.Length > 0 && (string.Equals(args[0], "--install-studio", StringComparison.OrdinalIgnoreCase) || string.Equals(args[0], "--remove-studio", StringComparison.OrdinalIgnoreCase)))
-                return RunStudioCommand(args);
             if (selfTest) return RunSelfTest();
             bool firstInstance;
             using (Mutex instance = new Mutex(false, @"Local\SPPtab-Launcher", out firstInstance))
@@ -163,194 +161,6 @@ internal static class LauncherProgram
         }
     }
 
-    // ---------------------------------------------------------------------
-    // TabulaStudio: pacote opcional. Vem num segundo arquivo do mesmo Release
-    // (SPPtab-Studio.zip + SPPtab-Studio-SHA256SUM.txt) e só pode conter os
-    // arquivos do Studio. Os painéis salvos ficam na pasta de dados e não são
-    // tocados ao instalar, atualizar ou remover.
-    // ---------------------------------------------------------------------
-    private const string StudioPackage = "SPPtab-Studio.zip";
-    private const string StudioChecksum = "SPPtab-Studio-SHA256SUM.txt";
-    private static readonly string[] StudioFiles = new string[] { "studio.php", "assets/studio.js", "assets/studio.css", "engine/studio.py", "engine/studio_sources.py" };
-
-    private static bool StudioInstalledIn(string appRoot)
-    {
-        return File.Exists(Path.Combine(appRoot, "studio.php")) && File.Exists(Path.Combine(appRoot, "engine", "studio.py"));
-    }
-
-    // Versão do TabulaStudio instalado (null quando foi instalado antes deste controle existir).
-    private static string StudioVersionIn(string appRoot)
-    {
-        try
-        {
-            string text = File.ReadAllText(Path.Combine(appRoot, "engine", "studio_bases", "versao.txt")).Trim();
-            Version parsed;
-            return Version.TryParse(text, out parsed) ? parsed.ToString() : null;
-        }
-        catch { return null; }
-    }
-
-    private static void WriteStudioVersion(string appRoot, string version)
-    {
-        Version parsed;
-        if (String.IsNullOrEmpty(version) || !Version.TryParse(version.Trim(), out parsed)) return;
-        try { File.WriteAllText(Path.Combine(appRoot, "engine", "studio_bases", "versao.txt"), parsed.ToString(), Encoding.ASCII); } catch { }
-    }
-
-    private static bool IsStudioEntry(string relative)
-    {
-        foreach (string name in StudioFiles)
-            if (String.Equals(relative, name, StringComparison.OrdinalIgnoreCase)) return true;
-        const string bases = "engine/studio_bases/";
-        if (!relative.StartsWith(bases, StringComparison.OrdinalIgnoreCase)) return false;
-        string rest = relative.Substring(bases.Length);
-        return Regex.IsMatch(rest, "^[A-Za-z0-9_-]+\\.json$", RegexOptions.IgnoreCase);
-    }
-
-    private static string StudioPath(string appRoot, string relative)
-    {
-        return Path.Combine(appRoot, relative.Replace('/', Path.DirectorySeparatorChar));
-    }
-
-    private static void ExtractStudio(string archivePath, string expectedHash, string appRoot, string version)
-    {
-        expectedHash = (expectedHash ?? String.Empty).Trim().ToLowerInvariant();
-        if (!File.Exists(archivePath)) throw new InvalidOperationException("O pacote do TabulaStudio não foi encontrado.");
-        if (!Directory.Exists(appRoot)) throw new InvalidOperationException("A pasta do TabulaSUS não foi encontrada.");
-        if (new FileInfo(archivePath).Length > 50L * 1024 * 1024) throw new InvalidOperationException("O pacote do TabulaStudio excede o tamanho permitido.");
-        if (!Regex.IsMatch(expectedHash, "^[a-f0-9]{64}$") || !String.Equals(Sha256File(archivePath), expectedHash, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("A conferência de integridade do pacote do TabulaStudio falhou. Nada foi alterado.");
-        string stage = Path.Combine(Path.GetTempPath(), "SPPtab-studio-" + Guid.NewGuid().ToString("N"));
-        try
-        {
-            Directory.CreateDirectory(stage);
-            List<string> files = new List<string>();
-            using (ZipArchive archive = ZipFile.OpenRead(archivePath))
-            {
-                if (archive.Entries.Count > 500) throw new InvalidOperationException("O pacote do TabulaStudio contém itens demais.");
-                foreach (ZipArchiveEntry entry in archive.Entries)
-                {
-                    string name = entry.FullName.Replace('\\', '/');
-                    if (name.EndsWith("/", StringComparison.Ordinal)) continue;
-                    if (!name.StartsWith("SPPtab/app/", StringComparison.OrdinalIgnoreCase))
-                        throw new InvalidOperationException("O pacote do TabulaStudio contém um caminho inesperado.");
-                    string relative = name.Substring("SPPtab/app/".Length);
-                    if (relative.IndexOf("..", StringComparison.Ordinal) >= 0 || !IsStudioEntry(relative))
-                        throw new InvalidOperationException("O pacote do TabulaStudio contém um arquivo fora da área do Studio: " + relative);
-                    if (entry.Length > 10L * 1024 * 1024) throw new InvalidOperationException("O pacote do TabulaStudio contém um arquivo grande demais.");
-                    string output = StudioPath(stage, relative);
-                    Directory.CreateDirectory(Path.GetDirectoryName(output));
-                    using (Stream input = entry.Open())
-                    using (FileStream file = new FileStream(output, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                        input.CopyTo(file);
-                    files.Add(relative);
-                }
-            }
-            foreach (string required in StudioFiles)
-                if (!files.Exists(f => String.Equals(f, required, StringComparison.OrdinalIgnoreCase)))
-                    throw new InvalidOperationException("O pacote do TabulaStudio está incompleto: " + required);
-            string basesDir = Path.Combine(appRoot, "engine", "studio_bases");
-            if (Directory.Exists(basesDir))
-                foreach (string old in Directory.GetFiles(basesDir, "*.json")) File.Delete(old);
-            // studio.php por último: a aba só aparece no menu quando todo o resto já está no lugar.
-            files.Sort((a, b) => (String.Equals(a, "studio.php", StringComparison.OrdinalIgnoreCase) ? 1 : 0) - (String.Equals(b, "studio.php", StringComparison.OrdinalIgnoreCase) ? 1 : 0));
-            foreach (string relative in files)
-            {
-                string target = StudioPath(appRoot, relative);
-                Directory.CreateDirectory(Path.GetDirectoryName(target));
-                File.Copy(StudioPath(stage, relative), target, true);
-            }
-            WriteStudioVersion(appRoot, version);
-        }
-        finally
-        {
-            try { Directory.Delete(stage, true); } catch { }
-        }
-    }
-
-    private static void RemoveStudio(string appRoot)
-    {
-        // studio.php primeiro (a ordem de StudioFiles): a aba some do menu antes do resto.
-        foreach (string name in StudioFiles)
-        {
-            string path = StudioPath(appRoot, name);
-            if (File.Exists(path)) File.Delete(path);
-        }
-        string basesDir = Path.Combine(appRoot, "engine", "studio_bases");
-        if (Directory.Exists(basesDir)) Directory.Delete(basesDir, true);
-    }
-
-    private static string ReleaseChecksum(string tag, string checksumAsset)
-    {
-        string text = DownloadText(ReleaseUrl(tag, checksumAsset), 30000);
-        Match match = Regex.Match(text, "\\b([a-f0-9]{64})\\b", RegexOptions.IgnoreCase);
-        if (!match.Success) throw new InvalidOperationException("O arquivo de conferência " + checksumAsset + " não tem um SHA-256 válido.");
-        return match.Groups[1].Value.ToLowerInvariant();
-    }
-
-    private static void DownloadReleaseFile(string tag, string asset, string destination)
-    {
-        ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-        using (WebClient client = new WebClient())
-        {
-            client.Headers[HttpRequestHeader.UserAgent] = "SPPtab-Updater";
-            client.DownloadFile(new Uri(ReleaseUrl(tag, asset)), destination);
-        }
-    }
-
-    // Baixa o pacote do Studio de um Release e devolve (arquivo, hash) já conferidos.
-    private static string DownloadStudioPackage(string tag, out string hash)
-    {
-        string archive = Path.Combine(Path.GetTempPath(), "SPPtab-studio-" + Guid.NewGuid().ToString("N") + ".zip");
-        try
-        {
-            hash = ReleaseChecksum(tag, StudioChecksum);
-            DownloadReleaseFile(tag, StudioPackage, archive);
-            if (!String.Equals(Sha256File(archive), hash, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("O pacote do TabulaStudio baixado não passou pela conferência de integridade.");
-            return archive;
-        }
-        catch (WebException ex)
-        {
-            try { File.Delete(archive); } catch { }
-            HttpWebResponse response = ex.Response as HttpWebResponse;
-            if (response != null && response.StatusCode == HttpStatusCode.NotFound)
-                throw new InvalidOperationException("Esta versão do TabulaSUS ainda não tem o pacote do TabulaStudio publicado.");
-            throw new InvalidOperationException("Não foi possível baixar o TabulaStudio: " + ex.Message);
-        }
-        catch
-        {
-            try { File.Delete(archive); } catch { }
-            throw;
-        }
-    }
-
-    // Linha de comando (usada em testes e no suporte):
-    //   SPPtab.exe --install-studio <SPPtab-Studio.zip> <sha256>
-    //   SPPtab.exe --remove-studio
-    private static int RunStudioCommand(string[] args)
-    {
-        string log = Path.Combine(Path.GetTempPath(), "SPPtab-studio.log");
-        try
-        {
-            if (string.Equals(args[0], "--remove-studio", StringComparison.OrdinalIgnoreCase))
-            {
-                RemoveStudio(AppPath);
-                File.WriteAllText(log, "OK: TabulaStudio removido.", Encoding.UTF8);
-                return 0;
-            }
-            if (args.Length != 3) throw new InvalidOperationException("Use: --install-studio <pacote.zip> <sha256>");
-            ExtractStudio(args[1], args[2], AppPath, CurrentVersion);
-            File.WriteAllText(log, "OK: TabulaStudio instalado.", Encoding.UTF8);
-            return 0;
-        }
-        catch (Exception ex)
-        {
-            try { File.WriteAllText(log, "FALHA: " + ex.Message, Encoding.UTF8); } catch { }
-            return 1;
-        }
-    }
-
     private static int ApplyUpdate(string[] args)
     {
         string log = Path.Combine(Path.GetTempPath(), "SPPtab-update.log");
@@ -362,7 +172,7 @@ internal static class LauncherProgram
         List<string> backedUpFiles = new List<string>();
         try
         {
-            if (args.Length != 5 && args.Length != 7) throw new InvalidOperationException("Os dados da atualização estão incompletos.");
+            if (args.Length != 5) throw new InvalidOperationException("Os dados da atualização estão incompletos.");
             string archivePath = args[1];
             string expectedHash = args[2].Trim().ToLowerInvariant();
             int parentId;
@@ -433,18 +243,6 @@ internal static class LauncherProgram
             foreach (string required in new string[] { "SPPtab.exe", "VERSION.txt", "runtime\\php\\php.exe", "runtime\\python\\python.exe", "app\\index.php" })
                 if (!File.Exists(Path.Combine(payloadRoot, required))) throw new InvalidOperationException("O pacote está incompleto: " + required);
 
-            // Quem tinha o TabulaStudio recebe o Studio da mesma versão nova, já dentro da pasta app
-            // em preparo. Se esse pacote falhar, o app atualiza sem o Studio, que pode ser reinstalado.
-            string studioNote = String.Empty;
-            if (args.Length == 7)
-            {
-                string payloadVersion = String.Empty;
-                try { payloadVersion = File.ReadAllText(Path.Combine(payloadRoot, "VERSION.txt")).Trim(); } catch { }
-                try { ExtractStudio(args[5], args[6], Path.Combine(payloadRoot, "app"), payloadVersion); studioNote = " com o TabulaStudio"; }
-                catch (Exception studioError) { studioNote = " (o TabulaStudio não pôde ser atualizado: " + studioError.Message + ")"; }
-                finally { try { File.Delete(args[5]); } catch { } }
-            }
-
             string[] directoryNames = new string[] { "app", "runtime" };
             foreach (string name in directoryNames)
             {
@@ -470,7 +268,7 @@ internal static class LauncherProgram
                 installedFiles.Add(name);
             }
 
-            File.WriteAllText(log, "Atualização concluída para v" + File.ReadAllText(Path.Combine(destinationRoot, "VERSION.txt")).Trim() + studioNote, Encoding.UTF8);
+            File.WriteAllText(log, "Atualização concluída para v" + File.ReadAllText(Path.Combine(destinationRoot, "VERSION.txt")).Trim() + " com TabulaStudio", Encoding.UTF8);
             Process.Start(new ProcessStartInfo(Path.Combine(destinationRoot, "SPPtab.exe"))
             {
                 UseShellExecute = true,
@@ -762,9 +560,6 @@ internal static class LauncherProgram
         private readonly Button open;
         private readonly Button close;
         private readonly Button update;
-        private readonly Label studioStatus;
-        private readonly Button studioButton;
-        private bool studioBusy;
         private readonly NotifyIcon trayIcon;
         private readonly Icon appIcon;
         private readonly EventWaitHandle activationEvent;
@@ -824,14 +619,9 @@ internal static class LauncherProgram
             updatePanel.Controls.Add(updateStatus);
             updatePanel.Controls.Add(update);
             Panel studioPanel = new Panel { Left = 24, Top = 262, Width = 452, Height = 62, BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle };
-            studioStatus = new Label { Left = 13, Top = 8, Width = 314, Height = 46, ForeColor = Color.FromArgb(76, 102, 127) };
-            studioButton = new Button { Left = 346, Top = 12, Width = 91, Height = 36, FlatStyle = FlatStyle.Flat, BackColor = Color.White, ForeColor = Color.FromArgb(48, 76, 102) };
-            studioButton.FlatAppearance.BorderColor = Color.FromArgb(209, 223, 237);
-            studioButton.Click += delegate { ToggleStudio(); };
+            Label studioStatus = new Label { Left = 13, Top = 8, Width = 425, Height = 46, Text = "TabulaStudio incluído nesta instalação e atualizado junto com o TabulaSUS.", ForeColor = Color.FromArgb(76, 102, 127) };
             studioPanel.Controls.Add(studioStatus);
-            studioPanel.Controls.Add(studioButton);
             Controls.Add(studioPanel);
-            RefreshStudioPanel(null);
             open = new Button { Left = 24, Top = 339, Width = 289, Height = 42, Text = "Abrir TabulaSUS", Enabled = false, FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(45, 112, 218), ForeColor = Color.White, Font = new Font("Segoe UI", 10F, FontStyle.Bold) };
             open.FlatAppearance.BorderSize = 0;
             close = new Button { Left = 326, Top = 339, Width = 150, Height = 42, Text = "Encerrar", FlatStyle = FlatStyle.Flat, BackColor = Color.White, ForeColor = Color.FromArgb(48, 76, 102) };
@@ -961,12 +751,11 @@ internal static class LauncherProgram
                             availableVersion = version;
                             status.Text = "Atualização disponível";
                             statusDetail.Text = "Instale a nova versão ou abra a versão atual.";
-                            updateStatus.Text = "Nova versão v" + version + " disponível. Seus dados locais serão preservados.";
+                            updateStatus.Text = "Nova versão v" + version + " disponível. TabulaSUS e TabulaStudio serão atualizados juntos; seus dados locais serão preservados.";
                             updateStatus.ForeColor = Color.FromArgb(34, 91, 176);
                             update.Visible = true;
                             update.Enabled = true;
                             open.Enabled = true;
-                            RefreshStudioPanel(null);
                         }
                         else
                         {
@@ -978,7 +767,6 @@ internal static class LauncherProgram
                             updateStatus.Text = "Versão atualizada. Você já pode abrir o TabulaSUS.";
                             updateStatus.ForeColor = Color.DimGray;
                             open.Enabled = true;
-                            RefreshStudioPanel(null);
                         }
                     });
                 }
@@ -1007,95 +795,6 @@ internal static class LauncherProgram
             worker.Start();
         }
 
-        // O que o botão do quadro do TabulaStudio faz agora.
-        private enum StudioAction { Install, UpdateWithApp, Reinstall, Remove }
-        private StudioAction studioAction;
-
-        private void RefreshStudioPanel(string message)
-        {
-            bool installed = StudioInstalledIn(AppPath);
-            string installedVersion = installed ? StudioVersionIn(AppPath) : null;
-            string defaultText;
-            if (!installed)
-            {
-                studioAction = StudioAction.Install;
-                defaultText = "TabulaStudio (opcional): painéis livres com as bases de vigilância. Quem só tabula não precisa instalar.";
-            }
-            else if (!String.IsNullOrEmpty(availableVersion))
-            {
-                // Release novo: o Studio novo depende do TabulaSUS novo, então atualiza os dois juntos.
-                studioAction = StudioAction.UpdateWithApp;
-                defaultText = "Nova versão do TabulaStudio (v" + availableVersion + "). Atualiza junto com o TabulaSUS; seus painéis ficam guardados.";
-            }
-            else if (installedVersion != null && IsNewerVersion(CurrentVersion, installedVersion))
-            {
-                studioAction = StudioAction.Reinstall;
-                defaultText = "O TabulaStudio está na v" + installedVersion + ". Atualize para a v" + CurrentVersion + ", a mesma do TabulaSUS.";
-            }
-            else
-            {
-                studioAction = StudioAction.Remove;
-                defaultText = "TabulaStudio v" + (installedVersion ?? CurrentVersion) + " instalado: painéis livres com as bases de vigilância, na aba TabulaStudio do menu.";
-            }
-            bool highlight = studioAction == StudioAction.UpdateWithApp || studioAction == StudioAction.Reinstall;
-            studioStatus.Text = message ?? defaultText;
-            studioStatus.ForeColor = highlight && message == null ? Color.FromArgb(34, 91, 176) : Color.FromArgb(76, 102, 127);
-            studioButton.Text = studioAction == StudioAction.Install ? "Instalar" : highlight ? "Atualizar" : "Remover";
-            studioButton.BackColor = highlight ? Color.FromArgb(45, 112, 218) : Color.White;
-            studioButton.ForeColor = highlight ? Color.White : Color.FromArgb(48, 76, 102);
-            studioButton.Font = new Font("Segoe UI", 9F, highlight ? FontStyle.Bold : FontStyle.Regular);
-            studioButton.FlatAppearance.BorderSize = highlight ? 0 : 1;
-            studioButton.Enabled = !studioBusy && !(studioAction == StudioAction.UpdateWithApp && !update.Enabled);
-        }
-
-        private void ToggleStudio()
-        {
-            if (studioBusy) return;
-            if (studioAction == StudioAction.UpdateWithApp)
-            {
-                BeginUpdateDownload();
-                return;
-            }
-            bool reinstall = studioAction == StudioAction.Reinstall;
-            if (!reinstall && StudioInstalledIn(AppPath))
-            {
-                if (MessageBox.Show("Remover o TabulaStudio deste computador?\n\nOs painéis salvos continuam guardados e voltam se você instalar de novo.",
-                    "TabulaStudio", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-                try { RemoveStudio(AppPath); RefreshStudioPanel("TabulaStudio removido. Recarregue o TabulaSUS no navegador para a aba sair do menu."); }
-                catch (Exception ex) { RefreshStudioPanel("Não foi possível remover: " + ex.Message); studioStatus.ForeColor = Color.Firebrick; }
-                return;
-            }
-            studioBusy = true;
-            studioButton.Enabled = false;
-            studioStatus.Text = reinstall ? "Baixando e conferindo a versão nova do TabulaStudio…" : "Baixando e conferindo o TabulaStudio…";
-            Thread worker = new Thread(delegate()
-            {
-                string message;
-                bool failed = false;
-                try
-                {
-                    string hash;
-                    string archive = DownloadStudioPackage("v" + CurrentVersion, out hash);
-                    try { ExtractStudio(archive, hash, AppPath, CurrentVersion); }
-                    finally { try { File.Delete(archive); } catch { } }
-                    message = reinstall ? "TabulaStudio atualizado. Recarregue o TabulaSUS no navegador." : "TabulaStudio instalado. Recarregue o TabulaSUS no navegador e use a aba TabulaStudio.";
-                }
-                catch (Exception ex) { message = (reinstall ? "Não foi possível atualizar: " : "Não foi possível instalar: ") + ex.Message; failed = true; }
-                try
-                {
-                    BeginInvoke((MethodInvoker)delegate
-                    {
-                        studioBusy = false;
-                        RefreshStudioPanel(message);
-                        if (failed) studioStatus.ForeColor = Color.Firebrick;
-                    });
-                }
-                catch { studioBusy = false; }
-            });
-            worker.IsBackground = true;
-            worker.Start();
-        }
-
         private void SetUpdateStatus(string message, int percent)
         {
             if (IsDisposed || !IsHandleCreated) return;
@@ -1113,7 +812,6 @@ internal static class LauncherProgram
         {
             if (String.IsNullOrEmpty(availableTag) || update.Enabled == false) return;
             update.Enabled = false;
-            studioButton.Enabled = false;
             open.Enabled = false;
             close.Enabled = false;
             updateStatus.ForeColor = Color.FromArgb(34, 91, 176);
@@ -1157,26 +855,12 @@ internal static class LauncherProgram
                     if (!hashMatch.Success || !String.Equals(Sha256File(archivePath), hashMatch.Groups[1].Value, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidOperationException("O pacote baixado não passou pela verificação de integridade. Nenhum arquivo foi alterado.");
 
-                    string studioArgs = String.Empty;
-                    if (StudioInstalledIn(AppPath))
-                    {
-                        // Leva junto o TabulaStudio da versão nova; se não houver, o app atualiza sem ele.
-                        SetUpdateStatus("Baixando o TabulaStudio da nova versão…", -1);
-                        try
-                        {
-                            string studioHash;
-                            string studioArchive = DownloadStudioPackage(availableTag, out studioHash);
-                            studioArgs = " " + Quote(studioArchive) + " " + Quote(studioHash);
-                        }
-                        catch { studioArgs = String.Empty; }
-                    }
-
                     // Keep the updater beside the installed app. A randomly named executable
                     // launched from %TEMP% resembles a dropper and can trigger security tools.
                     string helperPath = Path.Combine(BaseDirectory, "SPPtab-Updater.exe");
                     File.Copy(Path.Combine(BaseDirectory, "SPPtab.exe"), helperPath, true);
                     ProcessStartInfo helper = new ProcessStartInfo(helperPath,
-                        "--apply-update " + Quote(archivePath) + " " + Quote(hashMatch.Groups[1].Value) + " " + Process.GetCurrentProcess().Id + " " + Quote(BaseDirectory) + studioArgs);
+                        "--apply-update " + Quote(archivePath) + " " + Quote(hashMatch.Groups[1].Value) + " " + Process.GetCurrentProcess().Id + " " + Quote(BaseDirectory));
                     helper.UseShellExecute = true;
                     helper.WindowStyle = ProcessWindowStyle.Normal;
                     helper.WorkingDirectory = BaseDirectory;
@@ -1198,7 +882,6 @@ internal static class LauncherProgram
                             close.Enabled = true;
                             open.Enabled = true;
                             update.Enabled = true;
-                            RefreshStudioPanel(null);
                             updateStatus.Text = "Não foi possível atualizar: " + ex.Message;
                             updateStatus.ForeColor = Color.Firebrick;
                         });

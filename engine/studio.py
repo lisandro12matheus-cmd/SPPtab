@@ -21,6 +21,8 @@ import secrets
 import sys
 import time
 import unicodedata
+from html import escape as html_escape
+from html.parser import HTMLParser
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -1342,13 +1344,14 @@ class Calc:
 
 
 PANEL_FILTER_FIELD = re.compile(r"[a-z_]{2,30}")
+MAX_PANEL_FILTERS = 12
 
 
 def _clean_panel_filters(raw: Any) -> list[dict[str, Any]]:
     """Filtros cruzados do painel: categorias clicadas em outro bloco."""
     if not raw:
         return []
-    if not isinstance(raw, list) or len(raw) > 6:
+    if not isinstance(raw, list) or len(raw) > MAX_PANEL_FILTERS:
         raise ValueError("Os filtros do painel são inválidos.")
     clean = []
     for item in raw:
@@ -1357,7 +1360,10 @@ def _clean_panel_filters(raw: Any) -> list[dict[str, Any]]:
         values = item.get("valores")
         if not isinstance(values, list) or not 1 <= len(values) <= 20 or not all(re.fullmatch(r"[A-Za-z0-9_]{1,12}", str(v)) for v in values):
             raise ValueError("Um filtro do painel tem valores inválidos.")
-        clean.append({"campo": item["campo"], "valores": [str(v) for v in values], "rotulo": str(item.get("rotulo") or "")[:80]})
+        base_id = str(item.get("base") or "")
+        if base_id:
+            get_base(base_id)
+        clean.append({"campo": item["campo"], "valores": [str(v) for v in values], "rotulo": str(item.get("rotulo") or "")[:80], **({"base": base_id} if base_id else {})})
     return clean
 
 
@@ -1367,6 +1373,9 @@ def _apply_panel_filters(spec: dict[str, Any], panel_filters: list[dict[str, Any
     applied, ignored = [], []
     current = spec
     for item in panel_filters:
+        if item.get("base") and item["base"] != base.id and item["campo"] != "municipio":
+            ignored.append({**item, "motivo": "o filtro pertence a outra base de dados"})
+            continue
         if item["campo"] not in base.dims or base.is_interval(item["campo"]):
             ignored.append({**item, "motivo": "este campo não existe nesta base"})
             continue
@@ -1717,7 +1726,8 @@ def catalog(payload: dict[str, Any]) -> dict[str, Any]:
     return {
         "ok": True,
         "base": {"id": base.id, "nome": base.name, "nome_curto": base.data["nome_curto"], "categoria": base.data["categoria"], "fonte": base.data["fonte"],
-                 "descricao": base.data["descricao"], "cor": base.data.get("cor"), "unidade_contagem": base.data.get("unidade_contagem"), "primeiro_ano": base.data.get("primeiro_ano")},
+                 "descricao": base.data["descricao"], "cor": base.data.get("cor"), "unidade_contagem": base.data.get("unidade_contagem"),
+                 "primeiro_ano": base.data.get("primeiro_ano"), "uf_inteira": bool(base.data.get("uf_inteira"))},
         "dimensoes": [{"id": k, "rotulo": v["rotulo"], "agrupa": bool(v.get("agrupa")), "tipo": v.get("tipo", "categoria"),
                        "sequencial": bool(v.get("sequencial")), "cores": v.get("cores") or {}} for k, v in base.dims.items()],
         "medidas": [{"id": k, "rotulo": v["rotulo"], "tipo": v["tipo"], "unidade": v.get("unidade", "")} for k, v in base.measures.items()],
@@ -1737,11 +1747,46 @@ def catalog(payload: dict[str, Any]) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 WIDTHS = tuple(range(3, 13))  # colunas de uma grade de 12; arrastar a alça deixa escolher qualquer uma
+DEFAULT_BOARD_WIDTH = 1200
+MIN_BOARD_WIDTH = 600
+MAX_BOARD_WIDTH = 3600
+MIN_BOARD_HEIGHT = 600
+MAX_BOARD_HEIGHT = 19992
+
+
+def _clean_board(raw: Any) -> dict[str, int]:
+    """Dimensões da prancheta em pixels, encaixadas na mesma grade dos cartões."""
+    raw = raw if isinstance(raw, dict) else {}
+    width = raw.get("largura_px")
+    height = raw.get("altura_px")
+    if not isinstance(width, (int, float)) or isinstance(width, bool):
+        width = DEFAULT_BOARD_WIDTH
+    if not isinstance(height, (int, float)) or isinstance(height, bool):
+        height = 0
+    width = max(MIN_BOARD_WIDTH, min(MAX_BOARD_WIDTH, int(round(width / 12) * 12)))
+    height = 0 if height <= 0 else max(MIN_BOARD_HEIGHT, min(MAX_BOARD_HEIGHT, int(round(height / 12) * 12)))
+    return {"largura_px": width, "altura_px": height}
+
+
+def _geometry(block: dict[str, Any]) -> dict[str, int]:
+    """Dimensões e posição em pixels na prancheta ajustável."""
+    values: dict[str, int] = {}
+    width = block.get("largura_px")
+    if isinstance(width, (int, float)) and not isinstance(width, bool) and 240 <= width <= MAX_BOARD_WIDTH:
+        width = max(240, min(MAX_BOARD_WIDTH, int(round(width / 12) * 12)))
+        values["largura_px"] = width
+        x = block.get("x_px")
+        if isinstance(x, (int, float)) and not isinstance(x, bool) and 0 <= x <= MAX_BOARD_WIDTH:
+            values["x_px"] = max(0, min(MAX_BOARD_WIDTH - width, int(round(x / 12) * 12)))
+    y = block.get("y_px")
+    if isinstance(y, (int, float)) and not isinstance(y, bool) and 0 <= y <= 20000:
+        values["y_px"] = max(0, min(19992, int(round(y / 12) * 12)))
+    return values
 
 
 def _height(value: Any) -> dict[str, int]:
-    """Altura escolhida ao esticar o bloco (px da área do gráfico); sem ela, altura automática."""
-    return {"altura": int(value)} if isinstance(value, (int, float)) and not isinstance(value, bool) and 120 <= value <= 1000 else {}
+    """Altura do quadro, em pixels, encaixada na grade de 12 px."""
+    return {"altura": int(round(value / 12) * 12)} if isinstance(value, (int, float)) and not isinstance(value, bool) and 120 <= value <= 1000 else {}
 
 
 def _width(value: Any, spec: dict[str, Any]) -> int:
@@ -1772,6 +1817,8 @@ def _thumb(block: dict[str, Any]) -> dict[str, Any]:
     """Miniatura do bloco para a tela inicial: largura na grade e tipo de visual."""
     if block.get("tipo") == "texto":
         return {"largura": 12, "tipo": "texto"}
+    if block.get("tipo") == "filtro":
+        return {"largura": int(block.get("largura") or 4), "tipo": "filtro"}
     spec = block.get("especificacao") or {}
     kind = ((spec.get("visual") or {}).get("tipo")) or "barras"
     try:
@@ -1789,7 +1836,7 @@ def panel_list(_payload: dict[str, Any]) -> dict[str, Any]:
                 data = json.loads(path.read_text(encoding="utf-8"))
                 items.append({"id": data["id"], "nome": data.get("nome") or "Painel sem nome", "blocos": len(data.get("blocos") or []),
                               "recorte": data.get("recorte"), "atualizado_em": data.get("atualizado_em", 0),
-                              "bases": sorted({b["especificacao"].get("base", DEFAULT_BASE) for b in data.get("blocos") or [] if b.get("tipo") != "texto"}),
+                              "bases": sorted({(b.get("base") if b.get("tipo") == "filtro" else (b.get("especificacao") or {}).get("base", DEFAULT_BASE)) for b in data.get("blocos") or [] if b.get("tipo") != "texto"}),
                               "paginas": len(data.get("paginas") or []) or 1,
                               "layout": [_thumb(b) for b in _first_page_blocks(data)[:12]]})
             except (OSError, ValueError, KeyError):
@@ -1806,6 +1853,122 @@ def _upgrade_spec(spec: Any) -> Any:
     return spec
 
 
+def _clean_empty_visual_spec(raw: Any) -> dict[str, Any]:
+    """Mantém o tipo do visual escolhido enquanto o bloco ainda não tem medidas."""
+    if not isinstance(raw, dict):
+        raise ValueError("Visual vazio inválido.")
+    base = get_base(raw.get("base"))
+    recorte = _clean_recorte(raw.get("recorte") or {}, base)
+    visual = raw.get("visual") if isinstance(raw.get("visual"), dict) else {}
+    kind = visual.get("tipo")
+    if kind not in VISUALS:
+        raise ValueError("Escolha um tipo de visual válido.")
+    return {"versao_spec": SPEC_VERSION, "base": base.id, "recorte": recorte, "linhas": [], "colunas": [],
+            "medidas": [], "filtros": [], "transformacao": "", "visual": {"tipo": kind, "ordenar": "", "limite": 0}}
+
+
+def _hex_color(value: Any, fallback: str) -> str:
+    value = str(value or "")
+    return value if re.fullmatch(r"#[0-9a-fA-F]{6}", value) else fallback
+
+
+def _clean_appearance(raw: Any) -> dict[str, Any]:
+    raw = raw if isinstance(raw, dict) else {}
+    palette = raw.get("palette") if raw.get("palette") in ("azuis", "suave") else "azuis"
+    theme = raw.get("theme") if raw.get("theme") in ("light", "dark") else "light"
+    table = raw.get("table") if isinstance(raw.get("table"), dict) else {}
+    defaults = {"headBg": "#eaf2fb", "headColor": "#254f7c", "rowBg": "#f4f8fd", "rowColor": "#294c70", "cellBg": "#ffffff", "cellColor": "#29435f"}
+    alignments = {"headAlign": {"left", "center", "right"}, "rowAlign": {"left", "center", "right", "justify"}, "valueAlign": {"left", "center", "right"}}
+    clean_table = {key: _hex_color(table.get(key), fallback) for key, fallback in defaults.items()}
+    clean_table["theme"] = table.get("theme") if table.get("theme") in ("azul", "claro", "escuro", "personalizado") else "azul"
+    for key, allowed in alignments.items():
+        value = table.get(key)
+        clean_table[key] = value if isinstance(value, str) and value in allowed else {"headAlign": "center", "rowAlign": "left", "valueAlign": "right"}[key]
+    clean_table["orientation"] = "vertical" if table.get("orientation") == "vertical" else "horizontal"
+    flags = ("showTitle", "showContext", "showBase", "showFilters", "showDescription", "showNotes", "showLegend", "showLabels")
+    clean = {
+        "palette": palette, "theme": theme,
+        "cardMode": "transparent" if raw.get("cardMode") == "transparent" else "solid",
+        "cardColor": _hex_color(raw.get("cardColor"), "#132f54" if theme == "dark" else "#ffffff"),
+        "textColor": _hex_color(raw.get("textColor"), "#e8f1fb" if theme == "dark" else "#173f70"),
+        "seriesColors": [_hex_color(color, "") for color in (raw.get("seriesColors") if isinstance(raw.get("seriesColors"), list) else [])[:40]],
+        "hiddenItems": [str(item)[:80] for item in (raw.get("hiddenItems") if isinstance(raw.get("hiddenItems"), list) else [])[:100] if isinstance(item, (str, int)) and not isinstance(item, bool)],
+        "hiddenParts": [key for key in (raw.get("hiddenParts") if isinstance(raw.get("hiddenParts"), list) else [])[:20] if isinstance(key, str) and key in {"title", "context", "base", "filters", "notes", "legend", "description", "value", "chart", "tableHead", "tableRows", "tableValues", "textBody", "filterControl"}],
+        "partColors": {}, "partScales": {},
+        "contextCustomized": raw.get("contextCustomized") is True,
+        "table": clean_table,
+    }
+    part_colors = raw.get("partColors") if isinstance(raw.get("partColors"), dict) else {}
+    part_scales = raw.get("partScales") if isinstance(raw.get("partScales"), dict) else {}
+    part_keys = {"title", "context", "base", "filters", "notes", "legend", "description", "value", "chart", "tableHead", "tableRows", "tableValues", "textBody", "filterControl"}
+    clean["partColors"] = {key: _hex_color(value, "") for key, value in part_colors.items() if key in part_keys and _hex_color(value, "")}
+    clean["partScales"] = {key: min(1.5, max(0.75, float(value))) for key, value in part_scales.items() if key in part_keys and isinstance(value, (int, float)) and not isinstance(value, bool)}
+    clean["seriesColors"] = [color for color in clean["seriesColors"] if color]
+    clean.update({key: raw.get(key) is not False for key in flags})
+    return clean
+
+
+class _RichTextSanitizer(HTMLParser):
+    """Preserva só formatação inline de texto; remove scripts, atributos e estilos livres."""
+
+    ALLOWED = {"p", "div", "h2", "h3", "h4", "b", "strong", "i", "em", "u", "br", "ul", "ol", "li", "span"}
+    VOID = {"br"}
+    BLOCKED = {"script", "style", "iframe", "object", "svg", "math"}
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self.blocked = 0
+
+    def _style(self, attrs: list[tuple[str, str | None]]) -> str:
+        raw = next((value or "" for key, value in attrs if key.lower() == "style"), "")
+        clean: list[str] = []
+        for declaration in raw.split(";"):
+            if ":" not in declaration:
+                continue
+            key, value = (part.strip() for part in declaration.split(":", 1))
+            if key == "color" and (re.fullmatch(r"#[0-9a-fA-F]{3,8}", value) or re.fullmatch(r"rgba?\([\d.,%\s]+\)", value)):
+                clean.append(f"color:{value}")
+            elif key == "font-size" and re.fullmatch(r"(?:[1-4]?\d)(?:\.\d+)?px", value):
+                size = float(value[:-2])
+                if 10 <= size <= 48:
+                    clean.append(f"font-size:{size:g}px")
+            elif key == "text-align" and value in {"left", "center", "right", "justify"}:
+                clean.append(f"text-align:{value}")
+        return f' style="{html_escape(";".join(clean), quote=True)}"' if clean else ""
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag in self.BLOCKED:
+            self.blocked += 1
+            return
+        if self.blocked or tag not in self.ALLOWED:
+            return
+        self.parts.append(f"<{tag}{self._style(attrs)}>")
+
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self.handle_starttag(tag, attrs)
+        if tag not in self.VOID:
+            self.handle_endtag(tag)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in self.BLOCKED:
+            self.blocked = max(0, self.blocked - 1)
+            return
+        if not self.blocked and tag in self.ALLOWED and tag not in self.VOID:
+            self.parts.append(f"</{tag}>")
+
+    def handle_data(self, data: str) -> None:
+        if not self.blocked:
+            self.parts.append(html_escape(data, quote=False))
+
+
+def _clean_rich_text(value: Any) -> str:
+    parser = _RichTextSanitizer()
+    parser.feed(str(value or "")[:16000])
+    parser.close()
+    return "".join(parser.parts)[:24000]
+
+
 def panel_get(payload: dict[str, Any]) -> dict[str, Any]:
     path = _panel_path(payload.get("id"))
     if not path.is_file():
@@ -1815,6 +1978,7 @@ def panel_get(payload: dict[str, Any]) -> dict[str, Any]:
         if block.get("tipo") != "texto":
             _upgrade_spec(block.get("especificacao"))
     data.setdefault("filtros", [])
+    data.setdefault("prancheta", _clean_board(None))
     return {"ok": True, "painel": data}
 
 
@@ -1843,6 +2007,7 @@ def panel_save(payload: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(blocks, list) or len(blocks) > 160:
         raise ValueError("O painel precisa ter até 160 blocos.")
     pages = _clean_pages(panel.get("paginas"))
+    board = _clean_board(panel.get("prancheta"))
     page_ids = {page["id"] for page in pages}
     recorte_raw = panel.get("recorte") or {}
     clean_blocks = []
@@ -1854,23 +2019,53 @@ def panel_save(payload: dict[str, Any]) -> dict[str, Any]:
             if len(text) > 4000:
                 raise ValueError("O texto de um bloco pode ter até 4.000 caracteres.")
             clean_blocks.append({"id": re.sub(r"[^a-z0-9]", "", str(block.get("id") or ""))[:16] or secrets.token_hex(6), "tipo": "texto",
-                                 "titulo": str(block.get("titulo") or "")[:140], "texto": text,
+                                 "titulo": str(block.get("titulo") or "")[:140], "texto": text, "texto_html": _clean_rich_text(block.get("texto_html")),
+                                 "aparencia": _clean_appearance(block.get("aparencia")),
                                  "largura": int(block["largura"]) if block.get("largura") in WIDTHS else 12,
-                                 "pagina": block.get("pagina") if block.get("pagina") in page_ids else pages[0]["id"], **_height(block.get("altura"))})
+                                 "pagina": block.get("pagina") if block.get("pagina") in page_ids else pages[0]["id"], **_geometry(block), **_height(block.get("altura"))})
             continue
-        spec, _notes = validate(_upgrade_spec(block.get("especificacao")))
+        if block.get("tipo") == "filtro":
+            base = get_base(block.get("base"))
+            field = str(block.get("campo") or "")
+            if not PANEL_FILTER_FIELD.fullmatch(field) or field not in base.dims or base.is_interval(field):
+                raise ValueError("Escolha uma dimensão válida para o filtro.")
+            raw_control = block.get("controle")
+            control = raw_control if isinstance(raw_control, str) and raw_control in {"buttons", "checkbox", "select", "radio"} else "checkbox"
+            selected = block.get("selecionados") if isinstance(block.get("selecionados"), list) else []
+            if len(selected) > 20 or not all(re.fullmatch(r"[A-Za-z0-9_]{1,12}", str(value)) for value in selected):
+                raise ValueError("As opções selecionadas neste filtro são inválidas.")
+            if control in {"select", "radio"} and len(selected) > 1:
+                selected = selected[:1]
+            clean_blocks.append({"id": re.sub(r"[^a-z0-9]", "", str(block.get("id") or ""))[:16] or secrets.token_hex(6),
+                                 "tipo": "filtro", "titulo": str(block.get("titulo") or base.dims[field]["rotulo"])[:140],
+                                 "base": base.id, "campo": field, "controle": control, "selecionados": [str(value) for value in selected],
+                                 "aparencia": _clean_appearance(block.get("aparencia")),
+                                 "largura": int(block["largura"]) if block.get("largura") in WIDTHS else 4,
+                                 "pagina": block.get("pagina") if block.get("pagina") in page_ids else pages[0]["id"], **_geometry(block), **_height(block.get("altura"))})
+            continue
+        empty_visual = bool(block.get("vazio_visual"))
+        if empty_visual:
+            spec = _clean_empty_visual_spec(_upgrade_spec(block.get("especificacao")))
+        else:
+            spec, _notes = validate(_upgrade_spec(block.get("especificacao")))
         clean_blocks.append({"id": re.sub(r"[^a-z0-9]", "", str(block.get("id") or ""))[:16] or secrets.token_hex(6),
                              "especificacao": spec, "titulo": str(block.get("titulo") or "")[:140],
                              "pedido": str(block.get("pedido") or "")[:400], "largura": _width(block.get("largura"), spec),
-                             "pagina": block.get("pagina") if block.get("pagina") in page_ids else pages[0]["id"], **_height(block.get("altura"))})
+                             "aparencia": _clean_appearance(block.get("aparencia")),
+                             "pagina": block.get("pagina") if block.get("pagina") in page_ids else pages[0]["id"],
+                             **({"vazio_visual": True} if empty_visual else {}), **_geometry(block), **_height(block.get("altura"))})
     for page in pages:
         if sum(1 for b in clean_blocks if b["pagina"] == page["id"]) > 40:
             raise ValueError(f"A página “{page['nome']}” passou de 40 blocos: divida em mais páginas.")
-    data_blocks = [b for b in clean_blocks if b.get("tipo") != "texto"]
+    data_blocks = [b for b in clean_blocks if b.get("tipo") not in {"texto", "filtro"}]
     recorte = _clean_recorte(recorte_raw, get_base(data_blocks[0]["especificacao"]["base"] if data_blocks else DEFAULT_BASE))
     fixed = _clean_panel_filters(panel.get("filtros"))
     panel_id = panel.get("id") if re.fullmatch(r"[a-f0-9]{16}", str(panel.get("id") or "")) else secrets.token_hex(8)
-    data = {"versao": 4, "id": panel_id, "nome": name, "recorte": recorte, "paginas": pages, "blocos": clean_blocks, "filtros": fixed, "atualizado_em": time.time()}
+    board["largura_px"] = max(board["largura_px"], max((b.get("x_px", 0) + b.get("largura_px", 0) for b in clean_blocks), default=0))
+    board["altura_px"] = max(board["altura_px"], max((b.get("y_px", 0) + b.get("altura", 0) for b in clean_blocks), default=0))
+    board["largura_px"] = min(MAX_BOARD_WIDTH, int(round(board["largura_px"] / 12) * 12))
+    board["altura_px"] = 0 if board["altura_px"] <= 0 else min(MAX_BOARD_HEIGHT, int(round(board["altura_px"] / 12) * 12))
+    data = {"versao": 6, "id": panel_id, "nome": name, "recorte": recorte, "prancheta": board, "paginas": pages, "blocos": clean_blocks, "filtros": fixed, "atualizado_em": time.time()}
     PANELS.mkdir(parents=True, exist_ok=True)
     target = _panel_path(panel_id)
     temporary = target.with_suffix(".tmp")

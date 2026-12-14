@@ -31,8 +31,6 @@ $AppIcon = Join-Path $AppRoot 'assets\spptab-icon.ico'
 $RouterSource = Join-Path $PackagingRoot 'router.php'
 $SetupOutput = Join-Path $OutputRoot 'SPPtab-Setup.exe'
 $PortableOutput = Join-Path $OutputRoot 'SPPtab-Portable.zip'
-$StudioOutput = Join-Path $OutputRoot 'SPPtab-Studio.zip'
-$StudioBuild = Join-Path $BuildRoot 'studio'
 
 if (-not (Test-Path -LiteralPath $Compiler -PathType Leaf)) { throw 'O compilador C# do Windows não está disponível neste computador.' }
 if (-not (Test-Path -LiteralPath $AppIcon -PathType Leaf)) { throw 'O ícone do TabulaSUS não foi encontrado em assets\spptab-icon.ico.' }
@@ -86,19 +84,11 @@ Get-ChildItem -LiteralPath (Join-Path $AppFiles 'engine\vendor\dbfread') -File -
 Remove-Item -LiteralPath (Join-Path $AppFiles 'engine\vendor\dbc_reader\bin\blast-dbf-darwin') -Force -ErrorAction SilentlyContinue
 Remove-Item -LiteralPath (Join-Path $AppFiles 'engine\vendor\dbc_reader\bin\blast-dbf-linux') -Force -ErrorAction SilentlyContinue
 
-# TabulaStudio é um pacote opcional (SPPtab-Studio.zip): sai do app principal e é instalado pelo
-# iniciador só por quem quiser. Sem estes arquivos o menu e a API simplesmente não mostram o Studio.
-Write-Host 'Separando o TabulaStudio (pacote opcional)…'
-$StudioRelative = @('studio.php', 'assets\studio.js', 'assets\studio.css', 'engine\studio.py', 'engine\studio_sources.py', 'engine\studio_bases')
-$StudioAppRoot = Join-Path $StudioBuild 'SPPtab\app'
-foreach ($item in $StudioRelative) {
-    $source = Join-Path $AppFiles $item
-    if (-not (Test-Path -LiteralPath $source)) { throw "O TabulaStudio está incompleto: $item" }
-    $target = Join-Path $StudioAppRoot $item
-    New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
-    Move-Item -LiteralPath $source -Destination $target
+Write-Host 'Incluindo o TabulaStudio no pacote integrado…'
+foreach ($item in @('studio.php', 'assets\studio.js', 'assets\studio.css', 'assets\tabulastudio-logo.png', 'engine\studio.py', 'engine\studio_sources.py')) {
+    if (-not (Test-Path -LiteralPath (Join-Path $AppFiles $item) -PathType Leaf)) { throw "O TabulaStudio está incompleto: $item" }
 }
-Get-ChildItem -LiteralPath (Join-Path $StudioAppRoot 'engine\studio_bases') -File | Where-Object { $_.Extension -ne '.json' } | Remove-Item -Force
+if (-not (Get-ChildItem -LiteralPath (Join-Path $AppFiles 'engine\studio_bases') -File -Filter '*.json' -ErrorAction SilentlyContinue)) { throw 'O TabulaStudio não contém nenhuma base oficial.' }
 
 Write-Host 'Incluindo o runtime PHP e as bibliotecas Windows necessárias…'
 Copy-Item -LiteralPath (Join-Path $PhpSource 'php.exe') -Destination $PhpPayload -Force
@@ -141,7 +131,7 @@ Extraia a pasta TabulaSUS para um local que você possa acessar, como Downloads 
 
 Uma janela com a marca TabulaSUS verifica atualizações antes de liberar a abertura. Clique em “Abrir TabulaSUS” para abrir o navegador padrão. O botão X recolhe a janela para a bandeja, mantendo o serviço local funcionando. Para desligar, use “Encerrar” na janela ou “Encerrar TabulaSUS” no menu do ícone perto do relógio.
 
-Em uma pasta nova, os arquivos baixados e convertidos ficam em data, ao lado de SPPtab.exe. Se você já usava outra versão, o app reaproveita a biblioteca existente. Se a pasta escolhida não permitir gravação, usa uma pasta local da sua conta. Para levar a biblioteca para outro computador, copie a pasta de dados indicada na etapa de conversão.
+O TabulaStudio vem incluído e é atualizado junto com o TabulaSUS. Em uma pasta nova, os arquivos baixados, convertidos e os painéis salvos ficam em data, ao lado de SPPtab.exe. Se você já usava outra versão, o app reaproveita a biblioteca existente. Se a pasta escolhida não permitir gravação, usa uma pasta local da sua conta. Para levar a biblioteca para outro computador, copie a pasta de dados indicada na etapa de conversão.
 
 Para buscar bases e definições oficiais, conecte-se à internet e use a tela “Buscar arquivos”. A consulta usa HTTPS e, se necessário, tenta o FTP. Se a rede bloquear ambos, você ainda pode copiar a pasta data de outro computador e trabalhar com os arquivos já salvos.
 
@@ -193,7 +183,7 @@ try {
 finally {
     $archive.Dispose()
 }
-$requiredEntries = @('SPPtab.exe', 'VERSION.txt', 'runtime/php/php.exe', 'runtime/php/php.ini', 'runtime/python/python.exe', 'app/api.php', 'app/security.php', 'app/engine/storage_lock.py', 'app/engine/sigtap.py', 'app/engine/data/cid10-three.json', 'app/bases.php', 'app/tabular.php', 'app/pacotes.php', 'app/minhas-tabulacoes.php', 'app/tabulacoes-prontas.php', 'app/sigtap.php', 'app/sigtap-zip.php', 'app/assets/app.css', 'app/assets/app.js', 'app/assets/launch.css', 'app/assets/location-entry.css', 'app/assets/sidebar.js', 'app/assets/tabulasus-logo.png', 'app/assets/presets.css', 'app/assets/saved-tabulations.js', 'app/assets/tabulations-nav.js', 'app/assets/predefined-report.css', 'app/assets/predefined-report.js', 'app/assets/sigtap.css', 'app/assets/sigtap.js', 'app/assets/sigtap-filter-widget.css', 'app/assets/sigtap-filter-widget.js', 'app/assets/compact-headings.css', 'app/packaging/router.php')
+$requiredEntries = @('SPPtab.exe', 'VERSION.txt', 'runtime/php/php.exe', 'runtime/php/php.ini', 'runtime/python/python.exe', 'app/api.php', 'app/security.php', 'app/engine/storage_lock.py', 'app/engine/sigtap.py', 'app/engine/data/cid10-three.json', 'app/engine/studio.py', 'app/engine/studio_sources.py', 'app/studio.php', 'app/bases.php', 'app/tabular.php', 'app/pacotes.php', 'app/minhas-tabulacoes.php', 'app/tabulacoes-prontas.php', 'app/sigtap.php', 'app/sigtap-zip.php', 'app/assets/app.css', 'app/assets/app.js', 'app/assets/launch.css', 'app/assets/location-entry.css', 'app/assets/sidebar.js', 'app/assets/tabulasus-logo.png', 'app/assets/tabulastudio-logo.png', 'app/assets/studio.js', 'app/assets/studio.css', 'app/assets/presets.css', 'app/assets/saved-tabulations.js', 'app/assets/tabulations-nav.js', 'app/assets/predefined-report.css', 'app/assets/predefined-report.js', 'app/assets/sigtap.css', 'app/assets/sigtap.js', 'app/assets/sigtap-filter-widget.css', 'app/assets/sigtap-filter-widget.js', 'app/assets/compact-headings.css', 'app/packaging/router.php')
 $reportRequiredEntries = @('app/cnes-hospitais-pequeno-porte.php', 'app/assets/cnes-hpp.css', 'app/assets/cnes-hpp.js', 'app/relatorios/hospitais-pequeno-porte-sem-fins-lucrativos-2026-09.csv', 'app/relatorios/LEIA-ME-hospitais-pequeno-porte-2026-09.md')
 $requiredEntries += $reportRequiredEntries
 $archiveCheck = [IO.Compression.ZipFile]::OpenRead($PayloadZip)
@@ -223,13 +213,11 @@ finally {
 $portableCheck = [IO.Compression.ZipFile]::OpenRead($PortableOutput)
 try {
     $portableEntries = @($portableCheck.Entries | ForEach-Object { $_.FullName })
-    $studioLeak = @($portableEntries | Where-Object { $_ -match '^SPPtab/app/(studio\.php|assets/studio\.|engine/studio)' })
-    if ($studioLeak.Count -gt 0) { throw "O pacote principal não deve conter o TabulaStudio: $($studioLeak[0])" }
     foreach ($entry in $reportRequiredEntries) {
         $portableEntry = 'SPPtab/' + $entry
         if ($portableEntries -notcontains $portableEntry) { throw "A pasta portátil não contém o componente obrigatório: $portableEntry" }
     }
-    foreach ($entry in @('SPPtab/SPPtab.exe', 'SPPtab/VERSION.txt', 'SPPtab/runtime/php/php.exe', 'SPPtab/runtime/python/python.exe', 'SPPtab/app/index.php', 'SPPtab/app/security.php', 'SPPtab/app/engine/storage_lock.py', 'SPPtab/app/engine/sigtap.py', 'SPPtab/app/engine/data/cid10-three.json', 'SPPtab/app/bases.php', 'SPPtab/app/tabular.php', 'SPPtab/app/pacotes.php', 'SPPtab/app/minhas-tabulacoes.php', 'SPPtab/app/tabulacoes-prontas.php', 'SPPtab/app/sigtap.php', 'SPPtab/app/sigtap-zip.php', 'SPPtab/app/assets/app.css', 'SPPtab/app/assets/app.js', 'SPPtab/app/assets/launch.css', 'SPPtab/app/assets/location-entry.css', 'SPPtab/app/assets/sidebar.js', 'SPPtab/app/assets/tabulasus-logo.png', 'SPPtab/app/assets/presets.css', 'SPPtab/app/assets/saved-tabulations.js', 'SPPtab/app/assets/tabulations-nav.js', 'SPPtab/app/assets/predefined-report.css', 'SPPtab/app/assets/predefined-report.js', 'SPPtab/app/assets/sigtap.css', 'SPPtab/app/assets/sigtap.js', 'SPPtab/app/assets/sigtap-filter-widget.css', 'SPPtab/app/assets/sigtap-filter-widget.js', 'SPPtab/app/assets/compact-headings.css', 'SPPtab/LEIA-ME.txt')) {
+    foreach ($entry in @('SPPtab/SPPtab.exe', 'SPPtab/VERSION.txt', 'SPPtab/runtime/php/php.exe', 'SPPtab/runtime/python/python.exe', 'SPPtab/app/index.php', 'SPPtab/app/security.php', 'SPPtab/app/engine/storage_lock.py', 'SPPtab/app/engine/sigtap.py', 'SPPtab/app/engine/data/cid10-three.json', 'SPPtab/app/engine/studio.py', 'SPPtab/app/engine/studio_sources.py', 'SPPtab/app/studio.php', 'SPPtab/app/bases.php', 'SPPtab/app/tabular.php', 'SPPtab/app/pacotes.php', 'SPPtab/app/minhas-tabulacoes.php', 'SPPtab/app/tabulacoes-prontas.php', 'SPPtab/app/sigtap.php', 'SPPtab/app/sigtap-zip.php', 'SPPtab/app/assets/app.css', 'SPPtab/app/assets/app.js', 'SPPtab/app/assets/launch.css', 'SPPtab/app/assets/location-entry.css', 'SPPtab/app/assets/sidebar.js', 'SPPtab/app/assets/tabulasus-logo.png', 'SPPtab/app/assets/tabulastudio-logo.png', 'SPPtab/app/assets/studio.js', 'SPPtab/app/assets/studio.css', 'SPPtab/app/assets/presets.css', 'SPPtab/app/assets/saved-tabulations.js', 'SPPtab/app/assets/tabulations-nav.js', 'SPPtab/app/assets/predefined-report.css', 'SPPtab/app/assets/predefined-report.js', 'SPPtab/app/assets/sigtap.css', 'SPPtab/app/assets/sigtap.js', 'SPPtab/app/assets/sigtap-filter-widget.css', 'SPPtab/app/assets/sigtap-filter-widget.js', 'SPPtab/app/assets/compact-headings.css', 'SPPtab/LEIA-ME.txt')) {
         if ($portableEntries -notcontains $entry) { throw "A pasta portátil não contém o componente obrigatório: $entry" }
     }
 }
@@ -284,32 +272,3 @@ $portableHash = (Get-FileHash -LiteralPath $PortableOutput -Algorithm SHA256).Ha
 Set-Content -LiteralPath (Join-Path $OutputRoot 'SPPtab-Portable-SHA256SUM.txt') -Value ($portableHash + '  ' + $portableFile.Name) -Encoding ASCII
 Write-Host ("Pasta portátil pronta: {0} ({1:N1} MB)" -f $PortableOutput, ($portableFile.Length / 1MB))
 Write-Host ("SHA-256 portátil: {0}" -f $portableHash)
-
-if (Test-Path -LiteralPath $StudioOutput) { Remove-Item -LiteralPath $StudioOutput -Force }
-$studioArchive = [IO.Compression.ZipFile]::Open($StudioOutput, [IO.Compression.ZipArchiveMode]::Create)
-try {
-    $studioPrefix = [IO.Path]::GetFullPath($StudioBuild).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
-    foreach ($studioFile in (Get-ChildItem -LiteralPath $StudioBuild -File -Recurse -Force)) {
-        $entryName = $studioFile.FullName.Substring($studioPrefix.Length).Replace('\', '/')
-        [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($studioArchive, $studioFile.FullName, $entryName, [IO.Compression.CompressionLevel]::Optimal) | Out-Null
-    }
-}
-finally {
-    $studioArchive.Dispose()
-}
-$studioCheck = [IO.Compression.ZipFile]::OpenRead($StudioOutput)
-try {
-    $studioEntries = @($studioCheck.Entries | ForEach-Object { $_.FullName })
-    foreach ($entry in @('SPPtab/app/studio.php', 'SPPtab/app/assets/studio.js', 'SPPtab/app/assets/studio.css', 'SPPtab/app/engine/studio.py', 'SPPtab/app/engine/studio_sources.py')) {
-        if ($studioEntries -notcontains $entry) { throw "O pacote do TabulaStudio não contém: $entry" }
-    }
-    if (-not ($studioEntries | Where-Object { $_ -like 'SPPtab/app/engine/studio_bases/*.json' })) { throw 'O pacote do TabulaStudio não contém nenhuma base.' }
-}
-finally {
-    $studioCheck.Dispose()
-}
-$studioFileInfo = Get-Item -LiteralPath $StudioOutput
-$studioHash = (Get-FileHash -LiteralPath $StudioOutput -Algorithm SHA256).Hash
-Set-Content -LiteralPath (Join-Path $OutputRoot 'SPPtab-Studio-SHA256SUM.txt') -Value ($studioHash + '  ' + $studioFileInfo.Name) -Encoding ASCII
-Write-Host ("Pacote opcional TabulaStudio pronto: {0} ({1:N1} MB)" -f $StudioOutput, ($studioFileInfo.Length / 1MB))
-Write-Host ("SHA-256 TabulaStudio: {0}" -f $studioHash)

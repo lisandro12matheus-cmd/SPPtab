@@ -101,7 +101,7 @@
   backdrop.addEventListener('click', () => setMobileExpanded(false));
   sidebar.querySelector('nav')?.addEventListener('click', (event) => {
     const link = event.target.closest('a.nav-item');
-    if (link && !event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) collapseForPanel();
+    if (link && link.target !== '_blank' && !event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) collapseForPanel();
   });
   document.addEventListener('tabulasus:panel-open', collapseForPanel);
   document.addEventListener('keydown', (event) => {

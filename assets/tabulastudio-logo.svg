@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 64" role="img" aria-labelledby="logoTitle">
+  <title id="logoTitle">TabulaStudio</title>
+  <g aria-hidden="true">
+    <rect x="1" y="4" width="14" height="14" rx="2.5" fill="#1659C0"/>
+    <rect x="17" y="4" width="14" height="14" rx="2.5" fill="#2F78DC"/>
+    <rect x="33" y="4" width="14" height="14" rx="2.5" fill="#3988EA"/>
+    <rect x="17" y="21" width="14" height="14" rx="2.5" fill="#2267CC"/>
+    <rect x="17" y="38" width="14" height="14" rx="2.5" fill="#2F78DC"/>
+  </g>
+  <text x="60" y="43" font-family="Manrope, Arial, sans-serif" font-size="32" font-weight="750" letter-spacing="-0.8">
+    <tspan fill="#2F78DC">Tabula</tspan><tspan fill="#173D76">Studio</tspan>
+  </text>
+</svg>

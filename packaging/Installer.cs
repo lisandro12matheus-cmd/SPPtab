@@ -40,7 +40,7 @@ internal sealed class InstallerForm : Form
         Font = new Font("Segoe UI", 9F);
 
         Label title = new Label { Left = 28, Top = 22, Width = 450, Height = 32, Text = "TabulaSUS para Windows", Font = new Font("Segoe UI Semibold", 16F) };
-        detail = new Label { Left = 30, Top = 68, Width = 448, Height = 66, Text = "O aplicativo e seus componentes estão dentro deste executável. Vamos preparar o TabulaSUS automaticamente para esta conta do Windows." };
+        detail = new Label { Left = 30, Top = 68, Width = 448, Height = 66, Text = "TabulaSUS e TabulaStudio estão integrados neste executável. Vamos preparar os dois automaticamente para esta conta do Windows." };
         progress = new ProgressBar { Left = 30, Top = 153, Width = 448, Height = 20, Style = ProgressBarStyle.Continuous };
         status = new Label { Left = 30, Top = 182, Width = 448, Height = 22, Text = "Preparando o aplicativo…" };
         closeButton = new Button { Left = 360, Top = 216, Width = 118, Height = 34, Text = "Fechar", Visible = false };
@@ -111,7 +111,7 @@ internal sealed class InstallerForm : Form
         CreateShortcut(Path.Combine(startMenu, "SPPtab.lnk"));
         File.WriteAllText(Path.Combine(InstallDirectory, "LEIA-ME.txt"),
             "TabulaSUS\r\n\r\n" +
-            "Use o atalho TabulaSUS. Confira as atualizações na janela inicial e clique em Abrir TabulaSUS para abrir o navegador.\r\n" +
+            "Use o atalho TabulaSUS. O TabulaStudio já vem incluído e recebe atualizações junto com o TabulaSUS. Confira as atualizações na janela inicial e clique em Abrir TabulaSUS para abrir o navegador.\r\n" +
             "O app busca bases e definições oficiais pela internet. Arquivos e resultados ficam em %LOCALAPPDATA%\\SPPtab\\data.\r\n" +
             "O X recolhe a janela para a bandeja. Para desligar o serviço local, clique em Encerrar na janela ou no ícone perto do relógio.\r\n", System.Text.Encoding.UTF8);
         worker.ReportProgress(100, "Pronto.");

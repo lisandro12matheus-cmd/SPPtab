@@ -3030,7 +3030,7 @@
       const icon = document.createElement('span');
       icon.className = 'predefined-row-icon';
       icon.setAttribute('aria-hidden', 'true');
-      icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none"><path d="M4 19.5V12m5 7.5V7m5 12.5v-5m5 5V4.5"/><path d="M2.75 20.5h18.5"/></svg>';
+      icon.innerHTML = '<span class="brand-icon-grid" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
       card.prepend(icon);
     }
     const openLabel = card.querySelector('.predefined-card-open');

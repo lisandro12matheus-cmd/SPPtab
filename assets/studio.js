@@ -7,38 +7,46 @@
   const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
   const UFS = { AC:'Acre', AL:'Alagoas', AP:'Amapá', AM:'Amazonas', BA:'Bahia', CE:'Ceará', DF:'Distrito Federal', ES:'Espírito Santo', GO:'Goiás', MA:'Maranhão', MT:'Mato Grosso', MS:'Mato Grosso do Sul', MG:'Minas Gerais', PA:'Pará', PB:'Paraíba', PR:'Paraná', PE:'Pernambuco', PI:'Piauí', RJ:'Rio de Janeiro', RN:'Rio Grande do Norte', RS:'Rio Grande do Sul', RO:'Rondônia', RR:'Roraima', SC:'Santa Catarina', SP:'São Paulo', SE:'Sergipe', TO:'Tocantins' };
   const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-  const PALETTE = ['#7753a6', '#2f78dc', '#14a391', '#e08a2c', '#c2477a', '#5b6b8c', '#8fb339', '#3aa6c9', '#b4874b', '#4f9d6b'];
+  const PALETTE = ['#6493ca', '#81b5ad', '#a194be', '#c6aa7a', '#be929f', '#859bb2', '#a9b783', '#7eafc4', '#b8a18a', '#86ab93'];
+  const TABULA_BLUE_PALETTE = ['#2467b2', '#397dca', '#5592d5', '#70a6df', '#8bb9e8', '#a7cbef', '#c2dcf4', '#4b88cb'];
   // Cores por categoria vêm do dicionário de cada base (a mesma vacina tem a mesma cor em
   // todos os blocos); dimensões ordenadas (faixas, consultas) usam uma escala sequencial.
-  const SEQUENTIAL = ['#d8ccec', '#bca6dd', '#9f80cb', '#835fb7', '#6c4b9f', '#553a80', '#3f2b60', '#2c1e45'];
+  const SEQUENTIAL = ['#e7eff8', '#d0e0f2', '#b6cde7', '#98b8dc', '#7ca2cf', '#648bbd', '#4d73a4', '#375d8c'];
   const IGNORED_CODES = new Set(['9', 'ign', '', 'I']);
-  const BASE_COLOR = '#7753a6';
+  const BASE_COLOR = '#6493ca';
   let drawBase = null;  // base do bloco que está sendo desenhado
-  const WIDTHS = [3, 4, 6, 8, 12];
+  let drawAppearance = null;
   const validSpan = (value) => Number.isInteger(value) && value >= 3 && value <= 12;
   const MIN_HEIGHT = 120; const MAX_HEIGHT = 1000;
-  const validHeight = (value) => (Number.isFinite(value) && value >= MIN_HEIGHT && value <= MAX_HEIGHT ? Math.round(value) : undefined);
-  const RESIZE_HANDLE = '<span class="resize-handle" title="Arraste para mudar a largura e a altura · clique duplo volta à altura automática" aria-hidden="true"></span>';
-  const WIDTH_LABELS = { 3: '¼', 4: '⅓', 6: '½', 8: '⅔', 12: 'inteiro' };
+  const validHeight = (value) => (Number.isFinite(value) && value >= MIN_HEIGHT && value <= MAX_HEIGHT ? Math.max(MIN_HEIGHT, Math.min(Math.floor(MAX_HEIGHT / GRID_SIZE) * GRID_SIZE, Math.round(value / GRID_SIZE) * GRID_SIZE)) : undefined);
+  const DEFAULT_BOARD_WIDTH = 1200; const MIN_BOARD_WIDTH = 600; const MAX_BOARD_WIDTH = 3600;
+  const MIN_BOARD_HEIGHT = 600; const MAX_BOARD_HEIGHT = 19992; const GRID_SIZE = 12; const MIN_WIDTH = 240;
+  const MAX_PANEL_FILTERS = 12; const MAX_PANEL_FILTER_VALUES = 20;
+  const boardWidth = () => Math.max(MIN_BOARD_WIDTH, Math.min(MAX_BOARD_WIDTH, state.panel?.prancheta?.largura_px || DEFAULT_BOARD_WIDTH));
+  const validWidthPx = (value) => Number.isInteger(value) && value >= MIN_WIDTH && value <= MAX_BOARD_WIDTH;
+  const validCoord = (value, max) => Number.isInteger(value) && value >= 0 && value <= max;
+  const RESIZE_HANDLE = ['n','e','s','w','ne','nw','se','sw'].map((edge) => `<span class="resize-handle edge-${edge}" data-edge="${edge}" title="Arraste esta borda para redimensionar" aria-hidden="true"></span>`).join('');
   const FIRST_YEAR = 2026;
   const RECORTE_KEY = 'spptab-studio-recorte-v1';
   const BASE_KEY = 'spptab-studio-base-v1';
   const DRAFT_KEY = 'spptab-studio-draft-v1';
+  const PREVIEW_PARAM = new URLSearchParams(location.search).get('visualizar');
+  const PREVIEW_KEY = 'spptab-studio-preview:';
 
   const $ = (id) => document.getElementById(id);
   const el = {
     panelName: $('panelName'), uf: $('recUf'), mun: $('recMun'), ano: $('recAno'), monthToggle: $('monthToggle'), monthPop: $('monthPop'),
     recorteNote: $('recorteNote'), compareToggle: $('compareToggle'), comparePop: $('comparePop'), askForm: $('askForm'), askInput: $('askInput'), askButton: $('askButton'), manualButton: $('manualButton'),
     suggestions: $('suggestions'), interp: $('interp'), blocks: $('blocks'), canvasEmpty: $('canvasEmpty'), emptyTemplates: $('emptyTemplates'),
-    panelFilters: $('panelFilters'), panelMeta: $('panelMeta'), baseSelect: $('baseSelect'), baseHint: $('baseHint'),
+    panelFilters: $('panelFilters'), panelFiltersMenu: $('panelFiltersMenu'), panelFilterToggle: $('panelFilterToggle'), panelFilterCount: $('panelFilterCount'), panelMeta: $('panelMeta'), baseSelect: $('baseSelect'), baseHint: $('baseHint'),
     editorDialog: $('editorDialog'), editorForm: $('editorForm'), editorBody: $('editorBody'), editorError: $('editorError'), editorTitle: $('editorTitle'),
     listDialog: $('listDialog'), listTitle: $('listTitle'), listSubtitle: $('listSubtitle'), listBody: $('listBody'),
     specDialog: $('specDialog'), specDsl: $('specDsl'), specJson: $('specJson'), specTitle: $('specTitle'), specError: $('specError'), toast: $('toast'),
     progress: $('panelProgress'), ppTitle: $('ppTitle'), ppStage: $('ppStage'), ppFill: $('ppFill'),
-    home: $('studioHome'), editor: $('studioEditor'), homePanels: $('homePanels'), homeTemplates: $('homeTemplates'), homeTplFilter: $('homeTplFilter'),
-    homeSearch: $('homeSearch'), homeCount: $('homeCount'), basePicker: $('basePicker'), bpCat: $('bpCat'), bpName: $('bpName'),
+    home: $('studioHome'), editor: $('studioEditor'), homePanels: $('homePanels'), homePanelPagination: $('homePanelPagination'), homeTemplates: $('homeTemplates'), homeTplFilter: $('homeTplFilter'), homeTplPagination: $('homeTplPagination'),
+    homeSearch: $('homeSearch'), homePanelTabs: $('homePanelTabs'), savedCount: $('savedCount'), draftCount: $('draftCount'), renameDialog: $('renamePanelDialog'), renameForm: $('renamePanelForm'), renameInput: $('renamePanelInput'), renameError: $('renamePanelError'), renameTitle: $('renamePanelTitle'), basePicker: $('basePicker'), bpCat: $('bpCat'), bpName: $('bpName'),
     baseDialog: $('baseDialog'), baseList: $('baseList'), baseSearch: $('baseSearch'),
-    setupBar: $('setupBar'), setupAdd: $('setupAdd'), setupPanel: $('setupPanel'), pageTabs: $('pageTabs')
+    setupBar: $('setupBar'), setupPanel: $('setupPanel'), pageTabs: $('pageTabs'), previewFilters: $('previewFilters')
   };
 
   const state = {
@@ -49,8 +57,10 @@
     compare: [],        // municípios para comparar (ou 'uf')
     compareIncludeMain: true,  // o município do painel entra na comparação?
     municipalities: [],
-    panel: { id: null, nome: 'Novo painel', recorte: null, blocos: [] },
+    panel: { id: null, nome: 'Novo painel', recorte: null, prancheta: { largura_px: DEFAULT_BOARD_WIDTH, altura_px: 0 }, blocos: [] },
     panelFilters: [],   // [{ campo, valores, rotulo, origem }]
+    filterFocusId: null,
+    preview: false,
     pending: null,      // interpretação aguardando "Criar bloco"
     refining: null,     // id do bloco que um pedido vai ajustar
     editing: null,      // { blockId | null }
@@ -94,9 +104,20 @@
   }
   function sameRecorte(a, b) { return a && b && a.uf === b.uf && a.municipio === b.municipio && a.ano === b.ano && JSON.stringify(a.meses) === JSON.stringify(b.meses); }
   function dimInfo(dimension, baseId = drawBase) { return state.catalogs[baseId]?.dimensoes.find((d) => d.id === dimension); }
+  // Preserve category hues while reducing saturation and contrast with white.
+  function softenChartColor(color) {
+    if (!/^#[0-9a-f]{6}$/i.test(color)) return color;
+    const channels = [1, 3, 5].map((offset) => {
+      const channel = parseInt(color.slice(offset, offset + 2), 16);
+      return Math.round(channel * 0.72 + 255 * 0.28).toString(16).padStart(2, '0');
+    });
+    return '#' + channels.join('');
+  }
   function colorFor(dimension, code, index = 0, baseId = drawBase) {
     const info = dimInfo(dimension, baseId);
-    if (info?.cores?.[code]) return info.cores[code];
+    if (drawAppearance?.seriesColors?.[index]) return drawAppearance.seriesColors[index];
+    if (drawAppearance?.palette === 'azuis' && !info?.sequencial) return TABULA_BLUE_PALETTE[index % TABULA_BLUE_PALETTE.length];
+    if (drawAppearance?.palette !== 'azuis' && info?.cores?.[code]) return softenChartColor(info.cores[code]);
     if (info?.sequencial) {
       if (IGNORED_CODES.has(code)) return '#c9d1d7';
       const order = (state.catalogs[baseId]?.valores[dimension] || []).map((v) => v.id).filter((c) => !IGNORED_CODES.has(c));
@@ -105,8 +126,14 @@
     }
     return PALETTE[index % PALETTE.length];
   }
+  function contrastLabelClass(color) {
+    if (!/^#[0-9a-f]{6}$/i.test(color || '')) return 'contrast-dark';
+    const rgb = [1, 3, 5].map((offset) => parseInt(color.slice(offset, offset + 2), 16) / 255).map((channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+    const luminance = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+    return luminance < 0.43 ? 'contrast-light' : 'contrast-dark';
+  }
   function hasFixedColors(dimension) { const info = dimInfo(dimension); return Boolean(info && (Object.keys(info.cores || {}).length || info.sequencial)); }
-  function baseColor(baseId = drawBase) { return state.catalogs[baseId]?.base.cor || BASE_COLOR; }
+  function baseColor() { return drawAppearance?.seriesColors?.[0] || (drawAppearance?.palette === 'azuis' ? TABULA_BLUE_PALETTE[0] : BASE_COLOR); }
   let toastTimer = null;
   function toast(message) {
     el.toast.textContent = message; el.toast.hidden = false;
@@ -120,20 +147,112 @@
     return data;
   }
   function saveDraft() {
+    if (state.preview) return;
+    state.panel.prancheta = normalizedBoard(state.panel.prancheta);
     try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...state.panel, blocos: state.panel.blocos.map(stripBlock), filtros: fixedFilters() })); } catch (_) {}
     updatePanelMeta();
     recordHistory();
   }
+  function cleanGeometry(block) {
+    const geometry = {};
+    if (validCoord(block.x_px, boardWidth())) geometry.x_px = block.x_px;
+    if (validCoord(block.y_px, MAX_BOARD_HEIGHT)) geometry.y_px = block.y_px;
+    if (validWidthPx(block.largura_px)) geometry.largura_px = block.largura_px;
+    return geometry;
+  }
   function stripBlock(block) {
-    if (block.tipo === 'texto') return { id: block.id, tipo: 'texto', titulo: block.titulo, texto: block.texto, largura: block.largura, pagina: block.pagina, ...(validHeight(block.altura) ? { altura: block.altura } : {}) };
-    return { id: block.id, especificacao: block.especificacao, titulo: block.titulo, pedido: block.pedido, largura: block.largura, proprio: block.proprio, vista: block.vista, pagina: block.pagina, ...(validHeight(block.altura) ? { altura: block.altura } : {}), ...(block.compararProprio ? { compararProprio: true } : {}), ...(block.drill?.length ? { drill: block.drill } : {}) };
+    const appearance = appearanceOf(block);
+    if (block.tipo === 'texto') return { id: block.id, tipo: 'texto', titulo: block.titulo, texto: block.texto, texto_html: block.texto_html || '', aparencia: appearance, largura: block.largura, pagina: block.pagina, ...cleanGeometry(block), ...(validHeight(block.altura) ? { altura: block.altura } : {}) };
+    if (isFilter(block)) return { id: block.id, tipo: 'filtro', titulo: block.titulo, base: block.base, campo: block.campo, controle: block.controle, selecionados: block.selecionados || [], aparencia: appearance, largura: block.largura, pagina: block.pagina, ...cleanGeometry(block), ...(validHeight(block.altura) ? { altura: block.altura } : {}) };
+    return { id: block.id, especificacao: block.especificacao, titulo: block.titulo, pedido: block.pedido, aparencia: appearance, largura: block.largura, proprio: block.proprio, vista: block.vista, pagina: block.pagina, ...cleanGeometry(block), ...(validHeight(block.altura) ? { altura: block.altura } : {}), ...(block.compararProprio ? { compararProprio: true } : {}), ...(block.drill?.length ? { drill: block.drill } : {}), ...(block.vazio_visual ? { vazio_visual: true } : {}) };
   }
   const isText = (block) => block?.tipo === 'texto';
+  const isFilter = (block) => block?.tipo === 'filtro';
+  const isBlankVisual = (block) => !isText(block) && !isFilter(block) && Boolean(block?.vazio_visual);
+  const isKpiVisual = (block) => !isText(block) && !isFilter(block) && block?.especificacao?.visual?.tipo === 'indicador' && block?.vista !== 'tabela';
+  const APPEARANCE_DEFAULTS = {
+    palette: 'azuis', theme: 'light', cardMode: 'solid', cardColor: '#ffffff', textColor: '#173f70',
+    showTitle: true, showContext: true, showBase: true, showFilters: true, showDescription: true, showNotes: true, showLegend: true, showLabels: true,
+    seriesColors: [], hiddenItems: [], hiddenParts: [], partColors: {}, partScales: {},
+    table: { theme: 'azul', headBg: '#eaf2fb', headColor: '#254f7c', rowBg: '#f4f8fd', rowColor: '#294c70', cellBg: '#ffffff', cellColor: '#29435f', headAlign: 'center', rowAlign: 'left', valueAlign: 'right', orientation: 'horizontal' }
+  };
+  function hexColor(value, fallback) { value = String(value || ''); return /^#[0-9a-f]{6}$/i.test(value) ? value : fallback; }
+  const APPEARANCE_PART_KEYS = ['title','context','base','filters','notes','legend','description','value','chart','tableHead','tableRows','tableValues','textBody','filterControl'];
+  function appearanceOf(block) {
+    const raw = block.aparencia && typeof block.aparencia === 'object' ? block.aparencia : {};
+    const table = raw.table && typeof raw.table === 'object' ? raw.table : {};
+    const partColorsRaw = raw.partColors && typeof raw.partColors === 'object' ? raw.partColors : {};
+    const partScalesRaw = raw.partScales && typeof raw.partScales === 'object' ? raw.partScales : {};
+    const palette = ['azuis', 'suave'].includes(raw.palette) ? raw.palette : APPEARANCE_DEFAULTS.palette;
+    const theme = ['light', 'dark'].includes(raw.theme) ? raw.theme : APPEARANCE_DEFAULTS.theme;
+    block.aparencia = {
+      palette, theme, cardMode: raw.cardMode === 'transparent' || (!raw.cardMode && isText(block)) ? 'transparent' : 'solid',
+      cardColor: hexColor(raw.cardColor, theme === 'dark' ? '#132f54' : APPEARANCE_DEFAULTS.cardColor),
+      textColor: hexColor(raw.textColor, theme === 'dark' ? '#e8f1fb' : APPEARANCE_DEFAULTS.textColor),
+      seriesColors: Array.isArray(raw.seriesColors) ? raw.seriesColors.slice(0, 40).map((color) => hexColor(color, '')).filter(Boolean) : [],
+      hiddenItems: Array.isArray(raw.hiddenItems) ? raw.hiddenItems.slice(0, 100).map(String) : [],
+      hiddenParts: Array.isArray(raw.hiddenParts) ? raw.hiddenParts.filter((key) => APPEARANCE_PART_KEYS.includes(key)) : [],
+      partColors: Object.fromEntries(APPEARANCE_PART_KEYS.map((key) => [key, hexColor(partColorsRaw[key], '')]).filter(([, color]) => color)),
+      partScales: Object.fromEntries(APPEARANCE_PART_KEYS.map((key) => { const scale = Number(partScalesRaw[key]); return [key, Number.isFinite(scale) ? Math.min(1.5, Math.max(.75, scale)) : null]; }).filter(([, scale]) => scale !== null)),
+      showTitle: raw.showTitle !== false, showContext: isKpiVisual(block) ? false : raw.showContext !== false, contextCustomized: raw.contextCustomized === true, showBase: raw.showBase !== false,
+      showFilters: raw.showFilters !== false, showDescription: raw.showDescription !== false, showNotes: raw.showNotes !== false,
+      showLegend: raw.showLegend !== false, showLabels: raw.showLabels !== false,
+      table: {
+        theme: ['azul', 'claro', 'escuro', 'personalizado'].includes(table.theme) ? table.theme : 'azul',
+        headBg: hexColor(table.headBg, APPEARANCE_DEFAULTS.table.headBg), headColor: hexColor(table.headColor, APPEARANCE_DEFAULTS.table.headColor),
+        rowBg: hexColor(table.rowBg, APPEARANCE_DEFAULTS.table.rowBg), rowColor: hexColor(table.rowColor, APPEARANCE_DEFAULTS.table.rowColor),
+        cellBg: hexColor(table.cellBg, APPEARANCE_DEFAULTS.table.cellBg), cellColor: hexColor(table.cellColor, APPEARANCE_DEFAULTS.table.cellColor),
+        headAlign: ['left', 'center', 'right'].includes(table.headAlign) ? table.headAlign : 'center',
+        rowAlign: ['left', 'center', 'right', 'justify'].includes(table.rowAlign) ? table.rowAlign : 'left',
+        valueAlign: ['left', 'center', 'right'].includes(table.valueAlign) ? table.valueAlign : 'right',
+        orientation: table.orientation === 'vertical' ? 'vertical' : 'horizontal'
+      }
+    };
+    return block.aparencia;
+  }
+  function applyBlockAppearance(node, block) {
+    const a = appearanceOf(block);
+    node.classList.toggle('theme-dark', a.theme === 'dark');
+    node.classList.toggle('card-transparent', a.cardMode === 'transparent');
+    for (const [key, visible] of Object.entries({ title: a.showTitle, context: a.showContext, base: a.showBase, filters: a.showFilters, description: a.showDescription, notes: a.showNotes, legend: a.showLegend, labels: a.showLabels })) node.classList.toggle(`hide-${key}`, !visible);
+    node.style.setProperty('--block-bg', a.cardColor);
+    node.style.setProperty('--appearance-text', a.textColor);
+    node.style.setProperty('--table-head-bg', a.table.headBg); node.style.setProperty('--table-head-color', a.table.headColor);
+    node.style.setProperty('--table-row-bg', a.table.rowBg); node.style.setProperty('--table-row-color', a.table.rowColor);
+    node.style.setProperty('--table-cell-bg', a.table.cellBg); node.style.setProperty('--table-cell-color', a.table.cellColor);
+    node.style.setProperty('--table-head-align', a.table.headAlign); node.style.setProperty('--table-row-align', a.table.rowAlign);
+    node.style.setProperty('--table-value-align', a.table.valueAlign); node.dataset.tableOrientation = a.table.orientation;
+  }
+  function applyPartAppearance(node, block) {
+    const a = appearanceOf(block); const hidden = new Set(a.hiddenParts);
+    for (const key of APPEARANCE_PART_KEYS) node.classList.toggle(`hide-part-${key}`, hidden.has(key));
+    const targets = {
+      title: '.block-title h3', context: '.block-context', base: '.base-tag', filters: '.pf-badge,.block-filter-origin',
+      notes: '.block-notes', legend: '.legend,.donut-legend', description: '.kpi-sub,.text-body,.donut svg text.tick',
+      value: '.kpi-value,.donut-total', chart: '.chart,.donut', tableHead: '.s-table thead th', tableRows: '.s-table tbody th', tableValues: '.s-table tbody td',
+      textBody: '.text-body', filterControl: '.filter-control-wrap,.filter-select'
+    };
+    const fontBases = { title: 13.5, context: 10.5, base: 10, filters: 10, notes: 10.5, legend: 10.5, description: 12.5, value: 32, tableHead: 9.5, tableRows: 11, tableValues: 11, textBody: 12.5, filterControl: 11 };
+    for (const key of APPEARANCE_PART_KEYS) {
+      const color = a.partColors[key]; const scale = a.partScales[key];
+      if (!color && !scale) continue;
+      node.querySelectorAll(targets[key]).forEach((target) => {
+        if (color) { target.style.setProperty('color', color, 'important'); target.style.setProperty('fill', color, 'important'); }
+        let baseSize = fontBases[key];
+        if (key === 'title' && node.classList.contains('kpi')) baseSize = 10.5;
+        if (key === 'value' && target.matches('.donut-total')) baseSize = 18;
+        if (key === 'description' && target.matches('.kpi-sub,.donut svg text.tick')) baseSize = 10.5;
+        if (scale && baseSize) target.style.setProperty('font-size', `${(baseSize * scale).toFixed(1)}px`, 'important');
+      });
+    }
+    const chartScale = a.partScales.chart;
+    if (chartScale) node.querySelectorAll('.chart,.donut').forEach((target) => { target.style.setProperty('transform', `scale(${chartScale})`); target.style.setProperty('transform-origin', 'center'); });
+  }
   function fixedFilters() { return state.panelFilters.filter((f) => f.fixo).map(({ campo, valores, rotulo, rotuloCampo, base }) => ({ campo, valores, rotulo, rotuloCampo, base })); }
 
   // Desfazer/refazer: fotografias da estrutura do painel (blocos, nome e filtros fixos).
   const history = { past: [], future: [], last: null, restoring: false };
-  function snapshot() { return JSON.stringify({ nome: state.panel.nome, paginas: state.panel.paginas, blocos: state.panel.blocos.map(stripBlock), filtros: fixedFilters() }); }
+  function snapshot() { return JSON.stringify({ nome: state.panel.nome, paginas: state.panel.paginas, prancheta: state.panel.prancheta, blocos: state.panel.blocos.map(stripBlock), filtros: fixedFilters() }); }
   function updateUndoButtons() {
     const undo = document.getElementById('undoPanel'); const redo = document.getElementById('redoPanel');
     if (undo) undo.disabled = !history.past.length;
@@ -150,18 +269,23 @@
     history.restoring = true;
     const data = JSON.parse(snap);
     const old = new Map(state.panel.blocos.map((b) => [b.id, b]));
-    const filtersChanged = JSON.stringify(data.filtros) !== JSON.stringify(fixedFilters());
+    const filterBlockState = (blocks) => blocks.filter(isFilter).map((block) => [block.id, block.base, block.campo, block.selecionados || []]);
+    const filtersChanged = JSON.stringify(data.filtros) !== JSON.stringify(fixedFilters())
+      || JSON.stringify(filterBlockState(data.blocos)) !== JSON.stringify(filterBlockState(state.panel.blocos));
     state.panel.nome = data.nome; el.panelName.value = data.nome;
     if (data.paginas) state.panel.paginas = data.paginas;
+    if (data.prancheta) state.panel.prancheta = normalizedBoard(data.prancheta);
     state.panel.blocos = data.blocos.map((b) => {
       const previous = old.get(b.id);
-      if (isText(b)) return { ...b };
+      if (isText(b) || isFilter(b)) return { ...b };
       const same = previous && JSON.stringify(previous.especificacao) === JSON.stringify(b.especificacao);
       return { ...b, resultado: same && !filtersChanged ? previous.resultado : null, erro: null };
     });
-    state.panelFilters = [...data.filtros.map((f) => ({ ...f, fixo: true, origem: 'painel' })), ...state.panelFilters.filter((f) => !f.fixo)];
+    const filterIds = new Set(state.panel.blocos.filter(isFilter).map((block) => block.id));
+    state.panelFilters = [...data.filtros.map((f) => ({ ...f, fixo: true, origem: 'painel' })), ...state.panelFilters.filter((f) => !f.fixo && !filterIds.has(f.origem)), ...filterBlockEntries()];
+    syncFilterFocus();
     renderPanelFilters(); renderBlocks(); renderPageTabs();
-    state.panel.blocos.filter((b) => !isText(b) && !b.resultado).forEach(enqueue);
+    state.panel.blocos.filter((b) => !isText(b) && !isFilter(b) && !b.resultado).forEach(enqueue);
     history.last = snap;
     saveDraft();
     history.restoring = false; updateUndoButtons();
@@ -217,7 +341,7 @@
     updateSetupSummary();
   }
   function buildMonthPop(selected, published) {
-    el.monthPop.innerHTML = `<div class="month-grid">${MONTHS.map((m, i) => {
+    el.monthPop.innerHTML = `<div class="month-pop-head"><strong>Competência</strong><span>Selecione os meses de referência</span></div><div class="month-grid">${MONTHS.map((m, i) => {
       const value = i + 1; const pub = !published || published.includes(value);
       return `<label class="${pub ? '' : 'unpublished'}" title="${pub ? '' : 'Ainda não publicado pelo Ministério'}"><input type="checkbox" value="${value}" ${selected.includes(value) ? 'checked' : ''}><span>${m}</span></label>`;
     }).join('')}</div><div class="month-quick"><button type="button" data-q="pub">Publicados</button><button type="button" data-q="s1">1º semestre</button><button type="button" data-q="s2">2º semestre</button><button type="button" data-q="ok">Aplicar</button></div>`;
@@ -301,7 +425,7 @@
       document.documentElement.style.setProperty('--base-color', state.catalog.base.cor || BASE_COLOR);
       renderSuggestions(state.catalog.sugestoes);
       if (!state.refining) el.askInput.placeholder = `Ex.: ${state.catalog.sugestoes?.[0] || 'cobertura da tríplice viral por mês'}`;
-      renderTemplates();
+      renderTemplates(); renderVisualPicker();
     } catch (error) {
       el.recorteNote.textContent = `Não foi possível ler a base: ${error.message}`;
     }
@@ -314,11 +438,9 @@
     el.baseSelect.value = state.base;
     syncBasePicker();
   }
-  // A caixa de pergunta só aparece quando a pessoa vai criar ou ajustar um bloco: o resto do tempo o espaço é dos gráficos.
+  // O pedido fica visível. A expansão mostra sugestões e opções de criação.
   function setSetup(open) {
-    el.setupPanel.hidden = !open;
-    el.setupAdd.setAttribute('aria-expanded', String(open));
-    el.setupBar.classList.toggle('open', open);
+    el.setupPanel.classList.toggle("expanded", open);
   }
   function updateSetupSummary() {
     const base = state.bases.find((b) => b.id === state.base);
@@ -390,7 +512,7 @@
     state.panel.recorte = recorte;
     try { localStorage.setItem(RECORTE_KEY, JSON.stringify(recorte)); } catch (_) {}
     for (const block of state.panel.blocos) {
-      if (isText(block) || block.proprio) continue;
+      if (isText(block) || isFilter(block) || block.proprio) continue;
       keepOwnCompare(block, recorte);
       enqueue(block);
     }
@@ -401,28 +523,43 @@
   function renderSuggestions(items) {
     el.suggestions.innerHTML = (items || []).map((text) => `<button type="button" class="chip" data-suggest="${escapeHtml(text)}">${escapeHtml(text)}</button>`).join('');
   }
+  function setAskButtonLabel(text) {
+    const label = el.askButton.querySelector('.ask-button-label');
+    if (label) label.textContent = text;
+    else el.askButton.textContent = text;
+  }
   async function interpret(text) {
     const recorte = state.panel.recorte || readRecorte();
     const refiningBlock = state.refining ? state.panel.blocos.find((b) => b.id === state.refining) : null;
-    el.askButton.disabled = true; el.askButton.textContent = 'Interpretando…';
+    el.askButton.disabled = true; el.askButton.setAttribute('aria-busy', 'true'); setAskButtonLabel('Analisando…');
     try {
       const baseId = refiningBlock?.especificacao.base || state.base;
-      const data = await api('studio_interpret', { base: baseId, texto: text, recorte, especificacao: refiningBlock?.especificacao || null, ajustar: Boolean(refiningBlock) });
+      let currentSpec = refiningBlock?.especificacao ? JSON.parse(JSON.stringify(refiningBlock.especificacao)) : null;
+      if (isBlankVisual(refiningBlock) && currentSpec) {
+        const kind = currentSpec.visual?.tipo;
+        if (kind === 'mapa' && state.catalogs[baseId]?.base?.uf_inteira) {
+          currentSpec.linhas = ['municipio']; currentSpec.colunas = [];
+          currentSpec.recorte.comparar = 'uf';
+        } else if (!['indicador', 'tabela'].includes(kind)) currentSpec.linhas = ['mes'];
+      }
+      const data = await api('studio_interpret', { base: baseId, texto: text, recorte, especificacao: currentSpec, ajustar: Boolean(refiningBlock) });
       state.pending = data.ok ? { ...data, pedido: text, refining: refiningBlock?.id || null } : null;
       renderInterpretation(data, refiningBlock);
     } catch (error) {
       renderInterpretation({ ok: false, error: error.message, reconhecido: [], nao_entendido: [] }, refiningBlock);
     } finally {
-      el.askButton.disabled = false; el.askButton.textContent = state.refining ? 'Ajustar' : 'Interpretar';
+      const activeBlock = state.refining ? state.panel.blocos.find((block) => block.id === state.refining) : null;
+      el.askButton.removeAttribute('aria-busy'); setAskButtonLabel(activeBlock && !isBlankVisual(activeBlock) ? 'Enviar ajuste' : 'Enviar pedido'); el.askButton.disabled = !el.askInput.value.trim();
     }
   }
   function renderInterpretation(data, refiningBlock) {
     el.interp.hidden = false;
+    const configuringVisual = isBlankVisual(refiningBlock);
     const chips = (data.reconhecido || []).map((item) => `<span class="rec-chip t-${escapeHtml(item.tipo)}"><q>${escapeHtml(item.trecho)}</q><b>${escapeHtml(item.texto)}</b></span>`).join('');
     const leftovers = (data.nao_entendido || []).length ? `<p class="leftover">Não usei: ${data.nao_entendido.map((w) => `<s>${escapeHtml(w)}</s>`).join(' ')}</p>` : '';
     if (!data.ok) {
       el.interp.className = 'interp is-error';
-      el.interp.innerHTML = `<div class="interp-main"><div class="interp-head"><strong>Não consegui montar este bloco</strong><button type="button" class="x" data-act="close-interp" aria-label="Fechar">×</button></div>
+      el.interp.innerHTML = `<div class="interp-main"><div class="interp-head"><strong>${configuringVisual ? 'Não consegui configurar este visual' : 'Não consegui montar este bloco'}</strong><button type="button" class="x" data-act="close-interp" aria-label="Fechar">×</button></div>
         <p class="interp-error">${escapeHtml(data.error || 'Pedido não reconhecido.')}</p>
         ${chips ? `<div class="rec-list">${chips}</div>` : ''}${leftovers}
         <p class="hint">O modo básico entende frases com termos da base: vacinas (tríplice viral, penta, influenza…), doses, idades (idosos, menores de 1 ano, 9 a 14 anos), sexo, meses e municípios. Experimente:</p>
@@ -434,28 +571,31 @@
     const card = (data.cartao || []).map((line) => `<div class="card-line"><span>${escapeHtml(line.rotulo)}</span><b>${escapeHtml(line.valor)}</b></div>`).join('');
     const assumptions = (data.suposicoes || []).map((s) => `<li>${escapeHtml(s)}</li>`).join('');
     el.interp.innerHTML = `<div class="interp-main">
-      <div class="interp-head"><strong>${refiningBlock ? 'Ajuste entendido' : 'Entendi assim'}</strong><span class="interp-title">${escapeHtml(data.titulo || '')}</span><button type="button" class="x" data-act="close-interp" aria-label="Fechar">×</button></div>
+      <div class="interp-head"><strong>${configuringVisual ? 'Visual configurado' : refiningBlock ? 'Ajuste entendido' : 'Entendi assim'}</strong><span class="interp-title">${escapeHtml(data.titulo || '')}</span><button type="button" class="x" data-act="close-interp" aria-label="Fechar">×</button></div>
       <div class="rec-list" aria-label="Termos reconhecidos">${chips}</div>${leftovers}
       <div class="interp-grid"><div class="card-lines">${card}</div>
         <div class="interp-side">${assumptions ? `<div class="assume"><strong>Suposições que fiz</strong><ul>${assumptions}</ul></div>` : ''}
           <details class="dsl-box"><summary>Ver na linguagem simplificada</summary><pre>${escapeHtml(data.dsl || '')}</pre></details></div></div>
-      <div class="interp-actions"><button type="button" class="s-btn primary" data-act="create">${refiningBlock ? 'Aplicar ao bloco' : 'Criar bloco'}</button><button type="button" class="s-btn ghost" data-act="adjust">Ajustar nos menus</button><button type="button" class="s-btn ghost" data-act="close-interp">Descartar</button></div>
+      <div class="interp-actions"><button type="button" class="s-btn primary" data-act="create">${configuringVisual ? 'Criar visual' : refiningBlock ? 'Aplicar ao bloco' : 'Criar bloco'}</button><button type="button" class="s-btn ghost" data-act="adjust">Ajustar nos menus</button><button type="button" class="s-btn ghost" data-act="close-interp">Descartar</button></div>
     </div>`;
   }
   function closeInterpretation() { el.interp.hidden = true; el.interp.innerHTML = ''; state.pending = null; }
   function setRefining(blockId) {
     state.refining = blockId;
     const block = state.panel.blocos.find((b) => b.id === blockId);
+    const configuringVisual = isBlankVisual(block);
     if (block) setSetup(true);
-    el.askForm.classList.toggle('refining', Boolean(block));
-    el.askButton.textContent = block ? 'Ajustar' : 'Interpretar';
-    el.askInput.placeholder = block ? 'Ex.: agora só mulheres · troca para faixa etária · em barras' : `Ex.: ${state.catalog?.sugestoes?.[0] || 'cobertura da tríplice viral por mês'}`;
+    el.askForm.classList.toggle('refining', Boolean(block) && !configuringVisual);
+    el.askForm.classList.toggle('configuring-visual', configuringVisual);
+    setAskButtonLabel(block && !configuringVisual ? 'Enviar ajuste' : 'Enviar pedido');
+    if (el.askButton.getAttribute('aria-busy') !== 'true') el.askButton.disabled = !el.askInput.value.trim();
+    el.askInput.placeholder = configuringVisual ? 'Ex.: leitos existentes por tipo de leito' : block ? 'Ex.: agora só mulheres · troca para faixa etária · em barras' : `Ex.: ${state.catalog?.sugestoes?.[0] || 'cobertura da tríplice viral por mês'}`;
     document.querySelectorAll('.block.is-refining').forEach((n) => n.classList.remove('is-refining'));
     let banner = el.askForm.querySelector('.refine-banner');
     if (block) {
       document.getElementById(`b-${block.id}`)?.classList.add('is-refining');
       if (!banner) { banner = document.createElement('div'); banner.className = 'refine-banner'; el.askForm.prepend(banner); }
-      banner.innerHTML = `Ajustando: <b>${escapeHtml(block.titulo)}</b> <button type="button" data-act="stop-refine" aria-label="Parar de ajustar">×</button>`;
+      banner.innerHTML = `${configuringVisual ? 'Configurando visual' : 'Ajustando'}: <b>${escapeHtml(configuringVisual ? visualLabel(block) : block.titulo)}</b> <button type="button" data-act="stop-refine" aria-label="Parar de ajustar">×</button>`;
       el.askInput.focus();
     } else if (banner) banner.remove();
   }
@@ -464,7 +604,12 @@
     const proprio = !sameRecorte(pending.especificacao.recorte, state.panel.recorte);
     if (pending.refining) {
       const block = state.panel.blocos.find((b) => b.id === pending.refining);
-      if (block) { Object.assign(block, { especificacao: pending.especificacao, titulo: pending.titulo, pedido: `${block.pedido ? block.pedido + ' → ' : ''}${pending.pedido}`, proprio, compararProprio: ownCompare(pending.especificacao), resultado: null }); enqueue(block); }
+      if (block) {
+        const wasEmpty = isBlankVisual(block);
+        Object.assign(block, { especificacao: pending.especificacao, titulo: pending.titulo, pedido: `${block.pedido && !wasEmpty ? block.pedido + ' → ' : ''}${pending.pedido}`, proprio, compararProprio: ownCompare(pending.especificacao), resultado: null, vazio_visual: false });
+        if (wasEmpty) { block.largura = defaultWidth(pending.especificacao); delete block.largura_px; delete block.altura; }
+        renderBlocks(); enqueue(block);
+      }
       setRefining(null);
     } else {
       const block = { id: uid(), especificacao: pending.especificacao, titulo: pending.titulo, pedido: pending.pedido, largura: defaultWidth(pending.especificacao), proprio, compararProprio: ownCompare(pending.especificacao), vista: 'grafico' };
@@ -475,27 +620,66 @@
         node.classList.add('is-new'); setTimeout(() => node.classList.remove('is-new'), 1800);
       });
     }
-    el.askInput.value = '';
+    el.askInput.value = ''; el.askButton.disabled = true;
     closeInterpretation(); saveDraft();
     setSetup(false);  // bloco criado: a caixa fecha e o painel volta a ter o espaço
   }
 
   // ---------------------------------------------------------------- filtros do painel (filtro cruzado)
-  function panelFiltersFor(block) { return state.panelFilters.filter((f) => f.origem !== block.id).map(({ campo, valores, rotulo }) => ({ campo, valores, rotulo })); }
+  function syncFilterFocus(preferred = state.filterFocusId) {
+    const origins = state.panelFilters.filter((filter) => !filter.fixo).map((filter) => filter.origem);
+    state.filterFocusId = preferred && origins.includes(preferred) ? preferred : origins.at(-1) || null;
+  }
+  function panelFiltersFor(block) {
+    const filters = state.panelFilters.filter((filter) => filter.origem !== block.id);
+    const fixed = filters.filter((filter) => filter.fixo).map(({ campo, valores, rotulo, base }) => ({ campo, valores, rotulo, base }));
+    const clicks = new Map();
+    for (const filter of filters.filter((item) => !item.fixo)) {
+      const key = `${filter.base || ''}:${filter.campo}`;
+      const current = clicks.get(key) || { campo: filter.campo, base: filter.base, valores: [], rotulos: [] };
+      filter.valores.forEach((value, index) => {
+        const code = String(value);
+        if (current.valores.includes(code)) return;
+        current.valores.push(code);
+        const label = filter.rotulos?.[index] || (filter.valores.length === 1 ? filter.rotulo : code);
+        if (label) current.rotulos.push(label);
+      });
+      clicks.set(key, current);
+    }
+    const selected = [...clicks.values()].map((filter) => ({
+      campo: filter.campo,
+      base: filter.base,
+      valores: filter.valores,
+      rotulo: filter.rotulos.length > 3 ? `${filter.rotulos.slice(0, 3).join(', ')} e mais ${filter.rotulos.length - 3}` : filter.rotulos.join(', ')
+    }));
+    return [...fixed, ...selected];
+  }
   function renderPanelFilters() {
     const chips = state.panelFilters.map((f, i) => {
       const fieldLabel = f.rotuloCampo || dimInfo(f.campo, f.base || state.base)?.rotulo || f.campo;
       return `<span class="pf-chip ${f.fixo ? 'fixed' : ''}" title="${f.fixo ? 'Filtro fixo: fica salvo com o painel' : 'Filtro por clique: Esc limpa'}"><i style="background:${colorFor(f.campo, f.valores[0], 0, f.base || state.base)}"></i>${f.fixo ? '<em>fixo</em>' : ''}${escapeHtml(fieldLabel)}: <b>${escapeHtml(f.rotulo)}</b><button type="button" data-pf-remove="${i}" aria-label="Remover filtro">×</button></span>`;
     }).join('');
+    el.panelFilterCount.textContent = state.panelFilters.length;
+    el.panelFilterCount.hidden = state.panelFilters.length === 0;
+    el.panelFilterToggle.classList.toggle('has-filters', state.panelFilters.length > 0);
+    el.panelFilterToggle.setAttribute('aria-label', state.panelFilters.length
+      ? `Filtros gerais do painel, ${state.panelFilters.length} ativo${state.panelFilters.length === 1 ? '' : 's'}`
+      : 'Filtros gerais do painel');
     el.panelFilters.classList.toggle('active', state.panelFilters.length > 0);
-    el.panelFilters.innerHTML = `${state.panelFilters.length ? '<strong>Filtros do painel</strong>' : ''}${chips}
-      <button type="button" class="pf-add" data-pf-add="1">+ Filtro fixo</button>
-      ${state.panelFilters.some((f) => !f.fixo) ? '<button type="button" class="pf-clear" data-pf-clear="1">Limpar cliques</button>' : ''}
-      ${state.panelFilters.length ? '' : '<span class="pf-hint">Dica: clique numa barra, fatia, ponto ou item da legenda para filtrar os outros blocos.</span>'}`;
+    el.panelFilters.innerHTML = `${state.panelFilters.length ? `<div class="pf-list">${chips}</div>` : ''}
+      <div class="pf-controls"><button type="button" class="pf-add" data-pf-add="1">+ Adicionar filtro fixo</button>
+      ${state.panelFilters.some((f) => !f.fixo) ? '<button type="button" class="pf-clear" data-pf-clear="1">Limpar filtros de clique</button>' : ''}</div>
+      ${state.panelFilters.length ? '' : '<span class="pf-hint">Filtros por clique em barras, fatias e legendas também aparecem aqui.</span>'}`;
+    if (el.previewFilters) el.previewFilters.innerHTML = state.panelFilters.length
+      ? `${chips}<button type="button" class="preview-clear-filters" data-pf-clear="1">Limpar filtros</button>`
+      : '<span class="preview-no-filters">Sem filtros ativos</span>';
   }
   function refreshAfterFilters(sourceId = null) {
     for (const other of state.panel.blocos) {
-      if (isText(other)) continue;
+      if (isText(other) || isFilter(other)) {
+        if (other.id === sourceId && isFilter(other)) { const filterNode = document.getElementById(`b-${other.id}`); if (filterNode) drawBlock(filterNode, other); }
+        continue;
+      }
       const node = document.getElementById(`b-${other.id}`);
       if (other.id === sourceId) { if (node && other.resultado) drawBlock(node, other); }
       else enqueue(other);
@@ -503,19 +687,23 @@
   }
   // Segmentador: escolhe um campo da base ativa e as categorias; vale para todos os blocos.
   let slicerEl = null;
-  function closeSlicer() { slicerEl?.remove(); slicerEl = null; }
-  function openSlicer(button) {
+  function closeSlicer() {
+    slicerEl?.remove(); slicerEl = null;
+    el.panelFilters.hidden = false;
+  }
+  function openSlicer() {
     closeSlicer();
     const catalog = state.catalog; if (!catalog) return;
     const dims = catalog.dimensoes.filter((d) => d.tipo !== 'intervalo' && (catalog.valores[d.id] || []).length);
     slicerEl = document.createElement('div');
-    slicerEl.className = 'block-menu slicer';
-    slicerEl.innerHTML = `<div class="menu-label">Filtro fixo · ${escapeHtml(catalog.base.nome_curto)}</div>
+    slicerEl.className = 'block-menu slicer global-filter-slicer';
+    slicerEl.innerHTML = `<div class="slicer-head"><div><strong>Adicionar filtro fixo</strong><span>${escapeHtml(catalog.base.nome_curto)} · aplicado aos gráficos</span></div></div>
       <select class="slicer-dim">${dims.map((d) => `<option value="${d.id}">${escapeHtml(d.rotulo)}</option>`).join('')}</select>
       <input type="search" class="slicer-search" placeholder="Buscar…">
       <div class="slicer-values"></div>
       <div class="slicer-actions"><button type="button" class="s-btn ghost" data-slicer="cancel">Cancelar</button><button type="button" class="s-btn primary" data-slicer="apply">Aplicar</button></div>`;
-    document.body.append(slicerEl);
+    el.panelFilters.hidden = true;
+    el.panelFilters.after(slicerEl);
     const fill = () => {
       const dim = slicerEl.querySelector('.slicer-dim').value;
       const current = state.panelFilters.find((f) => f.fixo && f.campo === dim)?.valores || [];
@@ -527,9 +715,6 @@
       slicerEl.querySelectorAll('.slicer-values .opt').forEach((opt) => { opt.hidden = q && !opt.dataset.text.includes(q); });
     });
     fill();
-    const rect = button.getBoundingClientRect();
-    slicerEl.style.left = `${Math.max(12, Math.min(window.innerWidth - 300, rect.left))}px`;
-    slicerEl.style.top = `${rect.bottom + window.scrollY + 6}px`;
   }
   function applySlicer() {
     const dim = slicerEl.querySelector('.slicer-dim').value;
@@ -537,19 +722,44 @@
     const labels = (state.catalog.valores[dim] || []).filter((v) => values.includes(v.id)).map((v) => v.rotulo);
     state.panelFilters = state.panelFilters.filter((f) => f.campo !== dim);
     if (values.length) state.panelFilters.unshift({ campo: dim, valores: values, rotulo: labels.length > 3 ? `${labels.slice(0, 3).join(', ')} e mais ${labels.length - 3}` : labels.join(', '), rotuloCampo: dimInfo(dim, state.base)?.rotulo, origem: 'painel', base: state.base, fixo: true });
-    closeSlicer(); renderPanelFilters(); refreshAfterFilters(); saveDraft();
+    syncFilterFocus(); closeSlicer(); renderPanelFilters(); refreshAfterFilters(); saveDraft();
   }
   function toggleCategoryFilter(block, dimension, code, label) {
     if (!dimension || code === '' || code === undefined) return;
     const dimLabel = dimInfo(dimension, block.especificacao.base)?.rotulo || dimension;
-    const existing = state.panelFilters.findIndex((f) => f.campo === dimension);
-    if (existing >= 0 && state.panelFilters[existing].valores[0] === code) state.panelFilters.splice(existing, 1);
-    else {
-      if (existing >= 0) state.panelFilters.splice(existing, 1);
-      state.panelFilters.push({ campo: dimension, valores: [code], rotulo: label, rotuloCampo: dimLabel, origem: block.id, base: block.especificacao.base });
+    // Filtros de gráficos diferentes podem coexistir. Valores da mesma dimensão
+    // são combinados como alternativas; filtros fixos seguem como restrições próprias.
+    const existing = state.panelFilters.findIndex((f) => !f.fixo && f.campo === dimension && f.origem === block.id);
+    const node = document.getElementById(`b-${block.id}`);
+    if (existing >= 0) {
+      const active = state.panelFilters[existing];
+      const value = String(code);
+      const index = active.valores.findIndex((item) => String(item) === value);
+      const labels = active.rotulos || (active.valores.length === 1 ? [active.rotulo] : active.valores.map(String));
+      if (index >= 0) {
+        active.valores.splice(index, 1); labels.splice(index, 1);
+        if (!active.valores.length) state.panelFilters.splice(existing, 1);
+        else {
+          active.rotulos = labels;
+          active.rotulo = labels.length > 3 ? `${labels.slice(0, 3).join(', ')} e mais ${labels.length - 3}` : labels.join(', ');
+        }
+      } else {
+        const dimensionValues = new Set(state.panelFilters.filter((filter) => !filter.fixo && filter.campo === dimension).flatMap((filter) => filter.valores.map(String)));
+        if (!dimensionValues.has(value) && dimensionValues.size >= MAX_PANEL_FILTER_VALUES) { toast(`Este campo já tem ${MAX_PANEL_FILTER_VALUES} categorias selecionadas no painel.`); return; }
+        active.valores.push(value); labels.push(label);
+        active.rotulos = labels;
+        active.rotulo = labels.length > 3 ? `${labels.slice(0, 3).join(', ')} e mais ${labels.length - 3}` : labels.join(', ');
+      }
+    } else {
+      const dimensionValues = new Set(state.panelFilters.filter((filter) => !filter.fixo && filter.campo === dimension).flatMap((filter) => filter.valores.map(String)));
+      if (!dimensionValues.has(String(code)) && dimensionValues.size >= MAX_PANEL_FILTER_VALUES) { toast(`Este campo já tem ${MAX_PANEL_FILTER_VALUES} categorias selecionadas no painel.`); return; }
+      if (state.panelFilters.length >= MAX_PANEL_FILTERS) { toast(`Você pode manter até ${MAX_PANEL_FILTERS} filtros no painel.`); return; }
+    state.panelFilters.push({ campo: dimension, valores: [String(code)], rotulos: [label], rotulo: label, rotuloCampo: dimLabel, origem: block.id, base: block.especificacao.base });
     }
+    syncFilterFocus(block.id);
     renderPanelFilters();
     refreshAfterFilters(block.id);
+    node?.focus({ preventScroll: true });
   }
 
   // ---------------------------------------------------------------- blocos
@@ -585,6 +795,7 @@
     updateProgress();
   }
   function addPage() {
+    if (state.preview) return;
     if (state.panel.paginas.length >= 12) { toast('Use até 12 páginas por painel.'); return; }
     const used = new Set(state.panel.paginas.map((p) => p.nome)); let n = state.panel.paginas.length + 1;
     while (used.has(`Página ${n}`)) n += 1;
@@ -593,6 +804,7 @@
     setTimeout(() => renamePage(page.id), 30);
   }
   function renamePage(id) {
+    if (state.preview) return;
     const page = state.panel.paginas.find((p) => p.id === id); const button = el.pageTabs.querySelector(`[data-page="${CSS.escape(id)}"]`);
     if (!page || !button) return;
     const input = document.createElement('input'); input.className = 'pt-input'; input.value = page.nome; input.maxLength = 40; input.setAttribute('aria-label', 'Nome da página');
@@ -603,21 +815,26 @@
     input.addEventListener('blur', () => finish(true));
   }
   function duplicatePage(id) {
+    if (state.preview) return;
     const page = state.panel.paginas.find((p) => p.id === id); if (!page) return;
     if (state.panel.paginas.length >= 12) { toast('Use até 12 páginas por painel.'); return; }
     const copy = { id: uid(), nome: `${page.nome} (cópia)`.slice(0, 40) };
     state.panel.paginas.splice(state.panel.paginas.indexOf(page) + 1, 0, copy);
     for (const block of state.panel.blocos.filter((b) => b.pagina === id)) {
-      state.panel.blocos.push(isText(block) ? { ...stripBlock(block), id: uid(), pagina: copy.id } : { ...stripBlock(block), id: uid(), pagina: copy.id, especificacao: JSON.parse(JSON.stringify(block.especificacao)), resultado: block.resultado });
+      const duplicate = isText(block) || isFilter(block) ? { ...stripBlock(block), id: uid(), pagina: copy.id } : { ...stripBlock(block), id: uid(), pagina: copy.id, especificacao: JSON.parse(JSON.stringify(block.especificacao)), resultado: block.resultado };
+      state.panel.blocos.push(duplicate);
+      if (isFilter(duplicate) && duplicate.selecionados.length) state.panelFilters.push(...filterBlockEntries([duplicate]));
     }
     switchPage(copy.id); saveDraft(); toast(`Página “${page.nome}” duplicada.`);
   }
   function movePage(id, step) {
+    if (state.preview) return;
     const list = state.panel.paginas; const i = list.findIndex((p) => p.id === id); const j = i + step;
     if (i < 0 || j < 0 || j >= list.length) return;
     [list[i], list[j]] = [list[j], list[i]]; renderPageTabs(); saveDraft();
   }
   function deletePage(id) {
+    if (state.preview) return;
     const list = state.panel.paginas; const page = list.find((p) => p.id === id); if (!page) return;
     if (list.length === 1) { toast('O painel precisa de pelo menos uma página.'); return; }
     const n = state.panel.blocos.filter((b) => b.pagina === id).length;
@@ -637,35 +854,167 @@
     panelMenuEl.style.left = `${Math.max(12, Math.min(window.innerWidth - 240, rect.left))}px`;
     panelMenuEl.style.top = `${rect.bottom + window.scrollY + 4}px`;
   }
+  // A prancheta tem medidas próprias; o enquadramento visual acompanha a largura,
+  // enquanto novas linhas crescem dentro da área rolável, sem encolher os gráficos.
+  let boardScale = 1;
+  let boardZoomMode = 'fit';
+  let manualBoardScale = 1;
+  const MIN_BOARD_SCALE = 0.25;
+  const MAX_BOARD_SCALE = 2.5;
+  const BOARD_ZOOM_STEP = 0.1;
+  let boardFrame = null;
+  function snap(value) { return Math.round(value / GRID_SIZE) * GRID_SIZE; }
+  function normalizedBoard(value = state.panel?.prancheta) {
+    const width = Number.isFinite(Number(value?.largura_px)) ? Number(value.largura_px) : DEFAULT_BOARD_WIDTH;
+    const height = Number.isFinite(Number(value?.altura_px)) ? Number(value.altura_px) : 0;
+    return {
+      largura_px: Math.max(MIN_BOARD_WIDTH, Math.min(MAX_BOARD_WIDTH, snap(width))),
+      altura_px: height <= 0 ? 0 : Math.max(MIN_BOARD_HEIGHT, Math.min(MAX_BOARD_HEIGHT, snap(height)))
+    };
+  }
+  function requiredBoardWidth() {
+    return Math.min(MAX_BOARD_WIDTH, Math.max(MIN_BOARD_WIDTH, ...state.panel.blocos.map((block) => (validCoord(block.x_px, MAX_BOARD_WIDTH) ? block.x_px : 0) + blockWidthPx(block))));
+  }
+  function requiredBoardHeight() {
+    return Math.min(MAX_BOARD_HEIGHT, Math.max(MIN_BOARD_HEIGHT, ...state.panel.blocos.filter((block) => validCoord(block.y_px, MAX_BOARD_HEIGHT)).map((block) => block.y_px + blockHeightPx(block) + GRID_SIZE * 4)));
+  }
+  function applyBoardSize(width, height, persist = true) {
+    const nextWidth = Math.max(requiredBoardWidth(), MIN_BOARD_WIDTH, Math.min(MAX_BOARD_WIDTH, snap(Number(width) || boardWidth())));
+    const nextHeight = Math.max(requiredBoardHeight(), MIN_BOARD_HEIGHT, Math.min(MAX_BOARD_HEIGHT, snap(Number(height) || MIN_BOARD_HEIGHT)));
+    state.panel.prancheta = { largura_px: nextWidth, altura_px: nextHeight };
+    renderBlocks();
+    if (persist) saveDraft();
+  }
+  function widthFromSpan(span) {
+    const width = boardWidth();
+    const col = (width - GRID_SIZE * 11) / 12;
+    return Math.max(MIN_WIDTH, Math.min(width, Math.floor((col * span + GRID_SIZE * (span - 1)) / GRID_SIZE) * GRID_SIZE));
+  }
+  function defaultBlockHeight(block) {
+    if (isText(block)) return 240;
+    if (isFilter(block)) return 250;
+    const kind = block.especificacao?.visual?.tipo;
+    if (kind === 'indicador') return 168;
+    if (kind === 'tabela' || block.vista === 'tabela') return 408;
+    if (kind === 'mapa') return 372;
+    if (kind === 'barras_horizontais') return 360;
+    if (kind === 'rosca') return 324;
+    return 312;
+  }
+  function blockWidthPx(block) {
+    if (validWidthPx(block.largura_px)) return Math.max(MIN_WIDTH, Math.min(boardWidth(), snap(block.largura_px)));
+    const span = isText(block) ? (validSpan(block.largura) ? block.largura : 12) : isFilter(block) ? (validSpan(block.largura) ? block.largura : 4) : normalizeWidth(block.largura, block.especificacao);
+    return widthFromSpan(span);
+  }
+  function blockHeightPx(block) { return validHeight(block.altura) || defaultBlockHeight(block); }
+  function layoutMissingBlocks(visible) {
+    const missing = visible.filter((block) => !validCoord(block.x_px, boardWidth()) || !validCoord(block.y_px, MAX_BOARD_HEIGHT));
+    if (!missing.length) return;
+    const positioned = visible.filter((block) => !missing.includes(block));
+    if (!positioned.length) {
+      let x = 0; let y = 0; let rowHeight = 0;
+      for (const block of visible) {
+        const width = blockWidthPx(block); const height = blockHeightPx(block);
+        if (x > 0 && x + width > boardWidth()) { x = 0; y += rowHeight + GRID_SIZE; rowHeight = 0; }
+        block.x_px = x; block.y_px = y; block.largura_px = width; block.altura = height;
+        x += width + GRID_SIZE; rowHeight = Math.max(rowHeight, height);
+      }
+      return;
+    }
+    let y = Math.max(...positioned.map((block) => block.y_px + blockHeightPx(block))) + GRID_SIZE;
+    for (const block of missing) { block.x_px = 0; block.y_px = snap(y); block.largura_px = blockWidthPx(block); block.altura = blockHeightPx(block); y = block.y_px + block.altura + GRID_SIZE; }
+  }
+  function fitBoard() {
+    cancelAnimationFrame(boardFrame);
+    boardFrame = requestAnimationFrame(() => {
+      const viewport = $('boardViewport');
+      const height = Math.min(MAX_BOARD_HEIGHT, Math.max(MIN_BOARD_HEIGHT, normalizedBoard().altura_px, ...Array.from(el.blocks.children, (node) => {
+        const block = state.panel.blocos.find((item) => item.id === node.dataset.id);
+        return block && validCoord(block.y_px, MAX_BOARD_HEIGHT) ? block.y_px + blockHeightPx(block) + GRID_SIZE * 4 : 0;
+      })));
+      const width = Math.min(MAX_BOARD_WIDTH, Math.max(boardWidth(), requiredBoardWidth()));
+      state.panel.prancheta = { ...normalizedBoard(), largura_px: width };
+      $('boardWidthInput').value = width;
+      $('boardHeightInput').value = height;
+      if (viewport.clientWidth) {
+        const fitScale = Math.min(Math.max(0.1, (viewport.clientWidth - 2) / Math.max(width, 1)), 1);
+        boardScale = boardZoomMode === 'fit' ? fitScale : manualBoardScale;
+      }
+      $('boardZoomLevel').textContent = `${Math.round(boardScale * 100)}%`;
+      $('boardZoomOut').disabled = boardScale <= MIN_BOARD_SCALE;
+      $('boardZoomIn').disabled = boardScale >= MAX_BOARD_SCALE;
+      $('boardZoomFit').setAttribute('aria-pressed', String(boardZoomMode === 'fit'));
+      if (!viewport.clientWidth || !el.blocks.children.length) return;
+      const surface = $('boardSurface');
+      const frame = $('boardSurfaceFrame');
+      frame.style.width = `${width * boardScale}px`;
+      frame.style.height = `${height * boardScale}px`;
+      surface.style.width = `${width}px`;
+      surface.style.height = `${height}px`;
+      surface.style.transform = `scale(${boardScale})`;
+      el.blocks.style.width = `${width}px`;
+      el.blocks.style.height = `${height}px`;
+      $('boardResizeGrip').style.left = `${width - 36}px`;
+      $('boardResizeGrip').style.top = `${height - 36}px`;
+      const ruler = $('boardRulerX');
+      ruler.innerHTML = Array.from({ length: 5 }, (_, index) => `<span>${Math.round(width * index / 4).toLocaleString('pt-BR')} px</span>`).join('');
+      ruler.style.width = `${width * boardScale}px`;
+      ruler.style.left = `${26 - viewport.scrollLeft}px`;
+      ruler.style.right = 'auto';
+    });
+  }
+  function setBoardZoom(delta) {
+    const base = boardZoomMode === 'fit' ? boardScale : manualBoardScale;
+    manualBoardScale = Math.max(MIN_BOARD_SCALE, Math.min(MAX_BOARD_SCALE, Math.round((base + delta) * 100) / 100));
+    boardZoomMode = 'manual';
+    fitBoard();
+  }
+  function fitBoardToViewport() {
+    boardZoomMode = 'fit';
+    fitBoard();
+  }
+  const boardObserver = new ResizeObserver(fitBoard);
+  boardObserver.observe($('boardViewport'));
+  boardObserver.observe(el.blocks);
+  $('boardViewport').addEventListener('scroll', fitBoard, { passive: true });
   function renderBlocks() {
     ensurePages();
     const visible = state.panel.blocos.filter(onPage);
     el.canvasEmpty.hidden = visible.length > 0;
+    $('canvasBoard').hidden = visible.length === 0;
     el.canvasEmpty.classList.toggle('page-empty', state.panel.blocos.length > 0);
     const emptyTitle = document.getElementById('emptyTitle');
     if (emptyTitle) emptyTitle.textContent = state.panel.blocos.length ? `“${state.panel.paginas.find((p) => p.id === state.page)?.nome || 'Página'}” ainda está vazia` : 'Painel vazio';
+    layoutMissingBlocks(visible);
     const existing = new Map(Array.from(el.blocks.children).map((node) => [node.dataset.id, node]));
     const order = [];
     for (const block of visible) {
-      block.largura = isText(block) ? (validSpan(block.largura) ? block.largura : 12) : normalizeWidth(block.largura, block.especificacao);
+      block.largura = isText(block) ? (validSpan(block.largura) ? block.largura : 12) : isFilter(block) ? (validSpan(block.largura) ? block.largura : 4) : normalizeWidth(block.largura, block.especificacao);
       block.altura = validHeight(block.altura);
+      block.largura_px = blockWidthPx(block);
+      block.altura = blockHeightPx(block);
+      block.x_px = snap(Math.max(0, Math.min(boardWidth() - block.largura_px, block.x_px)));
+      block.y_px = snap(Math.max(0, Math.min(MAX_BOARD_HEIGHT - block.altura, block.y_px)));
       let node = existing.get(block.id);
       if (!node) {
         node = document.createElement('article');
         node.className = 'block'; node.id = `b-${block.id}`; node.dataset.id = block.id;
+        node.tabIndex = -1;
       }
       existing.delete(block.id);
-      node.style.setProperty('--span', block.largura);
-      node.dataset.span = block.largura;
-      if (block.altura) { node.style.setProperty('--bh', `${block.altura}px`); node.dataset.h = '1'; } else { node.style.removeProperty('--bh'); delete node.dataset.h; }
-      node.classList.toggle('kpi', !isText(block) && block.especificacao.visual.tipo === 'indicador' && block.vista !== 'tabela');
+      node.style.left = `${block.x_px}px`; node.style.top = `${block.y_px}px`;
+      node.style.width = `${block.largura_px}px`; node.style.height = `${block.altura}px`;
+      node.dataset.width = block.largura_px; node.dataset.height = block.altura;
+      node.dataset.h = '1';
+      node.classList.toggle('kpi', !isText(block) && !isFilter(block) && block.especificacao.visual.tipo === 'indicador' && block.vista !== 'tabela');
       node.classList.toggle('text-block', isText(block));
+      node.classList.toggle('visual-empty', isBlankVisual(block));
       drawBlock(node, block);
       order.push(node);
     }
     existing.forEach((node) => node.remove());
     order.forEach((node) => el.blocks.append(node));
-    updatePanelMeta(); updateProgress(); renderPageTabs();
+    updatePanelMeta(); updateProgress(); renderPageTabs(); fitBoard();
   }
   // Onde o bloco olha: município do painel, comparação ou município filtrado.
   function placeLabel(spec) {
@@ -680,7 +1029,7 @@
     return recorte.incluir_principal === false ? `${shown} (sem ${main})` : `${main} + ${shown}`;
   }
   function baseTag(baseId) {
-    const used = new Set(state.panel.blocos.filter((b) => !isText(b)).map((b) => b.especificacao.base));
+    const used = new Set(state.panel.blocos.filter((b) => !isText(b)).map((b) => isFilter(b) ? b.base : b.especificacao?.base).filter(Boolean));
     if (used.size < 2) return '';
     const base = state.bases.find((b) => b.id === baseId);
     return base ? `<em class="base-tag" style="--c:${escapeHtml(base.cor || BASE_COLOR)}">${escapeHtml(base.nome_curto)}</em>` : '';
@@ -698,20 +1047,119 @@
     }
     return html + (list ? '</ul>' : '');
   }
+  function sanitizeRichHtml(raw) {
+    const doc = new DOMParser().parseFromString(String(raw || ''), 'text/html');
+    const allowed = new Set(['p', 'div', 'h2', 'h3', 'h4', 'b', 'strong', 'i', 'em', 'u', 'br', 'ul', 'ol', 'li', 'span']);
+    const clean = (node) => {
+      if (node.nodeType === Node.TEXT_NODE) return escapeHtml(node.nodeValue);
+      if (node.nodeType !== Node.ELEMENT_NODE) return '';
+      const tag = node.tagName.toLowerCase();
+      if (['script', 'style', 'iframe', 'object', 'svg', 'math'].includes(tag)) return '';
+      const children = [...node.childNodes].map(clean).join('');
+      if (!allowed.has(tag)) return children;
+      const styles = [];
+      const color = node.style?.color?.trim();
+      if (color && (/^#[0-9a-f]{3,8}$/i.test(color) || /^rgba?\([\d.,%\s]+\)$/i.test(color))) styles.push(`color:${color}`);
+      const size = Number.parseFloat(node.style?.fontSize || '');
+      if (Number.isFinite(size) && size >= 10 && size <= 48) styles.push(`font-size:${size}px`);
+      const align = node.style?.textAlign?.trim().toLowerCase();
+      if (['left', 'center', 'right', 'justify'].includes(align)) styles.push(`text-align:${align}`);
+      const attr = styles.length ? ` style="${escapeHtml(styles.join(';'))}"` : '';
+      return tag === 'br' ? '<br>' : `<${tag}${attr}>${children}</${tag}>`;
+    };
+    return [...doc.body.childNodes].map(clean).join('');
+  }
+  function alignIcon(align) {
+    const paths = {
+      left: '<path d="M4 6h16M4 10h11M4 14h16M4 18h11"/>',
+      center: '<path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>',
+      right: '<path d="M4 6h16M9 10h11M4 14h16M9 18h11"/>',
+      justify: '<path d="M4 6h16M4 10h16M4 14h16M4 18h16"/>'
+    };
+    return `<svg viewBox="0 0 24 24" aria-hidden="true">${paths[align]}</svg>`;
+  }
   function drawText(node, block) {
     const editing = block.editando;
+    const rich = sanitizeRichHtml(block.texto_html || '') || textHtml(block.texto);
     node.innerHTML = `<header class="block-head">
         <button type="button" class="grip" draggable="true" title="Arrastar para reorganizar" aria-label="Arrastar bloco">⠿</button>
         <div class="block-title">${editing ? '' : `<h3 class="section-title">${escapeHtml(block.titulo || '')}</h3>`}</div>
+        <button type="button" class="appearance-btn" data-act="appearance" title="Aparência do bloco" aria-label="Configurar aparência"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.4 6.1 3.5 3.5M4 20l4.3-1 10.6-10.6a2.5 2.5 0 0 0-3.5-3.5L4.8 15.5 4 20Z"/><path d="M3.5 20.5h17"/></svg></button>
         <button type="button" class="more" data-act="menu" title="Opções do bloco" aria-haspopup="menu">⋯</button></header>
       <div class="text-body">${editing
         ? `<input class="text-title" type="text" maxlength="140" value="${escapeHtml(block.titulo || '')}" placeholder="Título da seção (opcional)">
-           <textarea class="text-input" rows="5" maxlength="4000" placeholder="Escreva uma observação ou o contexto do painel. Use # para subtítulo, - para lista e **negrito**.">${escapeHtml(block.texto || '')}</textarea>
+           <div class="rich-tools" role="toolbar" aria-label="Formatação do texto">
+             <div class="rich-tool-group"><button class="rich-tool-kind" type="button" data-rich-action="block-h2" title="Transformar seleção em título" aria-label="Título">Título</button><button class="rich-tool-kind" type="button" data-rich-action="paragraph" title="Transformar seleção em descrição" aria-label="Descrição">Descrição</button></div>
+             <div class="rich-tool-group"><button type="button" data-rich-action="size-down" title="Diminuir fonte" aria-label="Diminuir fonte">A−</button><button type="button" data-rich-action="size-up" title="Aumentar fonte" aria-label="Aumentar fonte">A+</button><button type="button" data-rich-action="bold" title="Negrito" aria-label="Negrito"><b>B</b></button><button type="button" data-rich-action="italic" title="Itálico" aria-label="Itálico"><i>I</i></button></div>
+             <div class="rich-tool-group rich-align-group">${['left','center','justify','right'].map((a) => `<button type="button" data-rich-action="align-${a}" title="${({left:'Alinhar à esquerda',center:'Centralizar',justify:'Justificar',right:'Alinhar à direita'})[a]}" aria-label="${({left:'Alinhar à esquerda',center:'Centralizar',justify:'Justificar',right:'Alinhar à direita'})[a]}">${alignIcon(a)}</button>`).join('')}</div>
+             <label class="rich-color" title="Cor do texto" aria-label="Cor do texto"><span>Cor</span><input type="color" data-rich-color value="#245f9e"></label>
+             <button type="button" data-rich-action="line-break" title="Inserir quebra de linha" aria-label="Inserir quebra de linha">↵</button>
+           </div>
+           <div class="text-rich-editor" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Escreva aqui. Selecione um trecho para formatar como título, descrição, negrito, itálico ou cor.">${rich}</div>
            <div class="text-actions"><button type="button" class="s-btn ghost" data-act="text-cancel">Cancelar</button><button type="button" class="s-btn primary" data-act="text-save">Salvar texto</button></div>`
-        : (textHtml(block.texto) || '<p class="muted">Bloco de texto vazio. Use ⋯ → Editar texto.</p>')}</div>`;
+        : (rich || '<p class="muted">Bloco de texto vazio. Use ⋯ → Editar texto.</p>')}</div>`;
     node.insertAdjacentHTML('beforeend', RESIZE_HANDLE);
-    if (editing) node.querySelector('.text-input').focus();
+    if (editing) node.querySelector('.text-rich-editor').focus();
   }
+  let savedRichRange = null;
+  function rememberRichRange(editor) {
+    const selection = window.getSelection();
+    if (selection?.rangeCount && editor.contains(selection.getRangeAt(0).commonAncestorContainer)) savedRichRange = selection.getRangeAt(0).cloneRange();
+  }
+  document.addEventListener('selectionchange', () => {
+    const selection = window.getSelection(); const anchor = selection?.anchorNode;
+    const editor = anchor && (anchor.nodeType === Node.ELEMENT_NODE ? anchor : anchor.parentElement)?.closest('.text-rich-editor');
+    if (editor) rememberRichRange(editor);
+  });
+  function restoreRichRange(editor) {
+    editor.focus();
+    if (!savedRichRange || !editor.contains(savedRichRange.commonAncestorContainer)) return null;
+    const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(savedRichRange);
+    return selection.getRangeAt(0);
+  }
+  function formatRichSelection(editor, style, value) {
+    const range = restoreRichRange(editor);
+    if (!range || range.collapsed) { toast('Selecione um trecho do texto para aplicar esta formatação.'); return; }
+    const span = document.createElement('span'); span.style[style] = value;
+    span.appendChild(range.extractContents()); range.insertNode(span);
+    const selection = window.getSelection(); const next = document.createRange(); next.selectNodeContents(span); selection.removeAllRanges(); selection.addRange(next);
+    savedRichRange = next.cloneRange();
+  }
+  function applyRichAction(target) {
+    const node = target.closest('.block'); const editor = node?.querySelector('.text-rich-editor');
+    if (!node || !editor) return;
+    const action = target.dataset.richAction;
+    if (action === 'size-up' || action === 'size-down') {
+      const range = restoreRichRange(editor);
+      if (!range || range.collapsed) { toast('Selecione um trecho para alterar o tamanho da fonte.'); return; }
+      const parent = range.startContainer.nodeType === Node.TEXT_NODE ? range.startContainer.parentElement : range.startContainer;
+      const current = Number.parseFloat(getComputedStyle(parent).fontSize) || 14;
+      formatRichSelection(editor, 'fontSize', `${Math.max(10, Math.min(48, current + (action === 'size-up' ? 2 : -2)))}px`);
+      return;
+    }
+    if (action === 'block-h2' || action === 'paragraph') {
+      restoreRichRange(editor); document.execCommand('formatBlock', false, action === 'block-h2' ? 'h2' : 'p'); rememberRichRange(editor); return;
+    }
+    if (action === 'bold' || action === 'italic') {
+      restoreRichRange(editor); document.execCommand(action === 'bold' ? 'bold' : 'italic'); rememberRichRange(editor); return;
+    }
+    if (action?.startsWith('align-')) {
+      restoreRichRange(editor); document.execCommand(({ left: 'justifyLeft', center: 'justifyCenter', right: 'justifyRight', justify: 'justifyFull' })[action.slice(6)]); rememberRichRange(editor); return;
+    }
+    if (action === 'line-break') { restoreRichRange(editor); document.execCommand('insertHTML', false, '<br><br>'); rememberRichRange(editor); }
+  }
+  el.blocks.addEventListener('mousedown', (event) => {
+    const button = event.target.closest('.rich-tools button');
+    if (button) event.preventDefault();
+  });
+  el.blocks.addEventListener('pointerdown', (event) => {
+    const color = event.target.closest('[data-rich-color]');
+    if (color) rememberRichRange(color.closest('.block').querySelector('.text-rich-editor'));
+  });
+  el.blocks.addEventListener('input', (event) => {
+    const color = event.target.closest('[data-rich-color]');
+    if (color) formatRichSelection(color.closest('.block').querySelector('.text-rich-editor'), 'color', color.value);
+  });
   // Esqueleto no formato do visual pedido: o usuário já vê onde o resultado vai aparecer.
   function skeletonHtml(kind) {
     const sh = (style = '') => `<i class="sk-shape" style="${style}"></i>`;
@@ -747,7 +1195,7 @@
   // Barra do painel: quantos blocos faltam e a etapa mais demorada no momento.
   function updateProgress() {
     if (!el.progress) return;
-    const blocks = state.panel.blocos.filter((b) => !isText(b) && onPage(b));
+    const blocks = state.panel.blocos.filter((b) => !isText(b) && !isFilter(b) && !isBlankVisual(b) && onPage(b));
     const pending = blocks.filter((b) => !b.resultado && !b.erro);
     if (!pending.length) { el.progress.hidden = true; return; }
     const done = blocks.length - pending.length;
@@ -764,33 +1212,125 @@
   function accentOf(baseId) {
     return state.bases.find((b) => b.id === baseId)?.cor || state.catalogs[baseId]?.base?.cor || BASE_COLOR;
   }
-  function drawBlock(node, block) {
-    if (isText(block)) { drawText(node, block); return; }
-    node.style.setProperty('--accent', accentOf(block.especificacao.base));
-    const spec = block.especificacao;
-    const recorte = spec.recorte;
-    const status = block.erro ? 'error' : block.resultado ? 'ok' : 'loading';
-    const panelInfo = block.resultado?.filtros_painel;
-    const filterBadge = panelInfo?.aplicados?.length ? `<em class="pf-badge" title="Filtrado pelo painel">filtrado: ${escapeHtml(panelInfo.aplicados.map((f) => f.rotulo).join(', '))}</em>`
-      : panelInfo?.ignorados?.length ? `<em class="pf-badge off" title="${escapeHtml(panelInfo.ignorados.map((f) => f.motivo).join(' '))}">filtro do painel não se aplica</em>` : '';
+  const FILTER_DIMENSION_ORDER = ['estabelecimento', 'municipio', 'gestor_producao', 'gestor', 'gestao', 'natureza', 'natureza_grupo', 'natureza_juridica', 'tipo_unidade', 'sexo', 'faixa_etaria', 'idade'];
+  function recommendedFilterDimensions(catalog) {
+    const available = (catalog?.dimensoes || []).filter((d) => d.tipo !== 'intervalo' && (catalog.valores[d.id] || []).length);
+    const priority = new Map(FILTER_DIMENSION_ORDER.map((id, index) => [id, index]));
+    return available.sort((a, b) => (priority.get(a.id) ?? 100) - (priority.get(b.id) ?? 100) || a.rotulo.localeCompare(b.rotulo, 'pt-BR'));
+  }
+  function filterBlockValues(block) {
+    return state.catalogs[block.base]?.valores?.[block.campo] || [];
+  }
+  function filterBlockSelection(block) {
+    const active = state.panelFilters.find((filter) => !filter.fixo && filter.origem === block.id && filter.campo === block.campo);
+    return active?.valores?.map(String) || (block.selecionados || []).map(String);
+  }
+  function setFilterBlockSelection(block, values) {
+    const available = new Set(filterBlockValues(block).map((item) => String(item.id)));
+    const selected = [...new Set((values || []).map(String).filter((value) => available.has(value)))];
+    if (selected.length > MAX_PANEL_FILTER_VALUES) { toast(`Selecione até ${MAX_PANEL_FILTER_VALUES} opções neste filtro.`); return; }
+    const activeGroups = state.panelFilters.filter((filter) => filter.origem !== block.id).length;
+    if (selected.length && activeGroups >= MAX_PANEL_FILTERS) { toast(`Você pode manter até ${MAX_PANEL_FILTERS} filtros ativos no painel.`); return; }
+    block.selecionados = selected;
+    state.panelFilters = state.panelFilters.filter((filter) => filter.origem !== block.id);
+    if (selected.length) {
+      const catalog = state.catalogs[block.base];
+      const labels = (catalog?.valores?.[block.campo] || []).filter((item) => selected.includes(String(item.id))).map((item) => item.rotulo);
+      const rotuloCampo = catalog?.dimensoes?.find((dimension) => dimension.id === block.campo)?.rotulo || block.campo;
+      state.panelFilters.push({ campo: block.campo, valores: selected, rotulos: labels, rotulo: labels.length > 3 ? `${labels.slice(0, 3).join(', ')} e mais ${labels.length - 3}` : labels.join(', '), rotuloCampo, origem: block.id, base: block.base });
+    }
+    syncFilterFocus(block.id);
+    renderPanelFilters(); refreshAfterFilters(block.id); saveDraft();
+  }
+  function filterBlockEntries(blocks = state.panel.blocos) {
+    return blocks.filter(isFilter).filter((block) => block.selecionados?.length).map((block) => {
+      const catalog = state.catalogs[block.base];
+      const selected = block.selecionados.map(String);
+      const labels = (catalog?.valores?.[block.campo] || []).filter((item) => selected.includes(String(item.id))).map((item) => item.rotulo);
+      const rotuloCampo = catalog?.dimensoes?.find((item) => item.id === block.campo)?.rotulo || block.campo;
+      return { campo: block.campo, valores: selected, rotulos: labels, rotulo: labels.length ? (labels.length > 3 ? `${labels.slice(0, 3).join(', ')} e mais ${labels.length - 3}` : labels.join(', ')) : selected.join(', '), rotuloCampo, origem: block.id, base: block.base };
+    });
+  }
+  function drawFilterBlock(node, block) {
+    const catalog = state.catalogs[block.base];
+    if (!catalog) {
+      node.innerHTML = `<header class="block-head"><div class="block-title"><h3>${escapeHtml(block.titulo || 'Filtro')}</h3><small>Carregando opções da base…</small></div><button type="button" class="appearance-btn" data-act="appearance" title="Configurar visual" aria-label="Configurar aparência do filtro">✎</button><button type="button" class="more" data-act="menu" title="Opções do bloco">⋯</button></header><div class="block-body filter-block-body"><span class="filter-loading">Preparando filtro…</span></div>`;
+      ensureCatalog(block.base).then(() => { const current = document.getElementById(`b-${block.id}`); if (current) drawBlock(current, block); });
+      return;
+    }
+    const dimension = catalog.dimensoes.find((item) => item.id === block.campo);
+    if (!dimension) {
+      node.innerHTML = `<header class="block-head"><div class="block-title"><h3>${escapeHtml(block.titulo || 'Filtro')}</h3><small>Escolha uma dimensão para este filtro.</small></div><button type="button" class="appearance-btn" data-act="appearance" title="Configurar visual" aria-label="Configurar aparência do filtro">✎</button><button type="button" class="more" data-act="menu" title="Opções do bloco">⋯</button></header><div class="block-body filter-block-body"><button type="button" class="filter-config-empty" data-act="filter-config">Configurar filtro</button></div>`;
+      return;
+    }
+    const values = catalog.valores[block.campo] || [];
+    const selected = filterBlockSelection(block);
+    const options = values.map((item) => {
+      const code = escapeHtml(item.id); const label = escapeHtml(item.rotulo); const checked = selected.includes(String(item.id));
+      const searchText = escapeHtml(String(item.rotulo).toLocaleLowerCase('pt-BR'));
+      if (block.controle === 'buttons') return `<button type="button" class="filter-choice ${checked ? 'selected' : ''}" data-filter-text="${searchText}" data-filter-choice="${code}" aria-pressed="${checked}">${label}</button>`;
+      return `<label class="filter-option" data-filter-text="${searchText}"><input data-filter-value type="${block.controle === 'radio' ? 'radio' : 'checkbox'}" name="filter-${escapeHtml(block.id)}" value="${code}" ${checked ? 'checked' : ''}><span>${label}</span></label>`;
+    }).join('');
+    const control = block.controle === 'select'
+      ? `<select class="filter-select" data-filter-select><option value="">Todos</option>${values.map((item) => `<option value="${escapeHtml(item.id)}" ${selected.includes(String(item.id)) ? 'selected' : ''}>${escapeHtml(item.rotulo)}</option>`).join('')}</select>`
+      : `<div class="filter-control-wrap">${values.length > 8 ? '<input type="search" class="filter-search" placeholder="Buscar opção…" aria-label="Buscar opções do filtro">' : ''}<div class="filter-options ${block.controle === 'buttons' ? 'as-buttons' : ''} ${['checkbox','radio'].includes(block.controle) ? 'scroll-options' : ''}">${options || '<span class="filter-empty">Sem opções para esta dimensão no recorte.</span>'}</div></div>`;
+    const sourceFilters = state.panelFilters.filter((filter) => !filter.fixo && filter.origem === block.id);
+    node.classList.toggle('is-filter-source', sourceFilters.length > 0);
+    node.classList.toggle('is-filter-focus', sourceFilters.length > 0 && state.filterFocusId === block.id);
     node.innerHTML = `<header class="block-head">
         <button type="button" class="grip" draggable="true" title="Arrastar para reorganizar" aria-label="Arrastar bloco">⠿</button>
-        <div class="block-title"><h3 title="${escapeHtml(block.pedido || block.titulo || '')}">${block.titulo ? escapeHtml(block.titulo) : '<i class="sk-shape sk-title" aria-label="Calculando"></i>'}</h3>
-          <small>${block.drill?.length ? `<button type="button" class="drill-up" data-act="drill-up" title="Voltar ao nível anterior">◂ voltar</button><em class="drill-tag">detalhe: ${escapeHtml(block.drill.map((d) => d.rotulo).join(' › '))}</em>` : ''}${baseTag(spec.base)}${escapeHtml(placeLabel(spec))} · ${escapeHtml(periodText(recorte))}${block.proprio ? ' <em class="own">recorte próprio</em>' : ''}${filterBadge}</small></div>
+        <div class="block-title"><h3 title="${escapeHtml(dimension.rotulo)}">${escapeHtml(block.titulo || dimension.rotulo)}</h3><small>${baseTag(block.base)}<span class="block-context">${escapeHtml(dimension.rotulo)}</span></small></div>
+        <button type="button" class="appearance-btn" data-act="appearance" title="Configurar visual" aria-label="Configurar aparência do filtro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.4 6.1 3.5 3.5M4 20l4.3-1 10.6-10.6a2.5 2.5 0 0 0-3.5-3.5L4.8 15.5 4 20Z"/><path d="M3.5 20.5h17"/></svg></button>
         <button type="button" class="more" data-act="menu" title="Opções do bloco" aria-haspopup="menu">⋯</button></header>
+      ${sourceFilters.length ? `<div class="block-filter-origin"><span>Filtro aplicado aos gráficos</span><button type="button" data-pf-source-clear="${escapeHtml(block.id)}" title="Limpar este filtro" aria-label="Limpar este filtro"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 3.5h15l-5.7 6.4v4.3l-3.6 2V9.9z"/><path d="m12.4 12.2 4.5 4.5m0-4.5-4.5 4.5"/></svg></button></div>` : ''}
+      <div class="block-body filter-block-body">${control}</div>`;
+    node.insertAdjacentHTML('beforeend', RESIZE_HANDLE);
+  }
+  function drawBlock(node, block) {
+    applyBlockAppearance(node, block);
+    if (isText(block)) { drawText(node, block); applyPartAppearance(node, block); return; }
+    if (isFilter(block)) { node.classList.add('filter-block'); drawFilterBlock(node, block); applyPartAppearance(node, block); return; }
+    node.classList.remove('filter-block');
+    node.style.setProperty('--accent', accentOf(block.especificacao.base));
+    const sourceFilters = state.panelFilters.filter((filter) => !filter.fixo && filter.origem === block.id);
+    node.classList.toggle('is-filter-source', sourceFilters.length > 0);
+    node.classList.toggle('is-filter-focus', sourceFilters.length > 0 && state.filterFocusId === block.id);
+    const spec = block.especificacao;
+    const recorte = spec.recorte;
+    const emptyVisual = isBlankVisual(block);
+    const status = emptyVisual ? 'empty' : block.erro ? 'error' : block.resultado ? 'ok' : 'loading';
+    const title = emptyVisual ? `Novo visual · ${visualLabel(block)}` : block.titulo;
+    const appearanceActionLabel = spec.visual.tipo === 'rosca' ? 'Editar categorias e aparência da rosca' : 'Configurar aparência do visual';
+    const panelInfo = block.resultado?.filtros_painel;
+    const filterBadge = panelInfo?.aplicados?.length ? `<em class="pf-badge" title="Filtros aplicados: ${escapeHtml(panelInfo.aplicados.map((f) => f.rotulo).join(', '))}">${panelInfo.aplicados.length} filtro${panelInfo.aplicados.length === 1 ? '' : 's'}</em>`
+      : panelInfo?.ignorados?.length ? `<em class="pf-badge off" title="${escapeHtml(panelInfo.ignorados.map((f) => f.motivo).join(' '))}">filtro incompatível</em>` : '';
+    node.innerHTML = `<header class="block-head">
+        <button type="button" class="grip" draggable="true" title="Arrastar para reorganizar" aria-label="Arrastar bloco">⠿</button>
+        <div class="block-title"><h3 title="${escapeHtml(title || block.pedido || '')}">${title ? escapeHtml(title) : '<i class="sk-shape sk-title" aria-label="Calculando"></i>'}</h3>
+          <small>${block.drill?.length ? `<button type="button" class="drill-up" data-act="drill-up" title="Voltar ao nível anterior">◂ voltar</button><em class="drill-tag">detalhe: ${escapeHtml(block.drill.map((d) => d.rotulo).join(' › '))}</em>` : ''}${baseTag(spec.base)}<span class="block-context" title="${escapeHtml(placeLabel(spec))} · ${escapeHtml(periodText(recorte))}">${escapeHtml(placeLabel(spec))} · ${escapeHtml(periodText(recorte))}</span>${block.proprio ? ' <em class="own">recorte próprio</em>' : ''}${filterBadge}</small></div>
+        <button type="button" class="appearance-btn" data-act="appearance" title="${escapeHtml(appearanceActionLabel)}" aria-label="${escapeHtml(appearanceActionLabel)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.4 6.1 3.5 3.5M4 20l4.3-1 10.6-10.6a2.5 2.5 0 0 0-3.5-3.5L4.8 15.5 4 20Z"/><path d="M3.5 20.5h17"/></svg></button>
+        <button type="button" class="more" data-act="menu" title="Opções do bloco" aria-haspopup="menu">⋯</button></header>
+      ${sourceFilters.length ? `<div class="block-filter-origin"><span>Filtrando outros gráficos</span><button type="button" data-pf-source-clear="${escapeHtml(block.id)}" title="Remover ${sourceFilters.length === 1 ? 'filtro' : 'filtros'} deste gráfico" aria-label="Remover ${sourceFilters.length === 1 ? 'filtro' : 'filtros'} originados neste gráfico"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 3.5h15l-5.7 6.4v4.3l-3.6 2V9.9z"/><path d="m12.4 12.2 4.5 4.5m0-4.5-4.5 4.5"/></svg>${sourceFilters.length > 1 ? `<b>${sourceFilters.length}</b>` : ''}</button></div>` : ''}
       <div class="block-body" data-status="${status}"></div>
       ${block.resultado?.notas?.length ? `<details class="block-notes"><summary>Notas e fonte (${block.resultado.notas.length})</summary><ul>${block.resultado.notas.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul></details>` : ''}`;
+    const appearance = appearanceOf(block);
+    const hasOtherHeaderInfo = (appearance.showBase && node.querySelector('.base-tag'))
+      || (appearance.showFilters && node.querySelector('.pf-badge')) || block.proprio || block.drill?.length;
+    node.classList.toggle('hide-context-row', isKpiVisual(block) && !appearance.showContext && !hasOtherHeaderInfo);
     node.insertAdjacentHTML('beforeend', RESIZE_HANDLE);
     const body = node.querySelector('.block-body');
-    if (status === 'loading') {
+    if (status === 'empty') {
+      body.innerHTML = `<div class="visual-empty-state"><span class="visual-empty-icon">${visualPickerIconHtml(spec.visual.tipo)}</span><div><strong>${escapeHtml(visualLabel(block))} pronto para configurar</strong><p>Escreva o que deseja analisar no campo acima.</p></div><button type="button" class="s-btn ghost" data-act="define-visual">Escrever pedido</button></div>`;
+    } else if (status === 'loading') {
       body.innerHTML = skeletonHtml(block.vista === 'tabela' ? 'tabela' : spec.visual.tipo);
       if (block.etapa) showStage(block, block.etapa);
     }
     else if (status === 'error') body.innerHTML = `<div class="block-error"><strong>Não foi possível calcular</strong><p>${escapeHtml(block.erro)}</p><button type="button" class="s-btn ghost" data-act="retry">Tentar de novo</button></div>`;
     else renderResult(body, block);
+    applyPartAppearance(node, block);
   }
   function enqueue(block) {
-    if (isText(block)) return;
+    if (isText(block) || isFilter(block) || isBlankVisual(block)) return;
     block.resultado = null; block.erro = null; block.etapa = null;
     if (block.pagina && !onPage(block)) { state.queue = state.queue.filter((b) => b.id !== block.id); return; }  // calcula ao abrir a página
     const node = document.getElementById(`b-${block.id}`); if (node) drawBlock(node, block);
@@ -882,21 +1422,24 @@
     closeMenu();
     menuEl = document.createElement('div');
     menuEl.className = 'block-menu'; menuEl.setAttribute('role', 'menu'); menuEl.dataset.block = block.id;
-    const widths = `<div class="menu-label">Largura</div><div class="menu-widths">${WIDTHS.map((w) => `<button type="button" data-act="width" data-width="${w}" class="${block.largura === w ? 'on' : ''}">${WIDTH_LABELS[w]}</button>`).join('')}</div>`;
+    const sizes = '<div class="menu-size-fields"><label>Largura (px) <input type="number" name="block-width" min="240" max="' + boardWidth() + '" step="12" value="' + block.largura_px + '"><small>encaixe de 12 px</small></label><label>Altura (px) <input type="number" name="block-height" min="120" max="1000" step="12" value="' + block.altura + '"><small>encaixe de 12 px</small></label></div><button type="button" data-act="apply-size">Aplicar medidas</button>';
+    const widths = sizes;
     if (isText(block)) {
       menuEl.innerHTML = `<button type="button" data-act="text-edit">Editar texto</button><div class="menu-sep"></div>${widths}<div class="menu-sep"></div>${moveTargets(block)}<button type="button" data-act="duplicate">Duplicar</button><button type="button" data-act="remove" class="danger">Remover</button>`;
+      placeMenu(button); return;
+    }
+    if (isFilter(block)) {
+      menuEl.innerHTML = `<button type="button" data-act="filter-config">Configurar filtro…</button><div class="menu-sep"></div>${widths}<div class="menu-sep"></div>${moveTargets(block)}<button type="button" data-act="duplicate">Duplicar</button><button type="button" data-act="remove" class="danger">Remover</button>`;
       placeMenu(button); return;
     }
     const spec = block.especificacao; const canTable = spec.visual.tipo !== 'tabela';
     menuEl.innerHTML = `
       ${canTable ? `<button type="button" data-act="toggle-view">${block.vista === 'tabela' ? 'Ver gráfico' : 'Ver tabela'}</button>` : ''}
-      <button type="button" data-act="refine">Ajustar com uma frase…</button>
+      <button type="button" data-act="${isBlankVisual(block) ? 'define-visual' : 'refine'}">${isBlankVisual(block) ? 'Descrever este visual…' : 'Ajustar com uma frase…'}</button>
       <button type="button" data-act="edit">Editar nos menus…</button>
       <button type="button" data-act="spec">Editar como texto (linguagem simplificada)…</button>
       <div class="menu-sep"></div>
-      <div class="menu-label">Largura</div>
-      <div class="menu-widths">${WIDTHS.map((w) => `<button type="button" data-act="width" data-width="${w}" class="${block.largura === w ? 'on' : ''}">${WIDTH_LABELS[w]}</button>`).join('')}</div>
-      <div class="menu-sep"></div>
+      ${sizes}
       <button type="button" data-act="csv" ${block.resultado ? '' : 'disabled'}>Baixar CSV</button>
       ${moveTargets(block)}<button type="button" data-act="duplicate">Duplicar</button>
       <button type="button" data-act="remove" class="danger">Remover</button>`;
@@ -913,105 +1456,324 @@
     menuEl.style.left = `${Math.max(12, left)}px`;
     menuEl.style.top = `${rect.bottom + window.scrollY + 4}px`;
   }
+  function appearanceColorSlots(block) {
+    const result = block.resultado;
+    if (!result) return [];
+    const kind = block.especificacao?.visual?.tipo;
+    if (kind === 'combinado') return result.medidas.slice(0, 40).map((measure) => ({ key: measure.id, label: measure.label }));
+    if (kind === 'rosca' || (['barras','barras_horizontais','barras_empilhadas','barras_100'].includes(kind) && (!result.dimensoes?.colunas || result.colunas.length === 1))) return result.linhas.slice(0, 40).map((code) => ({ key: String(code), label: result.rotulos.linhas[code], dimension: result.dimensoes.linhas }));
+    if (result.dimensoes?.colunas) return result.colunas.slice(0, 40).map((code) => ({ key: String(code), label: result.rotulos.colunas[code], dimension: result.dimensoes.colunas }));
+    return result.medidas.slice(0, 40).map((measure) => ({ key: measure.id, label: measure.label }));
+  }
+  function appearanceSeriesColor(block, appearance, slot, index) {
+    if (appearance.seriesColors[index]) return appearance.seriesColors[index];
+    if (slot.dimension) {
+      const previousAppearance = drawAppearance; const previousBase = drawBase;
+      drawAppearance = appearance; drawBase = block.especificacao?.base;
+      const color = colorFor(slot.dimension, slot.key, index);
+      drawAppearance = previousAppearance; drawBase = previousBase;
+      return color;
+    }
+    return appearance.palette === 'azuis' ? TABULA_BLUE_PALETTE[index % TABULA_BLUE_PALETTE.length] : PALETTE[index % PALETTE.length];
+  }
+  let appearancePreviewTarget = null; let appearanceDraft = null; let selectedAppearancePart = null;
+  function tagAppearancePreview(node, block) {
+    const mark = (target, key, label, extra = {}) => {
+      if (!target) return;
+      target.dataset.appearancePart = key; target.dataset.appearanceLabel = label;
+      Object.entries(extra).forEach(([name, value]) => { target.dataset[name] = String(value); });
+      const selected = selectedAppearancePart?.key === key && (extra.appearanceCode != null
+        ? selectedAppearancePart.code === extra.appearanceCode
+        : extra.appearanceSeriesIndex != null ? selectedAppearancePart.index === Number(extra.appearanceSeriesIndex) : selectedAppearancePart.code == null);
+      if (selected) target.classList.add('appearance-part-selected');
+    };
+    mark(node, 'card', 'Cartão');
+    node.querySelectorAll('.block-title h3').forEach((target) => mark(target, 'title', 'Título'));
+    node.querySelectorAll('.block-context').forEach((target) => mark(target, 'context', 'Local e período'));
+    node.querySelectorAll('.base-tag').forEach((target) => mark(target, 'base', 'Base de dados'));
+    node.querySelectorAll('.pf-badge,.block-filter-origin').forEach((target) => mark(target, 'filters', 'Filtros aplicados'));
+    node.querySelectorAll('.block-notes').forEach((target) => mark(target, 'notes', 'Notas e fonte'));
+    node.querySelectorAll('.kpi-value').forEach((target) => mark(target, 'value', 'Valor principal'));
+    node.querySelectorAll('.kpi-sub').forEach((target) => mark(target, 'description', 'Descrição do indicador'));
+    node.querySelectorAll('.text-body').forEach((target) => mark(target, 'textBody', 'Texto'));
+    node.querySelectorAll('.filter-control-wrap,.filter-select').forEach((target) => mark(target, 'filterControl', 'Controle do filtro'));
+    node.querySelectorAll('.chart,.donut').forEach((target) => mark(target, 'chart', 'Área do gráfico'));
+    node.querySelectorAll('.donut svg text.donut-total').forEach((target) => mark(target, 'value', 'Total no centro'));
+    node.querySelectorAll('.donut svg text.tick').forEach((target) => mark(target, 'description', 'Unidade do total'));
+    node.querySelectorAll('.legend').forEach((target) => mark(target, 'legend', 'Legenda'));
+    node.querySelectorAll('.legend .lg').forEach((target, index) => mark(target, 'series', target.textContent.trim() || `Série ${index + 1}`, { appearanceSeriesIndex: index }));
+    node.querySelectorAll('.s-table thead th').forEach((target) => mark(target, 'tableHead', 'Cabeçalho da tabela'));
+    node.querySelectorAll('.s-table tbody th').forEach((target) => mark(target, 'tableRows', 'Cabeçalho das linhas'));
+    node.querySelectorAll('.s-table tbody td').forEach((target) => mark(target, 'tableValues', 'Valores da tabela'));
+    if (block.especificacao?.visual?.tipo === 'rosca' && block.resultado) {
+      const categories = block.resultado.linhas.map(String);
+      node.querySelectorAll('.donut path[data-code],.donut-legend button[data-code]').forEach((target) => {
+        const code = String(target.dataset.code); const index = categories.indexOf(code);
+        const label = target.dataset.label || block.resultado.rotulos.linhas[code] || code;
+        mark(target, 'donutCategory', label, { appearanceCode: code, appearanceSeriesIndex: index });
+      });
+    }
+    const filterToggle = node.querySelector('.filter-select');
+    if (filterToggle) mark(filterToggle, 'filterControl', 'Controle do filtro');
+  }
+  function renderSelectedAppearanceControls() {
+    const panel = $('appearanceSelectionPanel'); if (!panel) return;
+    const selected = selectedAppearancePart;
+    if (!selected) {
+      const hiddenLabels = { value: 'Valor principal', chart: 'Gráfico', description: 'Unidade ou descrição', tableHead: 'Cabeçalho da tabela', tableRows: 'Cabeçalhos das linhas', tableValues: 'Valores da tabela', textBody: 'Texto', filterControl: 'Controle do filtro' };
+      const hidden = (appearanceDraft?.hiddenParts || []).filter((key) => hiddenLabels[key]);
+      panel.innerHTML = `<section class="appearance-section appearance-selection-empty"><strong>Edite direto pela prévia</strong><span>Clique no título, no gráfico, numa categoria, numa tabela ou em outra parte para ver os ajustes disponíveis.</span>${hidden.length ? `<div class="appearance-hidden-parts"><b>Áreas ocultas</b>${hidden.map((key) => `<label><input type="checkbox" data-restore-hidden-part="${key}"><span>Mostrar ${hiddenLabels[key]}</span></label>`).join('')}</div>` : ''}</section>`;
+      return;
+    }
+    const block = appearancePreviewTarget; const appearance = block ? readAppearanceForm(block) : APPEARANCE_DEFAULTS;
+    const key = selected.key; const category = key === 'donutCategory'; const series = key === 'series';
+    const sourceSeries = (index) => [...$('appearanceBody').querySelectorAll('[data-series-color]')].find((input) => Number(input.dataset.seriesColor) === Number(index));
+    const sourceCategory = (code) => [...$('appearanceBody').querySelectorAll('[data-category-visible]')].find((input) => input.dataset.categoryVisible === String(code));
+    const source = category || series ? sourceSeries(selected.index) : null;
+    const flags = { title: 'showTitle', context: 'showContext', base: 'showBase', filters: 'showFilters', notes: 'showNotes', legend: 'showLegend', description: 'showDescription' };
+    const tableColors = { tableHead: [['table.headBg','Fundo'],['table.headColor','Texto']], tableRows: [['table.rowBg','Fundo'],['table.rowColor','Texto']], tableValues: [['table.cellBg','Fundo'],['table.cellColor','Texto']] };
+    const colorFields = category || series ? [{ field: `series.${selected.index}`, label: 'Cor da categoria', value: source?.value || '#397dca' }]
+      : key === 'card' ? [{ field: 'ap.cardColor', label: 'Fundo do cartão', value: $('appearanceBody').querySelector('[data-ap="cardColor"]')?.value || appearance.cardColor }]
+        : tableColors[key] ? tableColors[key].map(([field, text]) => ({ field: `ap.${field}`, label: text, value: $('appearanceBody').querySelector(`[data-ap="${field}"]`)?.value || appearance.table[field.split('.')[1]] }))
+          : ['title','context','base','filters','notes','legend','description','value','textBody','filterControl'].includes(key) ? [{ field: `part.${key}`, label: 'Cor', value: appearance.partColors[key] || (['title','value','legend','textBody'].includes(key) ? appearance.textColor : appearance.theme === 'dark' ? '#b8cbe0' : '#71869e') }] : [];
+    let visibility = '';
+    if (category) {
+      const input = sourceCategory(selected.code);
+      visibility = `<label class="appearance-selection-toggle"><input type="checkbox" data-selected-visible="category" ${input?.checked ? 'checked' : ''}><span>Exibir esta categoria</span></label>`;
+    } else if (!series && flags[key] && $('appearanceBody').querySelector(`[data-ap="${flags[key]}"]`)) {
+      const input = $('appearanceBody').querySelector(`[data-ap="${flags[key]}"]`);
+      visibility = `<label class="appearance-selection-toggle"><input type="checkbox" data-selected-visible="flag" ${input ? (input.checked ? 'checked' : '') : (appearance[flags[key]] ? 'checked' : '')}><span>Exibir esta área</span></label>`;
+    } else if (!series && key !== 'card') {
+      const hidden = appearanceDraft?.hiddenParts?.includes(key);
+      visibility = `<label class="appearance-selection-toggle"><input type="checkbox" data-selected-visible="part" ${hidden ? '' : 'checked'}><span>Exibir esta área</span></label>`;
+    }
+    const colors = colorFields.map((field) => `<label class="appearance-selection-color"><span>${field.label}</span><input type="color" data-selected-color="${field.field}" value="${field.value}"></label>`).join('');
+    const scalable = !category && !series && key !== 'card';
+    const scale = scalable ? (appearance.partScales[key] || 1) : null;
+    const scaleControl = scalable ? `<label class="appearance-selection-scale"><span>Tamanho <output data-selected-scale-label>${Math.round(scale * 100)}%</output></span><input type="range" min="75" max="150" step="5" data-selected-scale="${key}" value="${Math.round(scale * 100)}"></label>` : '';
+    const cardMode = key === 'card' ? `<label class="appearance-field"><span>Fundo</span><select data-selected-card-mode><option value="solid" ${appearance.cardMode === 'solid' ? 'selected' : ''}>Com fundo</option><option value="transparent" ${appearance.cardMode === 'transparent' ? 'selected' : ''}>Sem fundo</option></select></label>` : '';
+    panel.innerHTML = `<section class="appearance-section appearance-selection-editor"><header><strong>${escapeHtml(selected.label)}</strong><span>Ajuste esta parte da prévia; o painel acompanha em tempo real.</span></header><div class="appearance-selection-fields">${visibility}${colors}${scaleControl}${cardMode}</div></section>`;
+  }
+  function selectAppearanceTarget(target) {
+    const key = target.dataset.appearancePart;
+    const index = Number(target.dataset.appearanceSeriesIndex);
+    selectedAppearancePart = { key, label: target.dataset.appearanceLabel || 'Área selecionada', index: Number.isFinite(index) ? index : -1, code: target.dataset.appearanceCode || null };
+    if (key === 'donutCategory') selectedAppearancePart.index = Number(target.dataset.appearanceSeriesIndex);
+    renderSelectedAppearanceControls();
+    $('appearancePreviewBlock')?.querySelectorAll('.appearance-part-selected').forEach((item) => item.classList.remove('appearance-part-selected'));
+    target.classList.add('appearance-part-selected');
+  }
+  function syncSelectedAppearanceInput(target) {
+    if (target.dataset.selectedColor) {
+      const field = target.dataset.selectedColor;
+      if (field.startsWith('series.')) {
+        const input = [...$('appearanceBody').querySelectorAll('[data-series-color]')].find((item) => Number(item.dataset.seriesColor) === Number(field.split('.')[1]));
+        if (input) input.value = target.value;
+      } else if (field.startsWith('ap.')) {
+        const apKey = field.slice(3); const input = $('appearanceBody').querySelector(`[data-ap="${apKey}"]`); if (input) input.value = target.value;
+        if (apKey.startsWith('table.')) { const theme = $('appearanceBody').querySelector('[data-ap="table.theme"]'); if (theme) theme.value = 'personalizado'; }
+      } else if (field.startsWith('part.')) {
+        appearanceDraft.partColors[field.slice(5)] = target.value;
+      }
+    }
+    if (target.dataset.selectedVisible) {
+      const type = target.dataset.selectedVisible; const selected = selectedAppearancePart;
+      if (type === 'category') {
+        const input = [...$('appearanceBody').querySelectorAll('[data-category-visible]')].find((item) => item.dataset.categoryVisible === selected?.code); if (input) input.checked = target.checked;
+      } else if (type === 'flag') {
+        const key = { title: 'showTitle', context: 'showContext', base: 'showBase', filters: 'showFilters', notes: 'showNotes', legend: 'showLegend', description: 'showDescription' }[selected?.key];
+        const input = key && $('appearanceBody').querySelector(`[data-ap="${key}"]`); if (input) input.checked = target.checked;
+      } else if (type === 'part') {
+        const parts = new Set(appearanceDraft.hiddenParts || []); if (target.checked) parts.delete(selected?.key); else parts.add(selected?.key); appearanceDraft.hiddenParts = [...parts];
+      }
+    }
+    if (target.dataset.selectedScale) {
+      const scale = Number(target.value) / 100; appearanceDraft.partScales[target.dataset.selectedScale] = scale;
+      const output = $('appearanceBody').querySelector('[data-selected-scale-label]'); if (output) output.textContent = `${target.value}%`;
+    }
+    if (target.matches('[data-selected-card-mode]')) {
+      const input = $('appearanceBody').querySelector('[data-ap="cardMode"]'); if (input) input.value = target.value;
+    }
+    if (target.dataset.restoreHiddenPart) {
+      appearanceDraft.hiddenParts = (appearanceDraft.hiddenParts || []).filter((key) => key !== target.dataset.restoreHiddenPart);
+      renderSelectedAppearanceControls();
+    }
+  }
+  function updateAppearancePreview() {
+    const target = appearancePreviewTarget; const stage = $('appearancePreviewStage');
+    if (!target || !stage || !$('appearanceDialog').open) return;
+    $('appearanceBody').querySelectorAll('[data-category-visible]').forEach((input) => {
+      const status = input.closest('.appearance-category-item')?.querySelector('small');
+      if (status) status.textContent = input.checked ? 'Visível' : 'Oculto';
+    });
+    const preview = { ...target, id: `appearance-preview-${target.id}`, aparencia: readAppearanceForm(target), editando: false };
+    const node = document.createElement('article');
+    node.id = 'appearancePreviewBlock'; node.dataset.id = preview.id; node.className = 'block appearance-preview-block';
+    node.classList.toggle('text-block', isText(preview)); node.classList.toggle('filter-block', isFilter(preview));
+    node.classList.toggle('kpi', isKpiVisual(preview));
+    stage.replaceChildren(node);
+    drawBlock(node, preview);
+    tagAppearancePreview(node, preview);
+  }
+  function openAppearance(block) {
+    if (state.preview) return;
+    const appearance = appearanceOf(block); const dialog = $('appearanceDialog'); const body = $('appearanceBody');
+    const kind = isText(block) ? 'texto' : isFilter(block) ? 'filtro' : block.vista === 'tabela' ? 'tabela' : (block.especificacao?.visual?.tipo || 'visual');
+    const tableView = kind === 'tabela'; const donutView = kind === 'rosca'; const kpiView = isKpiVisual(block);
+    const kindLabels = { texto: 'Bloco de texto', filtro: 'Controle de filtro', tabela: 'Tabela', rosca: 'Gráfico de rosca', indicador: 'Indicador', barras: 'Gráfico de barras', barras_horizontais: 'Gráfico de barras', barras_empilhadas: 'Gráfico empilhado', barras_100: 'Gráfico empilhado', linha: 'Gráfico de linhas', area: 'Gráfico de área', combinado: 'Gráfico combinado', mapa: 'Mapa' };
+    const label = kindLabels[kind] || 'Visual';
+    dialog.querySelector('.eyebrow').innerHTML = `<span class="eyebrow-line"></span> APARÊNCIA · ${escapeHtml(label.toLocaleUpperCase('pt-BR'))}`;
+    $('appearanceTitle').textContent = `Aparência · ${label}`;
+    dialog.querySelector('.editor > header p').textContent = `Ajuste somente as opções que se aplicam a este ${label.toLocaleLowerCase('pt-BR')}. A prévia acompanha as alterações.`;
+    const color = (key, text) => `<label class="appearance-color"><span>${text}</span><input type="color" data-ap="table.${key}" value="${appearance.table[key]}"></label>`;
+    const select = (key, text, options, value) => `<label class="appearance-field"><span>${text}</span><select data-ap="${key}">${options.map(([v, option]) => `<option value="${v}" ${v === value ? 'selected' : ''}>${option}</option>`).join('')}</select></label>`;
+    const check = (key, text) => `<label class="appearance-check"><input type="checkbox" data-ap="${key}" ${appearance[key] ? 'checked' : ''}><span>${text}</span></label>`;
+    const slots = isText(block) || isFilter(block) || tableView ? [] : appearanceColorSlots(block);
+    const seriesColors = slots.length && !donutView ? `<section class="appearance-section"><header><strong>Cores das séries</strong><span>Escolha uma cor para cada medida ou categoria deste visual.</span></header><div class="appearance-series">${slots.map((slot, index) => `<label class="appearance-series-item"><span title="${escapeHtml(slot.label || slot.key)}">${escapeHtml(slot.label || slot.key)}</span><input type="color" data-series-color="${index}" value="${appearanceSeriesColor(block, appearance, slot, index)}"></label>`).join('')}</div></section>` : '';
+    const result = block.resultado;
+    const categories = donutView && result ? `<section class="appearance-section"><header><strong>Resultados da rosca</strong><span>Ative as categorias e ajuste cada cor. Estas opções ficam guardadas neste gráfico.</span></header><div class="appearance-categories">${result.linhas.map((code, index) => {
+      const key = String(code); const title = result.rotulos.linhas[code] || key; const visible = !appearance.hiddenItems.includes(key);
+      const slot = { key, label: title, dimension: result.dimensoes.linhas };
+      return `<div class="appearance-category-item"><input id="appearance-category-${index}" type="checkbox" data-category-visible="${escapeHtml(key)}" ${visible ? 'checked' : ''}><label for="appearance-category-${index}" title="${escapeHtml(title)}">${escapeHtml(title)}</label><input type="color" data-series-color="${index}" value="${appearanceSeriesColor(block, appearance, slot, index)}" aria-label="Cor de ${escapeHtml(title)}"><small>${visible ? 'Visível' : 'Oculto'}</small></div>`;
+    }).join('')}</div></section>` : '';
+    let visibility = [];
+    if (isText(block)) visibility = [['showTitle','Título do bloco']];
+    else if (isFilter(block)) visibility = [['showTitle','Título'],['showBase','Base de dados'],['showContext','Dimensão do filtro'],['showFilters','Indicação de filtro aplicado']];
+    else if (tableView) visibility = [['showTitle','Título'],['showContext','Local e período'],['showBase','Identificação da base'],['showFilters','Filtros aplicados'],['showNotes','Notas e fonte']];
+    else if (kpiView) visibility = [['showTitle','Título'],['showBase','Identificação da base'],['showFilters','Filtros aplicados'],['showDescription','Descrição do indicador'],['showNotes','Notas e fonte']];
+    else visibility = [['showTitle','Título'],['showContext','Local e período'],['showBase','Identificação da base'],['showFilters','Filtros aplicados'],['showNotes','Notas e fonte'],['showLegend','Legenda'],['showLabels','Rótulos e valores']];
+    const visibleSection = visibility.length ? `<section class="appearance-section"><header><strong>Informações exibidas</strong><span>Escolha o que aparece junto ao elemento.</span></header><div class="appearance-checks">${visibility.map(([key, text]) => check(key, text)).join('')}</div></section>` : '';
+    const identity = `<section class="appearance-section"><header><strong>Cartão e cores</strong><span>${isText(block) || isFilter(block) ? 'Ajuste a superfície e o texto deste componente.' : 'Use a paleta TabulaSUS e ajuste o fundo deste visual.'}</span></header><div class="appearance-grid">
+      ${!isText(block) && !isFilter(block) ? select('palette','Paleta do gráfico',[['azuis','Azuis TabulaSUS'],['suave','Azul e cores suaves']],appearance.palette) : ''}
+      ${select('theme','Tema',[['light','Claro'],['dark','Escuro']],appearance.theme)}
+      ${select('cardMode','Fundo do cartão',[['solid','Com fundo'],['transparent','Sem fundo']],appearance.cardMode)}
+      <label class="appearance-color"><span>Cor do cartão</span><input type="color" data-ap="cardColor" value="${appearance.cardColor}"></label>
+      <label class="appearance-color"><span>Cor principal do texto</span><input type="color" data-ap="textColor" value="${appearance.textColor}"></label>
+    </div></section>`;
+    const tableOptions = tableView ? `<section class="appearance-section appearance-table-settings"><header><strong>Estilo da tabela</strong><span>Os ajustes estão agrupados pela parte que alteram na tabela.</span></header>
+      <div class="appearance-table-layout">
+        <div class="appearance-table-theme-row"><div>${select('table.theme','Tema da tabela',[['azul','Azul TabulaSUS'],['claro','Claro'],['escuro','Escuro'],['personalizado','Personalizado']],appearance.table.theme)}</div><p>O tema aplica uma combinação inicial. Personalize as cores abaixo quando quiser.</p></div>
+        <section class="appearance-table-group"><header><b>01</b><div><strong>Cabeçalho das colunas</strong><span>Nomes das medidas e colunas.</span></div></header><div class="appearance-table-pair">${color('headBg','Fundo')}${color('headColor','Texto')}</div><div class="appearance-table-alignment">${select('table.headAlign','Alinhamento do texto',[['left','Esquerda'],['center','Centralizado'],['right','Direita']],appearance.table.headAlign)}${select('table.orientation','Orientação',[['horizontal','Horizontal'],['vertical','Vertical']],appearance.table.orientation)}</div></section>
+        <section class="appearance-table-group"><header><b>02</b><div><strong>Cabeçalho das linhas</strong><span>Rótulos que identificam cada linha.</span></div></header><div class="appearance-table-pair">${color('rowBg','Fundo')}${color('rowColor','Texto')}</div><div class="appearance-table-alignment">${select('table.rowAlign','Alinhamento do texto',[['left','Esquerda'],['center','Centralizado'],['right','Direita'],['justify','Justificado']],appearance.table.rowAlign)}</div></section>
+        <section class="appearance-table-group"><header><b>03</b><div><strong>Área dos valores</strong><span>Células que exibem os resultados.</span></div></header><div class="appearance-table-pair">${color('cellBg','Fundo')}${color('cellColor','Texto')}</div><div class="appearance-table-alignment">${select('table.valueAlign','Alinhamento dos valores',[['left','Esquerda'],['center','Centralizado'],['right','Direita']],appearance.table.valueAlign)}</div></section>
+      </div>
+    </section>` : '';
+    body.innerHTML = `<div class="appearance-layout"><aside class="appearance-preview-panel"><div class="appearance-preview-heading"><strong>Prévia interativa</strong><span>${escapeHtml(label)}</span></div><div class="appearance-preview-stage" id="appearancePreviewStage"></div><p>Clique numa área do visual para editar cor, visibilidade ou tamanho. As mudanças só entram no painel ao aplicar.</p></aside><div class="appearance-controls"><div id="appearanceSelectionPanel"></div>${identity}${visibleSection}${categories}${seriesColors}${tableOptions}</div></div>`;
+    dialog.dataset.block = block.id; appearancePreviewTarget = block; selectedAppearancePart = null;
+    appearanceDraft = { hiddenParts: [...appearance.hiddenParts], partColors: { ...appearance.partColors }, partScales: { ...appearance.partScales } };
+    renderSelectedAppearanceControls(); dialog.showModal(); updateAppearancePreview();
+  }
+  function readAppearanceForm(block, commit = false) {
+    const dialog = $('appearanceDialog'); const get = (key) => dialog.querySelector(`[data-ap="${key}"]`); const value = (key) => get(key)?.value;
+    const old = appearanceOf(block); const theme = value('theme') || old.theme;
+    const table = { ...old.table };
+    for (const key of ['headBg', 'headColor', 'rowBg', 'rowColor', 'cellBg', 'cellColor']) table[key] = hexColor(value(`table.${key}`), old.table[key]);
+    table.theme = ['azul','claro','escuro','personalizado'].includes(value('table.theme')) ? value('table.theme') : old.table.theme;
+    for (const key of ['headAlign', 'rowAlign', 'valueAlign', 'orientation']) table[key] = value(`table.${key}`) || old.table[key];
+    const seriesInputs = dialog.querySelectorAll('[data-series-color]');
+    const categoryInputs = dialog.querySelectorAll('[data-category-visible]');
+    const next = {
+      ...old,
+      palette: value('palette') || old.palette, theme, cardMode: value('cardMode') || old.cardMode,
+      cardColor: hexColor(value('cardColor'), theme === 'dark' ? '#132f54' : '#ffffff'),
+      textColor: hexColor(value('textColor'), theme === 'dark' ? '#e8f1fb' : '#173f70'),
+      contextCustomized: false,
+      seriesColors: seriesInputs.length ? [...seriesInputs].map((input) => hexColor(input.value, '#397dca')) : old.seriesColors,
+      hiddenItems: categoryInputs.length ? [...categoryInputs].filter((input) => !input.checked).map((input) => input.dataset.categoryVisible) : old.hiddenItems,
+      hiddenParts: [...(appearanceDraft?.hiddenParts || old.hiddenParts)],
+      partColors: { ...(appearanceDraft?.partColors || old.partColors) },
+      partScales: { ...(appearanceDraft?.partScales || old.partScales) },
+      table
+    };
+    for (const key of ['showTitle','showContext','showBase','showFilters','showDescription','showNotes','showLegend','showLabels']) {
+      const input = get(key);
+      next[key] = key === 'showContext' && isKpiVisual(block) ? false : input ? input.checked : old[key];
+    }
+    if (commit) block.aparencia = next;
+    return next;
+  }
+  $('appearanceBody').addEventListener('input', (event) => {
+    if (event.target.matches('[data-selected-color],[data-selected-visible],[data-selected-scale],[data-selected-card-mode]')) syncSelectedAppearanceInput(event.target);
+    if (event.target.matches('[data-restore-hidden-part]')) syncSelectedAppearanceInput(event.target);
+    updateAppearancePreview();
+  });
+  $('appearanceBody').addEventListener('change', (event) => {
+    if (event.target.matches('[data-selected-color],[data-selected-visible],[data-selected-scale],[data-selected-card-mode]')) syncSelectedAppearanceInput(event.target);
+    if (event.target.dataset.ap?.startsWith('table.') && event.target.type === 'color') $('appearanceBody').querySelector('[data-ap="table.theme"]').value = 'personalizado';
+    if (event.target.dataset.ap === 'palette' && appearancePreviewTarget) {
+      const saved = appearanceOf(appearancePreviewTarget).seriesColors;
+      const colors = event.target.value === 'azuis' ? TABULA_BLUE_PALETTE : PALETTE;
+      const inputs = [...$('appearanceBody').querySelectorAll('[data-series-color]')];
+      inputs.forEach((input, index) => { if (!saved[index]) input.value = colors[index % colors.length]; });
+    }
+    if (event.target.dataset.ap === 'theme') {
+      $('appearanceBody').querySelector('[data-ap="cardColor"]').value = event.target.value === 'dark' ? '#132f54' : '#ffffff';
+      $('appearanceBody').querySelector('[data-ap="textColor"]').value = event.target.value === 'dark' ? '#e8f1fb' : '#173f70';
+    }
+    if (event.target.dataset.ap === 'table.theme') {
+      const presets = {
+        azul: ['#eaf2fb','#254f7c','#f4f8fd','#294c70','#ffffff','#29435f'],
+        claro: ['#f1f4f8','#40566e','#f7f9fb','#40566e','#ffffff','#34495e'],
+        escuro: ['#1c3b5e','#e8f1fb','#173456','#d4e3f3','#132f54','#e8f1fb']
+      };
+      const colors = presets[event.target.value];
+      if (colors) ['headBg','headColor','rowBg','rowColor','cellBg','cellColor'].forEach((key, index) => { const input = $('appearanceBody').querySelector(`[data-ap="table.${key}"]`); if (input) input.value = colors[index]; });
+    }
+    updateAppearancePreview();
+  });
+  $('appearanceBody').addEventListener('click', (event) => {
+    const target = event.target.closest('#appearancePreviewBlock [data-appearance-part]');
+    if (!target) return;
+    event.preventDefault(); event.stopPropagation(); selectAppearanceTarget(target);
+  });
+  $('appearanceDialog').addEventListener('close', () => { appearancePreviewTarget = null; appearanceDraft = null; selectedAppearancePart = null; $('appearancePreviewStage')?.replaceChildren(); });
+  $('appearanceDialog').addEventListener('click', (event) => {
+    const action = event.target.closest('[data-appearance-action]')?.dataset.appearanceAction;
+    if (!action) return;
+    if (action === 'close') { $('appearanceDialog').close(); return; }
+    const block = state.panel.blocos.find((item) => item.id === $('appearanceDialog').dataset.block);
+    if (!block) { $('appearanceDialog').close(); return; }
+    readAppearanceForm(block, true); $('appearanceDialog').close(); renderBlocks(); saveDraft();
+  });
 
   // ---------------------------------------------------------------- arrastar para reorganizar
   let dragId = null;
+  let dragOffset = { x: 0, y: 0 };
   el.blocks.addEventListener('dragstart', (event) => {
     const grip = event.target.closest('.grip'); if (!grip) return;
     const node = grip.closest('.block'); dragId = node.dataset.id;
+    const rect = node.getBoundingClientRect();
+    dragOffset = { x: (event.clientX - rect.left) / boardScale, y: (event.clientY - rect.top) / boardScale };
     node.classList.add('dragging');
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData('text/plain', dragId);
-    event.dataTransfer.setDragImage(node, 24, 18);
+    event.dataTransfer.setDragImage(node, event.clientX - rect.left, event.clientY - rect.top);
   });
-  // Onde o bloco vai cair. Ao soltar numa linha, ele se ajusta à largura que sobra nela;
-  // se não sobra nada, a linha inteira é redividida (até 4 blocos lado a lado).
-  const COLS = 12; const MIN_SPAN = 3;
-  const visibleBlockNodes = () => [...el.blocks.children].filter((n) => n.classList.contains('block') && !n.hidden && n.offsetParent !== null);
-  function dropTarget(event) {
-    const node = event.target.closest('.block');
-    if (node && el.blocks.contains(node)) {
-      const rect = node.getBoundingClientRect();
-      return { node, after: event.clientX > rect.left + rect.width / 2 };
-    }
-    // Espaço vazio do painel: vai para o fim da linha que está na altura do ponteiro (ou para o fim do painel).
-    const nodes = visibleBlockNodes().filter((n) => n.dataset.id !== dragId); if (!nodes.length) return null;
-    const row = nodes.filter((n) => { const r = n.getBoundingClientRect(); return event.clientY >= r.top && event.clientY <= r.bottom; });
-    const left = row.filter((n) => n.getBoundingClientRect().right <= event.clientX);
-    if (left.length) return { node: left.at(-1), after: true };
-    if (row.length) return { node: row[0], after: false };
-    return { node: nodes.at(-1), after: true };
-  }
-  function planDrop(target) {
-    const order = visibleBlockNodes().map((n) => n.dataset.id).filter((id) => id !== dragId);
-    const byId = new Map(state.panel.blocos.map((b) => [b.id, b]));
-    const moving = byId.get(dragId);
-    const index = order.indexOf(target.node.dataset.id) + (target.after ? 1 : 0);
-    const plan = { index, spans: new Map(), hint: 'Cabe aqui' };
-    // Em tela estreita o grade muda as larguras; aí só reordena.
-    if (!moving || window.innerWidth <= 1180) return plan;
-    // Linhas como o navegador monta (em ordem, sem pular buracos).
-    const rows = []; let row = []; let used = 0;
-    order.forEach((id) => {
-      const span = byId.get(id)?.largura || 6;
-      if (used + span > COLS && row.length) { rows.push(row); row = []; used = 0; }
-      row.push(id); used += span;
-    });
-    if (row.length) rows.push(row);
-    const rowOf = rows.find((r) => r.includes(target.node.dataset.id)) || rows.at(-1) || [];
-    const others = rowOf.reduce((sum, id) => sum + (byId.get(id)?.largura || 6), 0);
-    const free = COLS - others;
-    if (moving.largura <= free) return plan;
-    if (free >= MIN_SPAN) { plan.spans.set(moving.id, free); plan.hint = 'Ajusta a largura para caber'; return plan; }
-    const members = [...rowOf]; members.splice(Math.max(0, members.indexOf(target.node.dataset.id) + (target.after ? 1 : 0)), 0, moving.id);
-    if (members.length * MIN_SPAN > COLS) { plan.hint = 'Linha cheia: vai para baixo'; return plan; }
-    // Redivide a linha proporcionalmente, cada bloco com pelo menos 1/4 da largura.
-    const total = members.reduce((sum, id) => sum + (byId.get(id)?.largura || 6), 0);
-    const spans = members.map((id) => Math.max(MIN_SPAN, Math.round(((byId.get(id)?.largura || 6) * COLS) / total)));
-    let diff = COLS - spans.reduce((a, b) => a + b, 0);
-    while (diff !== 0) {
-      const pick = diff > 0 ? spans.indexOf(Math.min(...spans)) : spans.findIndex((v) => v === Math.max(...spans) && v > MIN_SPAN);
-      if (pick < 0) break;
-      spans[pick] += Math.sign(diff); diff -= Math.sign(diff);
-    }
-    members.forEach((id, i) => { if (spans[i] !== byId.get(id)?.largura) plan.spans.set(id, spans[i]); });
-    plan.hint = 'Divide a linha para caber';
-    return plan;
-  }
-  function clearDropMarks() {
-    el.blocks.querySelectorAll('.drop-before,.drop-after').forEach((n) => { n.classList.remove('drop-before', 'drop-after'); delete n.dataset.dropHint; });
+  function positionFromDrop(event, block) {
+    const viewport = $('boardViewport'); const rect = viewport.getBoundingClientRect();
+    const border = parseFloat(getComputedStyle(viewport).borderLeftWidth) || 0;
+    const x = (event.clientX - rect.left - border + viewport.scrollLeft) / boardScale - dragOffset.x;
+    const y = (event.clientY - rect.top - border + viewport.scrollTop) / boardScale - dragOffset.y;
+    return {
+      x: Math.max(0, Math.min(boardWidth() - block.largura_px, snap(x))),
+      y: Math.max(0, Math.min(MAX_BOARD_HEIGHT - block.altura, snap(y)))
+    };
   }
   el.blocks.addEventListener('dragover', (event) => {
     if (!dragId) return;
-    const target = dropTarget(event); if (!target || target.node.dataset.id === dragId) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = 'move';
-    clearDropMarks();
-    target.node.classList.add(target.after ? 'drop-after' : 'drop-before');
-    target.node.dataset.dropHint = planDrop(target).hint;
   });
   el.blocks.addEventListener('drop', (event) => {
     if (!dragId) return;
     event.preventDefault();
-    const target = dropTarget(event);
-    // A alça arrastada é recriada ao redesenhar, então o "dragend" pode não chegar aqui: limpa já.
-    clearDropMarks();
+    const moving = state.panel.blocos.find((block) => block.id === dragId);
+    if (moving) { const pos = positionFromDrop(event, moving); moving.x_px = pos.x; moving.y_px = pos.y; renderBlocks(); saveDraft(); }
     el.blocks.querySelectorAll('.dragging').forEach((n) => n.classList.remove('dragging'));
-    if (target && target.node.dataset.id !== dragId) {
-      const plan = planDrop(target);
-      const moving = state.panel.blocos.find((b) => b.id === dragId);
-      plan.spans.forEach((span, id) => { const b = state.panel.blocos.find((x) => x.id === id); if (b) b.largura = span; });
-      state.panel.blocos = state.panel.blocos.filter((b) => b.id !== dragId);
-      const index = state.panel.blocos.findIndex((b) => b.id === target.node.dataset.id) + (target.after ? 1 : 0);
-      state.panel.blocos.splice(index, 0, moving);
-      renderBlocks(); saveDraft();
-      if (plan.spans.size) toast(plan.hint === 'Divide a linha para caber' ? 'A linha foi redividida para o bloco caber.' : 'A largura do bloco foi ajustada ao espaço da linha.');
-    }
     dragId = null;
   });
   el.blocks.addEventListener('dragend', () => {
     dragId = null;
-    clearDropMarks();
     el.blocks.querySelectorAll('.dragging').forEach((n) => n.classList.remove('dragging'));
   });
 
@@ -1031,38 +1793,45 @@
   }
   function selectedCode(block, dimension) {
     const f = state.panelFilters.find((x) => x.origem === block.id && x.campo === dimension);
-    return f ? f.valores[0] : null;
+    return f ? f.valores.map(String) : [];
   }
+  function isSelected(selection, code) { return selection.includes(String(code)); }
+  function isDimmed(selection, code) { return selection.length > 0 && !selection.includes(String(code)); }
   function renderResult(body, block) {
     const result = block.resultado; const spec = result.especificacao;
     drawBase = spec.base;
+    drawAppearance = appearanceOf(block);
     if (!state.catalogs[spec.base]) ensureCatalog(spec.base).then(() => { const node = document.getElementById(`b-${block.id}`); if (node && block.resultado) drawBlock(node, block); });
     const kind = block.vista === 'tabela' ? 'tabela' : spec.visual.tipo;
-    if (kind === 'indicador') { body.innerHTML = kpiHtml(result, block); return; }
-    if (kind === 'tabela' || !result.linhas.length) { body.innerHTML = tableHtml(result); return; }
+    if (kind === 'indicador') { body.innerHTML = kpiHtml(result, block); drawAppearance = null; return; }
+    if (kind === 'tabela' || !result.linhas.length) { body.innerHTML = tableHtml(result, block); drawAppearance = null; return; }
     if (kind === 'mapa') {
       const uf = spec.recorte.uf;
       if (!geoCache[uf]) {
         body.innerHTML = '<div class="skeleton"><span></span><p>Carregando a malha dos municípios (IBGE)…</p></div>';
         geoRequests[uf] ||= api('studio_geo', { uf }).then((geo) => { geoCache[uf] = geo; }).catch((error) => { geoCache[uf] = { erro: error.message }; });
         geoRequests[uf].then(() => { if (block.resultado === result && body.isConnected) renderResult(body, block); });
+        drawAppearance = null;
         return;
       }
-      body.innerHTML = geoCache[uf].erro ? `<div class="block-error"><strong>Mapa indisponível</strong><p>${escapeHtml(geoCache[uf].erro)}</p></div>${tableHtml(result)}` : mapSvg(result, block, geoCache[uf]);
+      body.innerHTML = geoCache[uf].erro ? `<div class="block-error"><strong>Mapa indisponível</strong><p>${escapeHtml(geoCache[uf].erro)}</p></div>${tableHtml(result, block)}` : mapSvg(result, block, geoCache[uf]);
+      drawAppearance = null;
       return;
     }
     const draw = () => {
       const width = Math.max(240, body.clientWidth || 520);
-      let tall = block.largura >= 8 ? 270 : 240;
-      if (block.altura) tall = Math.max(110, block.altura - (body._legendH ?? 40) - 20);
+      drawAppearance = appearanceOf(block);
+      const chrome = 102 + (result.notas?.length ? 30 : 0);
+      let tall = Math.max(140, blockHeightPx(block) - chrome - (body._legendH ?? 0));
       drawBase = spec.base;
       const draw = { linha: lineSvg, area: (r, w, h, b) => lineSvg(r, w, h, b, true), barras: barsSvg, barras_horizontais: hbarsSvg, rosca: donutSvg,
         barras_empilhadas: (r, w, h, b) => stackedSvg(r, w, h, b, false), barras_100: (r, w, h, b) => stackedSvg(r, w, h, b, true), combinado: comboSvg }[kind] || barsSvg;
       body.innerHTML = draw(result, width, tall, block) + legendHtml(result, kind, block);
-      if (block.altura) {  // mede a legenda de verdade e acerta o gráfico para caber na altura pedida
-        const legendH = Math.max(0, body.scrollHeight - (body.querySelector('svg.chart')?.getBoundingClientRect().height || tall) - 20);
-        if (Math.abs(legendH - (body._legendH ?? 40)) > 6) { body._legendH = legendH; const fit = Math.max(110, block.altura - legendH - 20); body.innerHTML = draw(result, width, fit, block) + legendHtml(result, kind, block); }
+      if (block.altura) {  // reserva espaço real para título, rodapé e legenda dentro do tamanho escolhido
+        const legendH = Math.max(0, body.scrollHeight - (body.querySelector('svg.chart')?.clientHeight || tall) - 20);
+        if (Math.abs(legendH - (body._legendH ?? 0)) > 6) { body._legendH = legendH; const fit = Math.max(140, blockHeightPx(block) - chrome - legendH); body.innerHTML = draw(result, width, fit, block) + legendHtml(result, kind, block); }
       }
+      drawAppearance = null;
     };
     draw();
     if (!body._observer) {
@@ -1071,18 +1840,19 @@
       body._observer.observe(body);
     }
   }
-  const COMBO_BAR_COLORS = (i) => (i === 0 ? baseColor() : ['#5b6b8c', '#9fb1c4', '#14a391'][(i - 1) % 3]);
+  const COMBO_BAR_COLORS = (i) => drawAppearance?.seriesColors?.[i] || (drawAppearance?.palette === 'azuis' ? TABULA_BLUE_PALETTE[i % TABULA_BLUE_PALETTE.length] : (i === 0 ? baseColor() : ['#8da4be', '#b4c7df', '#81b5ad'][(i - 1) % 3]));
+  const COMBO_LINE_COLOR = () => { const colors = drawAppearance?.seriesColors || []; return colors[colors.length - 1] || (drawAppearance?.palette === 'azuis' ? '#174a80' : '#71849b'); };
   function legendHtml(result, kind, block) {
     if (kind === 'rosca') return '';
     if (kind === 'combinado') {
       const bars = result.medidas.slice(0, -1); const m1 = result.medidas[result.medidas.length - 1];
-      return `<div class="legend">${bars.map((m, k) => `<span class="lg"><i style="background:${COMBO_BAR_COLORS(k)}"></i>${escapeHtml(m.label)} (barras, eixo esquerdo)</span>`).join('')}<span class="lg line"><i style="background:#e08a2c"></i>${escapeHtml(m1.label)} (linha, eixo direito)</span>${result.meta?.valor ? `<span class="lg goal"><i></i>Meta ${result.meta.valor}%</span>` : ''}</div>`;
+      return `<div class="legend">${bars.map((m, k) => `<span class="lg"><i style="background:${COMBO_BAR_COLORS(k)}"></i>${escapeHtml(m.label)} (barras, eixo esquerdo)</span>`).join('')}<span class="lg line"><i style="background:${COMBO_LINE_COLOR()}"></i>${escapeHtml(m1.label)} (linha, eixo direito)</span>${result.meta?.valor ? `<span class="lg goal"><i></i>Meta ${result.meta.valor}%</span>` : ''}</div>`;
     }
     const series = seriesOf(result); const colDim = result.dimensoes.colunas;
-    const selected = colDim ? selectedCode(block, colDim) : null;
+    const selected = colDim ? selectedCode(block, colDim) : [];
     const goal = result.meta?.valor ? `<span class="lg goal"><i></i>Meta ${result.meta.valor}%</span>` : '';
     const gap = result.meses_incompletos?.length && result.dimensoes.linhas === 'mes' ? `<span class="lg gap"><i></i>${escapeHtml(gapLabel(result))}</span>` : '';
-    const items = series.length > 1 ? series.map((s) => `<button type="button" class="lg ${selected && selected !== s.key ? 'dim' : ''}" data-dim="${escapeHtml(colDim)}" data-code="${escapeHtml(s.key)}" data-label="${escapeHtml(s.name)}"><i style="background:${s.color}"></i>${escapeHtml(s.name)}</button>`).join('') : '';
+    const items = series.length > 1 ? series.map((s) => `<button type="button" class="lg ${isDimmed(selected, s.key) ? 'dim' : ''} ${isSelected(selected, s.key) ? 'sel' : ''}" data-dim="${escapeHtml(colDim)}" data-code="${escapeHtml(s.key)}" data-label="${escapeHtml(s.name)}"><i style="background:${s.color}"></i>${escapeHtml(s.name)}</button>`).join('') : '';
     if (!items && !goal && !gap) return '';
     return `<div class="legend">${items}${goal}${gap}</div>`;
   }
@@ -1132,9 +1902,9 @@
     svg += gridLines(left, width - right, top, h, max, unit) + goalLine(result, left, width - right, top, h, max);
     const step = Math.ceil(n / Math.max(1, Math.floor(w / 46)));
     const axisLabel = (label) => (rowDim === 'mes' ? String(label).slice(0, 3).toLowerCase() : String(label).replace(/^SE\s*/, '').slice(0, 8));
-    labels.forEach((label, i) => { if (i % step === 0) svg += `<text x="${x(i)}" y="${H - 8}" class="tick ${selected && selected !== result.linhas[i] ? 'dim' : ''}" text-anchor="middle">${escapeHtml(axisLabel(label))}</text>`; });
+    labels.forEach((label, i) => { if (i % step === 0) svg += `<text x="${x(i)}" y="${H - 8}" class="tick ${isDimmed(selected, result.linhas[i]) ? 'dim' : ''} ${isSelected(selected, result.linhas[i]) ? 'sel-label' : ''}" text-anchor="middle">${escapeHtml(axisLabel(label))}</text>`; });
     if (rowDim === 'semana') svg += `<text x="${width - right}" y="${H - 8 + 0}" class="tick" text-anchor="end" dy="-12">SE</text>`;
-    if (selected) { const si = result.linhas.indexOf(selected); if (si >= 0) svg += `<line x1="${x(si)}" x2="${x(si)}" y1="${top}" y2="${top + h}" class="sel-line"/>`; }
+    selected.forEach((code) => { const si = result.linhas.indexOf(code); if (si >= 0) svg += `<line x1="${x(si)}" x2="${x(si)}" y1="${top}" y2="${top + h}" class="sel-line"/>`; });
     for (const s of series) {
       let path = ''; let pen = false;
       s.values.forEach((v, i) => { if (v === null) { pen = false; return; } path += `${pen ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`; pen = true; });
@@ -1150,10 +1920,10 @@
     for (const s of series) {
       s.values.forEach((v, i) => {
         if (v === null) return;
-        svg += `<circle cx="${x(i)}" cy="${y(v)}" r="3.6" fill="#fff" stroke="${s.color}" stroke-width="2" class="hit" data-dim="${escapeHtml(rowDim)}" data-code="${escapeHtml(result.linhas[i])}" data-label="${escapeHtml(labels[i])}"><title>${escapeHtml(labels[i])} · ${escapeHtml(s.name)}: ${fmtv(v)}</title></circle>`;
+        svg += `<circle cx="${x(i)}" cy="${y(v)}" r="3.6" fill="#fff" stroke="${s.color}" stroke-width="2" class="hit ${isSelected(selected, result.linhas[i]) ? 'sel' : ''}" data-dim="${escapeHtml(rowDim)}" data-code="${escapeHtml(result.linhas[i])}" data-label="${escapeHtml(labels[i])}"><title>${escapeHtml(labels[i])} · ${escapeHtml(s.name)}: ${fmtv(v)}</title></circle>`;
       });
     }
-    if (series.length === 1 && n <= 12) series[0].values.forEach((v, i) => { if (v !== null) svg += `<text x="${x(i)}" y="${y(v) - 9}" class="val" text-anchor="middle">${compact(v, unit)}</text>`; });
+    if (series.length === 1 && n <= 6) series[0].values.forEach((v, i) => { if (v !== null) svg += `<text x="${x(i)}" y="${y(v) - 9}" class="val" text-anchor="middle">${compact(v, unit)}</text>`; });
     return svg + '</svg>';
   }
   function gapLabel(result) { return result.rotulo_incompleto || 'SINASC incompleto'; }
@@ -1175,7 +1945,7 @@
     const band = w / n; const inner = band * (series.length > 1 ? 0.78 : 0.62); const bw = inner / series.length;
     const rowDim = result.dimensoes.linhas; const colDim = result.dimensoes.colunas;
     const perBar = series.length === 1 && hasFixedColors(rowDim);
-    const selRow = selectedCode(block, rowDim); const selCol = colDim ? selectedCode(block, colDim) : null;
+    const selRow = selectedCode(block, rowDim); const selCol = colDim ? selectedCode(block, colDim) : [];
     let svg = `<svg class="chart" viewBox="0 0 ${width} ${H}" role="img" aria-label="Gráfico de barras">${gridLines(left, width - right, top, h, max, unit)}${gapBands(result, left, band, top, h, block.id)}`;
     labels.forEach((label, i) => {
       const cx = left + band * i + band / 2; const rowCode = result.linhas[i];
@@ -1183,17 +1953,18 @@
         const v = s.values[i]; if (v === null) return;
         const bh = Math.max(1, (h * v) / max); const bx = left + band * i + (band - inner) / 2 + bw * j;
         const color = perBar ? colorFor(rowDim, rowCode, i) : s.color;
-        const dim = (selRow && selRow !== rowCode) || (selCol && selCol !== s.key);
+        const dim = isDimmed(selRow, rowCode) || isDimmed(selCol, s.key);
         const target = series.length > 1 ? `data-dim="${escapeHtml(colDim)}" data-code="${escapeHtml(s.key)}" data-label="${escapeHtml(s.name)}"` : `data-dim="${escapeHtml(rowDim)}" data-code="${escapeHtml(rowCode)}" data-label="${escapeHtml(label)}"`;
-        svg += `<rect x="${bx + 1}" y="${top + h - bh}" width="${Math.max(2, bw - 2)}" height="${bh}" rx="3" fill="${color}" class="hit ${dim ? 'dim' : ''}" ${target}><title>${escapeHtml(label)} · ${escapeHtml(s.name)}: ${fmtv(v)}</title></rect>`;
-        if (series.length === 1 && bw > 30) {
+        const selectedDatum = series.length > 1 ? isSelected(selCol, s.key) : isSelected(selRow, rowCode);
+        svg += `<rect x="${bx + 1}" y="${top + h - bh}" width="${Math.max(2, bw - 2)}" height="${bh}" rx="3" fill="${color}" class="hit ${dim ? 'dim' : ''} ${selectedDatum ? 'sel' : ''}" ${target}><title>${escapeHtml(label)} · ${escapeHtml(s.name)}: ${fmtv(v)}</title></rect>`;
+        if (series.length === 1 && n <= 6 && bw > 40) {
           const inside = bh > 22;
-          svg += `<text x="${bx + bw / 2}" y="${inside ? top + h - bh + 14 : top + h - bh - 5}" class="val ${inside ? 'in' : ''}" text-anchor="middle">${compact(v, unit)}</text>`;
+          svg += `<text x="${bx + bw / 2}" y="${inside ? top + h - bh + 14 : top + h - bh - 5}" class="val ${inside ? `in ${contrastLabelClass(color)}` : ''}" text-anchor="middle">${compact(v, unit)}</text>`;
         }
       });
       const maxChars = Math.max(4, Math.floor(band / 6.4));
       const short = String(label).length > maxChars ? String(label).slice(0, maxChars - 1) + '…' : label;
-      svg += `<text x="${cx}" y="${H - 14}" class="tick ${selRow && selRow !== rowCode ? 'dim' : ''}" text-anchor="middle"><title>${escapeHtml(label)}</title>${escapeHtml(short)}</text>`;
+      svg += `<text x="${cx}" y="${H - 14}" class="tick ${isDimmed(selRow, rowCode) ? 'dim' : ''} ${isSelected(selRow, rowCode) ? 'sel-label' : ''}" text-anchor="middle"><title>${escapeHtml(label)}</title>${escapeHtml(short)}</text>`;
     });
     return svg + goalLine(result, left, width - right, top, h, max) + '</svg>';
   }
@@ -1209,11 +1980,11 @@
     let paths = '';
     for (const [code, d] of Object.entries(geo.municipios)) {
       const v = values[code]; const name = result.rotulos.linhas[code] || code;
-      const dim = sel && sel !== code;
-      paths += `<path d="${d}" style="fill:${fill(v)}" class="town hit ${dim ? 'dim' : ''} ${code === main ? 'main' : ''} ${code === sel ? 'sel' : ''}" data-dim="municipio" data-code="${escapeHtml(code)}" data-label="${escapeHtml(name)}"><title>${escapeHtml(name)} · ${escapeHtml(m.label)}: ${fmt(v ?? null, m.decimals, m.unit)}</title></path>`;
+      const dim = isDimmed(sel, code);
+      paths += `<path d="${d}" style="fill:${fill(v)}" class="town hit ${dim ? 'dim' : ''} ${sel.includes(String(code)) ? 'sel' : ''} ${code === main ? 'main' : ''}" data-dim="municipio" data-code="${escapeHtml(code)}" data-label="${escapeHtml(name)}"><title>${escapeHtml(name)} · ${escapeHtml(m.label)}: ${fmt(v ?? null, m.decimals, m.unit)}</title></path>`;
     }
     const ranked = Object.entries(values).sort((a, b) => b[1] - a[1]);
-    const item = ([code, v]) => `<li data-dim="municipio" data-code="${escapeHtml(code)}" data-label="${escapeHtml(result.rotulos.linhas[code] || code)}"><span>${escapeHtml(result.rotulos.linhas[code] || code)}</span><b>${fmt(v, m.decimals, m.unit)}</b></li>`;
+    const item = ([code, v]) => `<li class="${isDimmed(sel, code) ? 'dim' : ''} ${isSelected(sel, code) ? 'sel' : ''}" data-dim="municipio" data-code="${escapeHtml(code)}" data-label="${escapeHtml(result.rotulos.linhas[code] || code)}"><span>${escapeHtml(result.rotulos.linhas[code] || code)}</span><b>${fmt(v, m.decimals, m.unit)}</b></li>`;
     return `<div class="map-wrap"><svg class="chart map" viewBox="-6 -6 ${geo.largura + 12} ${geo.altura + 12}" role="img" aria-label="Mapa por município">${paths}</svg>
       <div class="map-side"><div class="map-legend"><span>${fmt(lo, m.decimals, m.unit)}</span><i style="background:linear-gradient(90deg, color-mix(in srgb, ${color} 10%, #f6f3fa), ${color})"></i><span>${fmt(hi, m.decimals, m.unit)}</span></div>
         <p class="map-note"><i></i>sem dado · contorno escuro: ${escapeHtml(result.especificacao.recorte.municipio_nome || 'município do painel')}</p>
@@ -1228,7 +1999,7 @@
     const max = percent ? 100 : niceMax(Math.max(1, ...totals) * 1.05);
     const n = labels.length; const band = w / n; const bw = Math.min(64, band * 0.62);
     const rowDim = result.dimensoes.linhas; const colDim = result.dimensoes.colunas;
-    const selRow = selectedCode(block, rowDim); const selCol = colDim ? selectedCode(block, colDim) : null;
+    const selRow = selectedCode(block, rowDim); const selCol = colDim ? selectedCode(block, colDim) : [];
     let svg = `<svg class="chart" viewBox="0 0 ${width} ${H}" role="img" aria-label="Barras empilhadas">${gridLines(left, width - right, top, h, max, percent ? '%' : result.medidas[0].unit)}`;
     labels.forEach((label, i) => {
       const cx = left + band * i + band / 2; let acc = 0; const rowCode = result.linhas[i];
@@ -1236,13 +2007,14 @@
         const raw = s.values[i] || 0; if (!raw) return;
         const v = percent ? (totals[i] ? (100 * raw) / totals[i] : 0) : raw;
         const bh = (h * v) / max; const by = top + h - (h * (acc + v)) / max; acc += v;
-        const dim = (selRow && selRow !== rowCode) || (selCol && selCol !== s.key);
-        svg += `<rect x="${cx - bw / 2}" y="${by}" width="${bw}" height="${Math.max(0.5, bh - 1)}" fill="${s.color}" class="hit ${dim ? 'dim' : ''}" data-dim="${escapeHtml(colDim)}" data-code="${escapeHtml(s.key)}" data-label="${escapeHtml(s.name)}"><title>${escapeHtml(label)} · ${escapeHtml(s.name)}: ${fmtv(raw)}${percent ? ` (${fmt(v, 1)}%)` : ''}</title></rect>`;
-        if (bh > 16 && bw > 30) svg += `<text x="${cx}" y="${by + bh / 2 + 3.5}" class="val in" text-anchor="middle">${percent ? `${fmt(v, 0)}%` : compact(raw)}</text>`;
+        const dim = isDimmed(selRow, rowCode) || isDimmed(selCol, s.key);
+        const selectedDatum = isSelected(selRow, rowCode) || (colDim && isSelected(selCol, s.key));
+        svg += `<rect x="${cx - bw / 2}" y="${by}" width="${bw}" height="${Math.max(0.5, bh - 1)}" fill="${s.color}" class="hit ${dim ? 'dim' : ''} ${selectedDatum ? 'sel' : ''}" data-dim="${escapeHtml(colDim)}" data-code="${escapeHtml(s.key)}" data-label="${escapeHtml(s.name)}"><title>${escapeHtml(label)} · ${escapeHtml(s.name)}: ${fmtv(raw)}${percent ? ` (${fmt(v, 1)}%)` : ''}</title></rect>`;
+        if (bh > 16 && bw > 30) svg += `<text x="${cx}" y="${by + bh / 2 + 3.5}" class="val in ${contrastLabelClass(s.color)}" text-anchor="middle">${percent ? `${fmt(v, 0)}%` : compact(raw)}</text>`;
       });
       if (!percent && totals[i]) svg += `<text x="${cx}" y="${top + h - (h * totals[i]) / max - 5}" class="val" text-anchor="middle">${compact(totals[i])}</text>`;
       const maxChars = Math.max(4, Math.floor(band / 6.4));
-      svg += `<text x="${cx}" y="${H - 14}" class="tick hit-label ${selRow && selRow !== rowCode ? 'dim' : ''}" text-anchor="middle" data-dim="${escapeHtml(rowDim)}" data-code="${escapeHtml(rowCode)}" data-label="${escapeHtml(label)}"><title>${escapeHtml(label)}</title>${escapeHtml(String(label).length > maxChars ? String(label).slice(0, maxChars - 1) + '…' : label)}</text>`;
+      svg += `<text x="${cx}" y="${H - 14}" class="tick hit-label ${isDimmed(selRow, rowCode) ? 'dim' : ''} ${isSelected(selRow, rowCode) ? 'sel-label' : ''}" text-anchor="middle" data-dim="${escapeHtml(rowDim)}" data-code="${escapeHtml(rowCode)}" data-label="${escapeHtml(label)}"><title>${escapeHtml(label)}</title>${escapeHtml(String(label).length > maxChars ? String(label).slice(0, maxChars - 1) + '…' : label)}</text>`;
     });
     return svg + '</svg>';
   }
@@ -1262,19 +2034,19 @@
     for (let i = 0; i <= 4; i += 1) svg += `<text x="${width - right + 7}" y="${top + h - (h * i) / 4 + 3}" class="tick" text-anchor="start">${compact((max1 * i) / 4, m1.unit)}</text>`;
     if (result.meta?.valor && m1.unit === '%') { const gy = y1(result.meta.valor); svg += `<line x1="${left}" x2="${width - right}" y1="${gy}" y2="${gy}" class="goal-line"/>`; }
     labels.forEach((label, i) => {
-      const code = result.linhas[i]; const dim = sel && sel !== code;
+      const code = result.linhas[i]; const dim = isDimmed(sel, code);
       bars.forEach((m, k) => {
         const v = vb[k][i]; if (v === null) return;
         const bh = (h * v) / max0; const bx = x(i) - (bw * bars.length) / 2 + bw * k;
-        svg += `<rect x="${bx}" y="${top + h - bh}" width="${Math.max(1, bw - (bars.length > 1 ? 2 : 0))}" height="${bh}" rx="3" fill="${COMBO_BAR_COLORS(k)}" opacity=".85" class="hit ${dim ? 'dim' : ''}" data-dim="${escapeHtml(rowDim)}" data-code="${escapeHtml(code)}" data-label="${escapeHtml(label)}"><title>${escapeHtml(label)} · ${escapeHtml(m.label)}: ${fmt(v, m.decimals, m.unit)}</title></rect>`;
+        svg += `<rect x="${bx}" y="${top + h - bh}" width="${Math.max(1, bw - (bars.length > 1 ? 2 : 0))}" height="${bh}" rx="3" fill="${COMBO_BAR_COLORS(k)}" opacity=".85" class="hit ${dim ? 'dim' : ''} ${isSelected(sel, code) ? 'sel' : ''}" data-dim="${escapeHtml(rowDim)}" data-code="${escapeHtml(code)}" data-label="${escapeHtml(label)}"><title>${escapeHtml(label)} · ${escapeHtml(m.label)}: ${fmt(v, m.decimals, m.unit)}</title></rect>`;
       });
       const maxChars = Math.max(4, Math.floor(band / 6.4));
-      svg += `<text x="${x(i)}" y="${H - 14}" class="tick ${dim ? 'dim' : ''}" text-anchor="middle">${escapeHtml(String(label).length > maxChars ? String(label).slice(0, maxChars - 1) + '…' : label)}</text>`;
+      svg += `<text x="${x(i)}" y="${H - 14}" class="tick ${dim ? 'dim' : ''} ${isSelected(sel, code) ? 'sel-label' : ''}" text-anchor="middle">${escapeHtml(String(label).length > maxChars ? String(label).slice(0, maxChars - 1) + '…' : label)}</text>`;
     });
     let path = ''; let pen = false;
     v1.forEach((v, i) => { if (v === null) { pen = false; return; } path += `${pen ? 'L' : 'M'}${x(i).toFixed(1)},${y1(v).toFixed(1)}`; pen = true; });
-    svg += `<path d="${path}" fill="none" stroke="#e08a2c" stroke-width="2.6" stroke-linejoin="round"/>`;
-    v1.forEach((v, i) => { if (v !== null) svg += `<circle cx="${x(i)}" cy="${y1(v)}" r="3.6" fill="#fff" stroke="#e08a2c" stroke-width="2"><title>${escapeHtml(labels[i])} · ${escapeHtml(m1.label)}: ${fmt(v, m1.decimals, m1.unit)}</title></circle><text x="${x(i)}" y="${y1(v) - 8}" class="val" text-anchor="middle">${compact(v, m1.unit)}</text>`; });
+    svg += `<path d="${path}" fill="none" stroke="${COMBO_LINE_COLOR()}" stroke-width="2.6" stroke-linejoin="round"/>`;
+    v1.forEach((v, i) => { if (v !== null) svg += `<circle cx="${x(i)}" cy="${y1(v)}" r="3.6" fill="#fff" stroke="${COMBO_LINE_COLOR()}" stroke-width="2" class="hit ${isSelected(sel, result.linhas[i]) ? 'sel' : ''}" data-dim="${escapeHtml(rowDim)}" data-code="${escapeHtml(result.linhas[i])}" data-label="${escapeHtml(labels[i])}"><title>${escapeHtml(labels[i])} · ${escapeHtml(m1.label)}: ${fmt(v, m1.decimals, m1.unit)}</title></circle><text x="${x(i)}" y="${y1(v) - 8}" class="val" text-anchor="middle">${compact(v, m1.unit)}</text>`; });
     return svg + '</svg>';
   }
   function hbarsSvg(result, width, _H, block) {
@@ -1283,16 +2055,16 @@
     const perBar = series.length === 1 && hasFixedColors(rowDim);
     const rowH = series.length > 1 ? Math.max(34, 12 * series.length + 12) : 34; const top = 6; const left = Math.min(width >= 640 ? 240 : 190, Math.max(104, width * 0.34)); const right = 74;
     const H = top + rowH * labels.length + 8; const w = width - left - right; const max = axisMax(result, series);
-    const selRow = selectedCode(block, rowDim);
+    const selRow = selectedCode(block, rowDim); const selCol = colDim ? selectedCode(block, colDim) : [];
     let svg = `<svg class="chart" viewBox="0 0 ${width} ${H}" role="img" aria-label="Gráfico de barras horizontais">`;
     if (result.meta?.valor) { const gx = left + (w * result.meta.valor) / max; svg += `<line x1="${gx}" x2="${gx}" y1="0" y2="${H - 4}" class="goal-line"/><text x="${gx + 4}" y="${H - 4}" class="goal-text">meta ${result.meta.valor}%</text>`; }
     labels.forEach((label, i) => {
       const y0 = top + rowH * i; const rowCode = result.linhas[i];
       const detail = result.detalhes?.[rowCode] || '';
-      const dimRow = selRow && selRow !== rowCode;
+      const dimRow = isDimmed(selRow, rowCode);
       const lines = wrapLabel(label, Math.floor((left - 12) / 6.1));
       const firstY = y0 + rowH / 2 + 4 - (lines.length - 1) * 6;
-      svg += `<text x="${left - 9}" y="${firstY}" class="tick strong ${dimRow ? 'dim' : ''}" text-anchor="end"><title>${escapeHtml(detail || label)}</title>${lines.map((line, k) => `<tspan x="${left - 9}" ${k ? 'dy="12"' : ''}>${escapeHtml(line)}</tspan>`).join('')}</text>`;
+      svg += `<text x="${left - 9}" y="${firstY}" class="tick strong ${dimRow ? 'dim' : ''} ${isSelected(selRow, rowCode) ? 'sel-label' : ''}" text-anchor="end"><title>${escapeHtml(detail || label)}</title>${lines.map((line, k) => `<tspan x="${left - 9}" ${k ? 'dy="12"' : ''}>${escapeHtml(line)}</tspan>`).join('')}</text>`;
       svg += `<rect x="${left}" y="${y0 + 3}" width="${w}" height="${rowH - 6}" rx="4" class="track"/>`;
       series.forEach((s, j) => {
         const v = s.values[i]; if (v === null) return;
@@ -1300,7 +2072,9 @@
         const bw = Math.max(2, (w * v) / max);
         const color = perBar ? colorFor(rowDim, rowCode, i) : s.color;
         const target = series.length > 1 ? `data-dim="${escapeHtml(colDim)}" data-code="${escapeHtml(s.key)}" data-label="${escapeHtml(s.name)}"` : `data-dim="${escapeHtml(rowDim)}" data-code="${escapeHtml(rowCode)}" data-label="${escapeHtml(label)}"`;
-        svg += `<rect x="${left}" y="${by}" width="${bw}" height="${bh}" rx="3" fill="${color}" class="hit ${dimRow ? 'dim' : ''}" ${target}><title>${escapeHtml(label)} · ${escapeHtml(s.name)}: ${fmtv(v)}</title></rect><text x="${left + bw + 6}" y="${by + bh - 4}" class="val" text-anchor="start">${fmtv(v)}</text>`;
+        const dimDatum = dimRow || isDimmed(selCol, s.key);
+        const selectedDatum = isSelected(selRow, rowCode) || isSelected(selCol, s.key);
+        svg += `<rect x="${left}" y="${by}" width="${bw}" height="${bh}" rx="3" fill="${color}" class="hit ${dimDatum ? 'dim' : ''} ${selectedDatum ? 'sel' : ''}" ${target}><title>${escapeHtml(label)} · ${escapeHtml(s.name)}: ${fmtv(v)}</title></rect><text x="${left + bw + 6}" y="${by + bh - 4}" class="val" text-anchor="start">${fmtv(v)}</text>`;
       });
     });
     return svg + '</svg>';
@@ -1318,20 +2092,22 @@
   function donutSvg(result, width, _H, block) {
     const series = seriesOf(result)[0]; const labels = result.linhas.map((r) => result.rotulos.linhas[r]); const fmtv = measureFmt(result);
     const rowDim = result.dimensoes.linhas; const selRow = selectedCode(block, rowDim);
-    const total = series.values.reduce((a, v) => a + (v || 0), 0) || 1;
+    const hidden = new Set(appearanceOf(block).hiddenItems || []);
+    const visible = result.linhas.map((code, index) => ({ code: String(code), index, value: series.values[index] || 0 })).filter((item) => !hidden.has(item.code));
+    if (!visible.length) return '<div class="donut-empty">Nenhum resultado selecionado.<br>Abra a aparência para exibir categorias.</div>';
+    const totalValue = visible.reduce((sum, item) => sum + item.value, 0); const total = totalValue || 1;
     const size = 180; const r = 70, cx = size / 2, cy = size / 2, sw = 28;
     let angle = -Math.PI / 2; let arcs = '';
-    series.values.forEach((v, i) => {
+    visible.forEach(({ value: v, index: i, code }) => {
       if (!v) return; const frac = v / total; const a2 = angle + frac * Math.PI * 2;
       const large = frac > 0.5 ? 1 : 0; const p1 = [cx + r * Math.cos(angle), cy + r * Math.sin(angle)]; const p2 = [cx + r * Math.cos(a2 - 1e-4), cy + r * Math.sin(a2 - 1e-4)];
-      const code = result.linhas[i];
-      arcs += `<path d="M${p1[0]},${p1[1]} A${r},${r} 0 ${large} 1 ${p2[0]},${p2[1]}" fill="none" stroke="${colorFor(rowDim, code, i)}" stroke-width="${sw}" class="hit ${selRow && selRow !== code ? 'dim' : ''}" data-dim="${escapeHtml(rowDim)}" data-code="${escapeHtml(code)}" data-label="${escapeHtml(labels[i])}"><title>${escapeHtml(labels[i])}: ${fmtv(v)} (${fmt(100 * frac, 1)}%)</title></path>`;
+      arcs += `<path d="M${p1[0]},${p1[1]} A${r},${r} 0 ${large} 1 ${p2[0]},${p2[1]}" fill="none" stroke="${colorFor(rowDim, code, i)}" stroke-width="${sw}" class="hit ${isDimmed(selRow, code) ? 'dim' : ''} ${isSelected(selRow, code) ? 'sel' : ''}" data-dim="${escapeHtml(rowDim)}" data-code="${escapeHtml(code)}" data-label="${escapeHtml(labels[i])}"><title>${escapeHtml(labels[i])}: ${fmtv(v)} (${fmt(100 * frac, 1)}%)</title></path>`;
       angle = a2;
     });
-    const legend = labels.map((label, i) => { const code = result.linhas[i]; return `<li><button type="button" class="${selRow && selRow !== code ? 'dim' : ''}" data-dim="${escapeHtml(rowDim)}" data-code="${escapeHtml(code)}" data-label="${escapeHtml(label)}"><i style="background:${colorFor(rowDim, code, i)}"></i><span>${escapeHtml(label)}</span><b>${fmtv(series.values[i])}</b><em>${fmt(100 * (series.values[i] || 0) / total, 1)}%</em></button></li>`; }).join('');
-    return `<div class="donut"><svg viewBox="0 0 ${size} ${size}" width="${Math.min(size, Math.max(130, width * 0.42))}" role="img" aria-label="Gráfico de rosca">${arcs}<text x="${cx}" y="${cy + 2}" text-anchor="middle" class="donut-total">${compact(total)}</text><text x="${cx}" y="${cy + 18}" text-anchor="middle" class="tick">${escapeHtml(result.base?.unidade_contagem || 'total')}</text></svg><ul class="donut-legend">${legend}</ul></div>`;
+    const legend = visible.map(({ code, index: i, value }) => { const label = labels[i]; return `<li><button type="button" class="${isDimmed(selRow, code) ? 'dim' : ''} ${isSelected(selRow, code) ? 'sel' : ''}" data-dim="${escapeHtml(rowDim)}" data-code="${escapeHtml(code)}" data-label="${escapeHtml(label)}"><i style="background:${colorFor(rowDim, code, i)}"></i><span>${escapeHtml(label)}</span><b title="Valor: ${escapeHtml(fmtv(value))}">${fmt(100 * value / total, 1)}%</b></button></li>`; }).join('');
+    return `<div class="donut"><svg viewBox="0 0 ${size} ${size}" width="${Math.min(size, Math.max(130, width * 0.42))}" role="img" aria-label="Gráfico de rosca">${arcs}<text x="${cx}" y="${cy + 2}" text-anchor="middle" class="donut-total">${compact(totalValue)}</text><text x="${cx}" y="${cy + 18}" text-anchor="middle" class="tick">${escapeHtml(result.base?.unidade_contagem || 'total')}</text></svg><ul class="donut-legend">${legend}</ul></div>`;
   }
-  function sparkline(result, accent) {
+  function sparkline(result, accent, block) {
     const serie = (result.serie || []).slice();
     while (serie.length && serie[serie.length - 1].valor === null) serie.pop();  // meses sem SINASC no fim
     if (serie.length < 2) return '';
@@ -1344,8 +2120,9 @@
     values.forEach((v, i) => { if (v === null) { pen = false; return; } path += `${pen ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`; pen = true; });
     const firstValid = values.findIndex((v) => v !== null); let lastValid = values.length - 1; while (values[lastValid] === null) lastValid -= 1;
     if (values.slice(firstValid, lastValid + 1).every((v) => v !== null)) area = `${path}L${x(lastValid)},${H - pad}L${x(firstValid)},${H - pad}Z`;
-    const goalY = goal ? y(goal) : null;
-    return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${area ? `<path d="${area}" fill="${accent}" opacity=".1"/>` : ''}${goalY !== null ? `<line x1="0" x2="${W}" y1="${goalY}" y2="${goalY}" class="goal-line thin"/>` : ''}<path d="${path}" fill="none" stroke="${accent}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/><circle cx="${x(lastValid)}" cy="${y(values[lastValid])}" r="2.8" fill="${accent}"/></svg>
+    const goalY = goal ? y(goal) : null; const selected = selectedCode(block, 'mes');
+    const points = serie.map((point, i) => point.valor === null ? '' : `<circle cx="${x(i)}" cy="${y(point.valor)}" r="${isSelected(selected, point.mes) ? 4.2 : 2.8}" fill="${accent}" class="spark-point hit ${isSelected(selected, point.mes) ? 'sel' : ''}" data-dim="mes" data-code="${point.mes}" data-label="${MONTHS[point.mes - 1]}" aria-label="${MONTHS[point.mes - 1]}: ${fmt(point.valor, result.medidas[0].decimals, result.medidas[0].unit)}"><title>${MONTHS[point.mes - 1]}: ${fmt(point.valor, result.medidas[0].decimals, result.medidas[0].unit)}</title></circle>`).join('');
+    return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Série mensal; clique em um ponto para filtrar os demais gráficos">${area ? `<path d="${area}" fill="${accent}" opacity=".1"/>` : ''}${goalY !== null ? `<line x1="0" x2="${W}" y1="${goalY}" y2="${goalY}" class="goal-line thin"/>` : ''}<path d="${path}" fill="none" stroke="${accent}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>${points}</svg>
       <div class="spark-axis"><span>${MONTHS[serie[0].mes - 1]}</span><span>${MONTHS[serie[serie.length - 1].mes - 1]}</span></div>`;
   }
   function kpiHtml(result, block) {
@@ -1367,10 +2144,12 @@
       const ok = v !== null && v >= result.meta.valor;
       goal = `<div class="goal-bar ${ok ? 'ok' : 'low'}"><span style="width:${Math.min(100, (v || 0) / 1.2)}%;background:${ok ? '' : ''}"></span><i style="left:${result.meta.valor / 1.2}%"></i></div><span class="kpi-status ${ok ? 'ok' : 'low'}">${v === null ? 'sem cálculo no período' : ok ? `meta de ${result.meta.valor}% atingida` : `${fmt(result.meta.valor - v, 1)} p.p. abaixo da meta`}</span>`;
     }
-    return `<div class="kpi-card" style="--accent:${accent}"><div class="kpi-value">${fmt(v, m.decimals, m.unit)}</div><div class="kpi-sub">${escapeHtml(sub)}</div>${goal}${sparkline(result, accent)}${gapNote}</div>`;
+    return `<div class="kpi-card" style="--accent:${accent}"><div class="kpi-value">${fmt(v, m.decimals, m.unit)}</div><div class="kpi-sub">${escapeHtml(sub)}</div>${goal}${sparkline(result, accent, block)}${gapNote}</div>`;
   }
-  function tableHtml(result) {
+  function tableHtml(result, block) {
     const map = cellMap(result); const measures = result.medidas; const dims = result.dimensoes;
+    const tableAppearance = appearanceOf(block).table;
+    const selectedRows = dims.linhas ? selectedCode(block, dims.linhas) : [];
     const highlight = result.especificacao.visual?.destaque || '';
     const ranges = {};
     if (highlight === 'calor') for (const m of measures) { const vals = result.celulas.map((c) => c.valores[m.id]).filter((v) => typeof v === 'number'); ranges[m.id] = [Math.min(...vals), Math.max(...vals)]; }
@@ -1390,11 +2169,12 @@
       const gap = dims.linhas === 'mes' && result.meses_incompletos?.includes(Number(row));
       const cells = cols.map((col) => measures.map((m) => { const v = (map.get(`${row}|${col}`) || {})[m.id]; return `<td${cellStyle(m, v)}>${fmt(v, m.decimals, m.unit)}</td>`; }).join('')).join('');
       const totals = showRowTotal ? measures.map((m) => `<td class="tot">${fmt(result.totais_linha?.[row]?.[m.id], m.decimals, m.unit)}</td>`).join('') : '';
-      return `<tr class="${gap ? 'gap' : ''}"><th scope="row" ${dims.linhas ? `data-dim="${escapeHtml(dims.linhas)}" data-code="${escapeHtml(row)}" data-label="${escapeHtml(label)}"` : ''}>${escapeHtml(label)}${gap ? ` <small class="gap-tag">${escapeHtml(gapShort(result))}</small>` : ''}${detail ? `<small>${escapeHtml(detail)}</small>` : ''}</th>${cells}${totals}</tr>`;
+      const rowClass = [gap ? 'gap' : '', isDimmed(selectedRows, row) ? 'dim' : '', isSelected(selectedRows, row) ? 'sel' : ''].filter(Boolean).join(' ');
+      return `<tr class="${rowClass}"><th scope="row" ${dims.linhas ? `data-dim="${escapeHtml(dims.linhas)}" data-code="${escapeHtml(row)}" data-label="${escapeHtml(label)}"` : ''}>${escapeHtml(label)}${gap ? ` <small class="gap-tag">${escapeHtml(gapShort(result))}</small>` : ''}${detail ? `<small>${escapeHtml(detail)}</small>` : ''}</th>${cells}${totals}</tr>`;
     }).join('');
     const showTotal = dims.linhas && measures.some((m) => result.total_geral?.[m.id] !== null && result.total_geral?.[m.id] !== undefined);
     const totalRow = showTotal ? `<tr class="grand"><th scope="row">Total</th>${dims.colunas ? cols.map(() => measures.map(() => '<td></td>').join('')).join('') : ''}${measures.map((m) => `<td>${fmt(result.total_geral[m.id], m.decimals, m.unit)}</td>`).join('')}</tr>` : '';
-    return `<div class="table-wrap"><table class="s-table"><thead>${head1}${head2}</thead><tbody>${rows}${totalRow}</tbody></table></div>`;
+    return `<div class="table-wrap" data-head-align="${tableAppearance.headAlign}" data-row-align="${tableAppearance.rowAlign}" data-value-align="${tableAppearance.valueAlign}" data-orientation="${tableAppearance.orientation}"><table class="s-table"><thead>${head1}${head2}</thead><tbody>${rows}${totalRow}</tbody></table></div>`;
   }
 
   // ---------------------------------------------------------------- exportar
@@ -1424,6 +2204,34 @@
     const measure = catalog?.medidas.find((m) => m.tipo === 'soma')?.id || catalog?.medidas[0]?.id;
     return { versao_spec: 1, base: state.base, recorte: { ...(state.panel.recorte || readRecorte()) }, linhas: ['mes'], colunas: [], medidas: [measure], filtros: [], transformacao: '', visual: { tipo: 'linha', ordenar: '', limite: 0 } };
   }
+  function visualLabel(block) {
+    const id = block?.especificacao?.visual?.tipo;
+    return state.catalogs[block?.especificacao?.base]?.visuais?.find((visual) => visual.id === id)?.rotulo
+      || state.catalog?.visuais?.find((visual) => visual.id === id)?.rotulo
+      || ({ indicador: 'Indicador', linha: 'Linha', barras: 'Barras verticais', barras_horizontais: 'Barras horizontais', rosca: 'Rosca', tabela: 'Tabela', barras_empilhadas: 'Barras empilhadas', barras_100: 'Barras 100% empilhadas', area: 'Área', combinado: 'Barras + linha', mapa: 'Mapa' }[id] || 'Visual');
+  }
+  function closeVisualPicker() {
+    const popover = $('visualPickerPopover'); const trigger = $('visualPickerToggle');
+    if (popover) popover.hidden = true;
+    trigger?.setAttribute('aria-expanded', 'false');
+  }
+  function addEmptyVisual(visualId) {
+    const visual = state.catalog?.visuais?.find((item) => item.id === visualId);
+    if (!visual) { toast('Os tipos de visual desta base ainda estão carregando.'); return; }
+    closeVisualPicker(); closeInterpretation();
+    if (state.refining) setRefining(null);
+    const spec = blankSpec();
+    spec.linhas = []; spec.colunas = []; spec.medidas = []; spec.filtros = [];
+    spec.visual = { tipo: visual.id, ordenar: '', limite: 0 };
+    const block = { id: uid(), especificacao: spec, titulo: '', pedido: '', largura: defaultWidth(spec), vista: 'grafico', proprio: false, vazio_visual: true };
+    state.panel.blocos.push(block);
+    renderBlocks(); saveDraft(); setRefining(block.id);
+    requestAnimationFrame(() => {
+      el.askInput.focus();
+      const end = el.askInput.value.length; el.askInput.setSelectionRange(end, end);
+      el.askForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  }
   function optionList(name, items, selected, type = 'checkbox', searchable = false) {
     const list = items.map((item) => `<label class="opt" data-text="${escapeHtml((item.rotulo + ' ' + (item.detalhe || '')).toLowerCase())}"><input type="${type}" name="${name}" value="${escapeHtml(item.id)}" ${selected.includes(item.id) ? 'checked' : ''}><span>${escapeHtml(item.rotulo)}${item.detalhe ? `<small>${escapeHtml(item.detalhe)}</small>` : ''}</span></label>`).join('');
     return `${searchable ? `<input type="search" class="opt-search" data-for="${name}" placeholder="Buscar…">` : ''}<div class="opts ${searchable ? 'scroll' : ''}" data-name="${name}">${list}</div>`;
@@ -1442,23 +2250,38 @@
     const filterHtml = filterDims.map((d) => {
       if (d.tipo === 'intervalo') {
         const range = spec.filtros.find((f) => f.campo === d.id);
-        return `<div class="ed-filter"><h4>${escapeHtml(d.rotulo)}</h4><div class="inline"><input type="number" name="int_min:${d.id}" min="0" max="120" placeholder="de" value="${range ? range.min : ''}"><input type="number" name="int_max:${d.id}" min="0" max="120" placeholder="até" value="${range && range.max < 200 ? range.max : ''}"></div></div>`;
+        return `<article class="ed-filter ed-filter-range"><div class="ed-filter-head"><h4>${escapeHtml(d.rotulo)}</h4><span class="ed-filter-count">Faixa</span></div><p class="ed-filter-help">Informe o intervalo desejado.</p><div class="ed-range-fields"><label><span>De</span><input type="number" name="int_min:${d.id}" min="0" max="120" placeholder="Mínimo" value="${range ? range.min : ''}"></label><label><span>Até</span><input type="number" name="int_max:${d.id}" min="0" max="120" placeholder="Máximo" value="${range && range.max < 200 ? range.max : ''}"></label></div></article>`;
       }
       const items = c.valores[d.id] || [];
       if (!items.length) return '';
-      return `<div class="ed-filter ${items.length > 12 ? 'wide' : ''}"><h4>${escapeHtml(d.rotulo)}</h4>${optionList(d.id, items, filterValues(d.id), 'checkbox', items.length > 12)}</div>`;
+      const selected = filterValues(d.id);
+      const searchable = items.length > 8;
+      return `<article class="ed-filter" data-filter-field="${escapeHtml(d.id)}"><div class="ed-filter-head"><h4>${escapeHtml(d.rotulo)}</h4><span class="ed-filter-count" data-filter-count="${escapeHtml(d.id)}">${selected.length ? `${selected.length} selecionado${selected.length === 1 ? '' : 's'}` : `${items.length} opções`}</span></div>${optionList(d.id, items, selected, 'checkbox', searchable)}</article>`;
     }).join('');
     el.editorBody.innerHTML = `
-      <section class="ed-row four">
-        <div><h4>Medidas</h4>${optionList('medidas', c.medidas, spec.medidas)}</div>
-        <div><h4>Linhas</h4>${dimSelect('linhas', spec.linhas[0] || '')}<h4>Colunas / séries</h4>${dimSelect('colunas', spec.colunas[0] || '')}</div>
-        <div><h4>Cálculo sobre a medida</h4><select name="transformacao">${c.transformacoes.map((t) => `<option value="${t.id}" ${(spec.transformacao || '') === t.id ? 'selected' : ''}>${escapeHtml(t.rotulo)}</option>`).join('')}</select>
-          <p class="ed-hint">% do total e acumulado valem para contagens; variação e acumulado pedem linhas por mês.</p></div>
-        <div><h4>Visual</h4><select name="visual">${c.visuais.map((v) => `<option value="${v.id}" ${spec.visual.tipo === v.id ? 'selected' : ''}>${escapeHtml(v.rotulo)}</option>`).join('')}</select>
-          <h4>Destaque na tabela</h4><select name="destaque">${(c.destaques || []).map((d) => `<option value="${d.id}" ${(spec.visual.destaque || '') === d.id ? 'selected' : ''}>${escapeHtml(d.rotulo)}</option>`).join('')}</select>
-          <h4>Ordem e limite</h4><div class="inline"><select name="ordenar"><option value="">natural</option><option value="desc" ${spec.visual.ordenar === 'desc' ? 'selected' : ''}>maiores primeiro</option><option value="asc" ${spec.visual.ordenar === 'asc' ? 'selected' : ''}>menores primeiro</option></select><input type="number" name="limite" min="0" max="50" value="${spec.visual.limite || 0}" title="0 = todas"></div></div>
+      <section class="ed-config-section" aria-labelledby="edConfigTitle">
+        <div class="ed-section-heading"><span class="ed-kicker">ETAPA 1 · CONFIGURAÇÃO</span><h3 id="edConfigTitle">Monte seu visual</h3><p>Escolha os dados e defina como eles serão apresentados.</p></div>
+        <div class="ed-config-grid">
+          <article class="ed-config-card">
+            <div class="ed-config-card-head"><span class="ed-config-index">01</span><div><h4>Dados do gráfico</h4><p>O que medir e como organizar os dados.</p></div></div>
+            <div class="ed-config-fields ed-data-fields">
+              <div class="ed-field ed-field-measures"><h5>Medidas <small>Selecione uma ou mais</small></h5>${optionList('medidas', c.medidas, spec.medidas)}</div>
+              <div class="ed-field"><h5>Linhas</h5>${dimSelect('linhas', spec.linhas[0] || '')}</div>
+              <div class="ed-field"><h5>Colunas ou séries</h5>${dimSelect('colunas', spec.colunas[0] || '')}</div>
+            </div>
+          </article>
+          <article class="ed-config-card">
+            <div class="ed-config-card-head"><span class="ed-config-index">02</span><div><h4>Apresentação</h4><p>Escolha o formato e o destaque dos resultados.</p></div></div>
+            <div class="ed-config-fields ed-presentation-fields">
+              <div class="ed-field"><h5>Visual</h5><select name="visual">${c.visuais.map((v) => `<option value="${v.id}" ${spec.visual.tipo === v.id ? 'selected' : ''}>${escapeHtml(v.rotulo)}</option>`).join('')}</select></div>
+              <div class="ed-field"><h5>Cálculo sobre a medida</h5><select name="transformacao">${c.transformacoes.map((t) => `<option value="${t.id}" ${(spec.transformacao || '') === t.id ? 'selected' : ''}>${escapeHtml(t.rotulo)}</option>`).join('')}</select><p class="ed-hint">Percentuais e acumulados dependem da medida e do período.</p></div>
+              <div class="ed-field"><h5>Destaque na tabela</h5><select name="destaque">${(c.destaques || []).map((d) => `<option value="${d.id}" ${(spec.visual.destaque || '') === d.id ? 'selected' : ''}>${escapeHtml(d.rotulo)}</option>`).join('')}</select></div>
+              <div class="ed-field"><h5>Ordem e limite</h5><div class="inline"><select name="ordenar"><option value="">Ordem natural</option><option value="desc" ${spec.visual.ordenar === 'desc' ? 'selected' : ''}>Maiores primeiro</option><option value="asc" ${spec.visual.ordenar === 'asc' ? 'selected' : ''}>Menores primeiro</option></select><input type="number" name="limite" min="0" max="50" value="${spec.visual.limite || 0}" title="0 = todas" aria-label="Limite de resultados"></div><p class="ed-hint">Limite 0 mostra todos os resultados.</p></div>
+            </div>
+          </article>
+        </div>
       </section>
-      <section class="ed-filters"><h3>Filtros</h3><div class="ed-filter-grid">${filterHtml}</div></section>`;
+      <section class="ed-filters" aria-labelledby="edFiltersTitle"><div class="ed-section-heading ed-filter-heading"><span class="ed-kicker">ETAPA 2 · REFINAMENTO</span><h3 id="edFiltersTitle">Filtros deste bloco</h3><p>Refine os resultados sem alterar os outros gráficos do painel.</p></div><div class="ed-filter-grid">${filterHtml}</div></section>`;
     el.editorBody.dataset.recorte = JSON.stringify(spec.recorte);
     el.editorBody.dataset.base = spec.base;
     // Guarda os nomes amigáveis ("Influenza (gripe)") para mantê-los se a seleção não mudar.
@@ -1496,9 +2319,14 @@
       const blockId = state.editing?.blockId;
       let block = blockId ? state.panel.blocos.find((b) => b.id === blockId) : null;
       const result = await runSpec(spec, () => { apply.textContent = 'Calculando…'; }, block ? panelFiltersFor(block) : state.panelFilters.map(({ campo, valores, rotulo }) => ({ campo, valores, rotulo })));
-      if (block) Object.assign(block, { especificacao: result.especificacao, titulo: result.titulo, resultado: result, erro: null, proprio: !sameRecorte(result.especificacao.recorte, state.panel.recorte), compararProprio: ownCompare(result.especificacao) });
+      if (block) {
+        const wasEmpty = isBlankVisual(block);
+        Object.assign(block, { especificacao: result.especificacao, titulo: result.titulo, resultado: result, erro: null, vazio_visual: false, proprio: !sameRecorte(result.especificacao.recorte, state.panel.recorte), compararProprio: ownCompare(result.especificacao) });
+        if (wasEmpty) { block.largura = defaultWidth(result.especificacao); delete block.largura_px; delete block.altura; }
+      }
       else { block = { id: uid(), especificacao: result.especificacao, titulo: result.titulo, pedido: '', largura: defaultWidth(result.especificacao), resultado: result, vista: 'grafico', proprio: false }; state.panel.blocos.push(block); }
       el.editorDialog.close(); renderBlocks(); saveDraft(); closeInterpretation();
+      if (blockId && state.refining === blockId) setRefining(null);
     } catch (error) {
       el.editorError.textContent = error.message;
     } finally { apply.disabled = false; apply.textContent = 'Aplicar'; }
@@ -1506,7 +2334,7 @@
 
   // ---------------------------------------------------------------- modelos, painéis e especificação
   function templateCards() {
-    return (state.catalog?.modelos || []).map((t) => `<button type="button" class="template-card" data-template="${escapeHtml(t.id)}" style="--c:${escapeHtml(state.catalog?.base?.cor || BASE_COLOR)}"><span class="tpl-head">${chartIconHtml()}</span><strong>${escapeHtml(t.nome)}</strong><span>${escapeHtml(t.descricao)}</span><em>${t.blocos.length} blocos</em></button>`).join('');
+    return (state.catalog?.modelos || []).map((t) => `<button type="button" class="template-card" data-template="${escapeHtml(t.id)}" style="--c:${escapeHtml(state.catalog?.base?.cor || BASE_COLOR)}"><span class="tpl-head">${chartIconHtml()}</span><strong>${escapeHtml(t.nome)}</strong><span>${escapeHtml(templateSummary(t))}</span></button>`).join('');
   }
   function renderTemplates() { el.emptyTemplates.innerHTML = templateCards(); }
   function useTemplate(id) {
@@ -1547,66 +2375,207 @@
     if (diff < 30 * 86400) return `há ${Math.round(diff / 86400)} dias`;
     return new Date(seconds * 1000).toLocaleDateString('pt-BR');
   }
-  // Ícone dos modelos prontos: o mesmo gráfico de barras em todos, na cor suave da base.
-  const TEMPLATE_ICON = '<path d="M4 20h16"/><rect x="5.5" y="11" width="3" height="7" rx="1"/><rect x="10.5" y="6" width="3" height="12" rx="1"/><rect x="15.5" y="9" width="3" height="9" rx="1"/>';
+  // Resumos curtos deixam os cartões de modelo mais fáceis de percorrer.
+  const TEMPLATE_SUMMARIES = {
+    rede: 'Estabelecimentos por tipo, gestão e atendimento ao SUS.',
+    leitos: 'Leitos e UTIs por tipo de estabelecimento.',
+    profissionais: 'Profissionais do SUS por categoria e vínculo.',
+    indicador4: 'Cobertura vacinal do indicador 4 do PQA-VS.',
+    panorama: 'Doses por vacina, faixa etária e local de aplicação.',
+    ambulatorial: 'Produção e valores por procedimento e unidade.',
+    internacoes: 'Internações, diagnósticos e perfil hospitalar.',
+    mortalidade: 'Óbitos, causas e evolução mensal.',
+    arboviroses: 'Notificações, óbitos e evolução semanal.',
+    chagas: 'Casos agudos e crônicos por forma de transmissão.',
+    hanseniase: 'Casos novos, contatos examinados e perfil clínico.',
+    sifilis: 'Sífilis gestacional e congênita por perfil.',
+    tuberculose: 'Casos, acompanhamento e perfil da tuberculose.',
+    violencia: 'Notificações por tipo e perfil das vítimas.',
+    'saude-materno-infantil': 'Partos, pré-natal e indicadores do nascimento.',
+    agua: 'Análises, abastecimento e qualidade da água.',
+    srag: 'Casos, internações, óbitos e vacinação.'
+  };
+  function templateSummary(template) { return TEMPLATE_SUMMARIES[template.id] || template.descricao; }
   function chartIconHtml() {
-    return `<span class="tpl-icon" aria-hidden="true"><svg viewBox="0 0 24 24">${TEMPLATE_ICON}</svg></span>`;
+    return `<span class="tpl-icon" aria-hidden="true"><span class="brand-icon-grid"><i></i><i></i><i></i><i></i></span></span>`;
   }
-  function thumbHtml(layout) {
-    return `<span class="tpl-thumb" aria-hidden="true">${(layout || []).slice(0, 12).map((b) => `<i style="--s:${b.largura || 6}" class="${escapeHtml(b.tipo || 'barras')}"></i>`).join('') || '<i style="--s:12" class="vazio"></i>'}</span>`;
+  const VISUAL_PICKER_INFO = {
+    indicador: ['Valor em destaque', 'Número principal'], linha: ['Tendência no tempo', 'Série temporal'],
+    barras: ['Comparar categorias', 'Colunas verticais'], barras_horizontais: ['Comparar categorias', 'Barras horizontais'],
+    rosca: ['Ver participação', 'Partes do total'], tabela: ['Consultar detalhes', 'Linhas e colunas'],
+    barras_empilhadas: ['Comparar composição', 'Séries empilhadas'], barras_100: ['Comparar proporções', 'Barras em 100%'],
+    area: ['Evolução acumulada', 'Área no tempo'], combinado: ['Cruzar duas medidas', 'Barras e linha'], mapa: ['Distribuição geográfica', 'Mapa por município'],
+    texto: ['Título e descrição', 'Caixa de texto formatável'], filtro: ['Filtrar todos os gráficos', 'Escolha dimensão e formato do filtro']
+  };
+  function visualPickerIconHtml(kind) {
+    const glyphs = {
+      indicador: '<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M7 9h10M7 13h5"/><path d="M15 17h3"/>',
+      linha: '<path d="M3 18.5h18M4.5 15l5-5 3.2 2.7L19.5 6"/><circle cx="4.5" cy="15" r="1"/><circle cx="9.5" cy="10" r="1"/><circle cx="12.7" cy="12.7" r="1"/><circle cx="19.5" cy="6" r="1"/>',
+      barras: '<path d="M3 20h18"/><rect x="5" y="12" width="3.5" height="8" rx="1"/><rect x="10.3" y="6" width="3.5" height="14" rx="1"/><rect x="15.6" y="9" width="3.5" height="11" rx="1"/>',
+      barras_horizontais: '<path d="M4 4v16"/><rect x="4" y="6" width="13" height="3.5" rx="1"/><rect x="4" y="11" width="17" height="3.5" rx="1"/><rect x="4" y="16" width="9" height="3.5" rx="1"/>',
+      rosca: '<circle cx="12" cy="12" r="8"/><path d="M12 4v8l6.9 4"/>',
+      tabela: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 4v16M15 4v16"/>',
+      barras_empilhadas: '<path d="M3 20h18"/><rect x="5" y="13" width="4" height="7" rx=".8"/><rect x="5" y="8" width="4" height="5" rx=".8"/><rect x="11" y="10" width="4" height="10" rx=".8"/><rect x="11" y="5" width="4" height="5" rx=".8"/><rect x="17" y="14" width="3" height="6" rx=".8"/><rect x="17" y="8" width="3" height="6" rx=".8"/>',
+      barras_100: '<path d="M3 20h18"/><rect x="5" y="6" width="4" height="14" rx=".8"/><path d="M5 11h4M5 15h4"/><rect x="11" y="6" width="4" height="14" rx=".8"/><path d="M11 10h4M11 16h4"/><rect x="17" y="6" width="3" height="14" rx=".8"/><path d="M17 12h3M17 17h3"/>',
+      area: '<path d="M3 20h18M4 16l5-5 4 2 6-8v15H4Z"/><path d="m4 16 5-5 4 2 6-8"/>',
+      combinado: '<path d="M3 20h18"/><rect x="5" y="12" width="3" height="8" rx=".8"/><rect x="10" y="8" width="3" height="12" rx=".8"/><path d="m14 12 3-3 3 1"/><circle cx="14" cy="12" r=".8"/><circle cx="17" cy="9" r=".8"/><circle cx="20" cy="10" r=".8"/>',
+      mapa: '<path d="m3 6 5-2 8 2 5-2v14l-5 2-8-2-5 2Z"/><path d="M8 4v14M16 6v14M4 12h3m4-5h3m4 9h3"/>',
+      texto: '<path d="M4 6h16M12 6v13M8 19h8"/><path d="M7 10h10"/>',
+      filtro: '<path d="M4 5h16l-6.2 7v5.2l-3.6 1.8V12L4 5Z"/><path d="M7 8h10"/>'
+    };
+    return `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${glyphs[kind] || glyphs.barras}</svg>`;
+  }
+  function renderVisualPicker() {
+    const grid = $('visualPickerGrid'); const trigger = $('visualPickerToggle');
+    if (!grid || !trigger) return;
+    const visuals = state.catalog?.visuais || [];
+    trigger.disabled = false;
+    grid.innerHTML = [...visuals.filter((visual) => visual.id !== 'texto'), { id: 'filtro', rotulo: 'Filtro' }, { id: 'texto', rotulo: 'Caixa de texto' }].map((visual) => {
+      const [description] = VISUAL_PICKER_INFO[visual.id] || ['Adicionar visual ao painel'];
+      return `<button type="button" class="visual-picker-option" data-add-visual="${escapeHtml(visual.id)}" title="${escapeHtml(description)}"><span class="visual-picker-icon">${visualPickerIconHtml(visual.id)}</span><span class="visual-picker-copy"><strong>${escapeHtml(visual.rotulo)}</strong><small>${escapeHtml(description)}</small></span><span class="visual-picker-arrow" aria-hidden="true">+</span></button>`;
+    }).join('');
+  }
+  async function fillFilterDimensions(baseId, selected = '') {
+    const catalog = await ensureCatalog(baseId);
+    const select = $('filterDimension');
+    if (!select || !catalog || $('filterBase').value !== baseId) return;
+    const dimensions = recommendedFilterDimensions(catalog);
+    select.innerHTML = dimensions.map((dimension) => `<option value="${escapeHtml(dimension.id)}" ${dimension.id === selected ? 'selected' : ''}>${escapeHtml(dimension.rotulo)}</option>`).join('');
+    if (!select.value && dimensions.length) select.value = dimensions[0].id;
+    $('filterDimensionHint').textContent = dimensions.length ? `${dimensions.length} dimensões disponíveis nesta base. As dimensões mais úteis aparecem primeiro.` : 'Esta base não tem dimensões disponíveis para filtrar.';
+  }
+  async function openFilterConfig(block) {
+    if (state.preview) return;
+    const dialog = $('filterDialog');
+    dialog.dataset.block = block.id;
+    $('filterBase').innerHTML = state.bases.map((base) => `<option value="${escapeHtml(base.id)}" ${base.id === block.base ? 'selected' : ''}>${escapeHtml(base.nome_curto)}</option>`).join('');
+    $('filterControl').value = ['buttons','checkbox','select','radio'].includes(block.controle) ? block.controle : 'checkbox';
+    await fillFilterDimensions(block.base, block.campo);
+    dialog.showModal();
+  }
+  async function addFilterBlock() {
+    closeVisualPicker(); closeInterpretation();
+    if (state.refining) setRefining(null);
+    const baseId = state.base;
+    const catalog = await ensureCatalog(baseId);
+    const dimension = recommendedFilterDimensions(catalog)[0];
+    if (!catalog || !dimension) { toast('Esta base ainda não oferece dimensões para montar um filtro.'); return; }
+    const block = { id: uid(), tipo: 'filtro', titulo: dimension.rotulo, base: baseId, campo: dimension.id, controle: 'checkbox', selecionados: [], largura: 4, pagina: state.page };
+    state.panel.blocos.push(block); renderBlocks(); saveDraft(); setSetup(false);
+    requestAnimationFrame(() => { document.getElementById(`b-${block.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); openFilterConfig(block); });
   }
   function baseChips(ids) {
     return (ids || []).map((id) => { const b = state.bases.find((x) => x.id === id); return `<span class="base-chip" style="--c:${escapeHtml(b?.cor || BASE_COLOR)}">${escapeHtml(b?.nome_curto || id)}</span>`; }).join('');
   }
-  function draftLayout() {
-    const first = state.panel.paginas?.[0]?.id;
-    return state.panel.blocos.filter((b) => !first || !b.pagina || b.pagina === first).map((b) => (isText(b) ? { largura: 12, tipo: 'texto' } : { largura: b.largura || defaultWidth(b.especificacao), tipo: b.vista === 'tabela' ? 'tabela' : b.especificacao.visual.tipo }));
-  }
   let homeTplArea = '';
+  let homeTplPage = 1;
+  const HOME_TEMPLATES_PER_PAGE = 8;
+  let homePanelPage = 1;
+  let homePanelMode = 'saved';
+  const HOME_PANELS_PER_PAGE = 8;
   let homePanelsCache = [];
+  function panelMenuHtml(type, id, name) {
+    const safeId = escapeHtml(id);
+    const safeName = escapeHtml(name || 'este painel');
+    const actions = type === 'draft'
+      ? `<button type="button" role="menuitem" data-draft-rename="true">Renomear</button><button type="button" role="menuitem" data-draft-dup="true">Duplicar para Salvos</button><button type="button" role="menuitem" class="danger" data-draft-del="true">Excluir rascunho</button>`
+      : `<button type="button" role="menuitem" data-home-rename="${safeId}">Renomear</button><button type="button" role="menuitem" data-home-dup="${safeId}">Duplicar</button><button type="button" role="menuitem" class="danger" data-home-del="${safeId}">Excluir</button>`;
+    return `<details class="pc-menu"><summary class="pc-more" aria-label="Mais ações para ${safeName}"><span aria-hidden="true">⋯</span></summary><div class="pc-menu-popover" role="menu">${actions}</div></details>`;
+  }
+  let renameTarget = null;
+  function beginPanelRename(type, id = '') {
+    const panel = type === 'draft' ? state.panel : homePanelsCache.find((p) => p.id === id);
+    if (!panel) return;
+    renameTarget = { type, id };
+    el.renameTitle.textContent = type === 'draft' ? 'Renomear rascunho' : 'Renomear painel';
+    el.renameInput.value = type === 'draft' ? (el.panelName.value || state.panel.nome || '') : (panel.nome || '');
+    el.renameError.textContent = '';
+    el.renameDialog.showModal();
+    requestAnimationFrame(() => { el.renameInput.focus(); el.renameInput.select(); });
+  }
   function drawHomePanels() {
     const query = fold(el.homeSearch.value.trim());
-    const list = homePanelsCache.filter((p) => !query || fold(`${p.nome} ${p.recorte?.municipio_nome || ''}`).includes(query));
-    el.homeCount.textContent = homePanelsCache.length ? String(homePanelsCache.length) : '';
+    const isDraft = homePanelMode === 'drafts';
+    const hasDraft = state.panel.blocos.length > 0;
+    const activeTab = isDraft ? 'draftPanelsTab' : 'savedPanelsTab';
+    el.savedCount.textContent = String(homePanelsCache.length);
+    el.draftCount.textContent = hasDraft ? '1' : '0';
+    el.homePanels.setAttribute('aria-labelledby', activeTab);
+    el.homeSearch.setAttribute('aria-label', isDraft ? 'Buscar rascunhos' : 'Buscar painéis salvos');
+    el.homePanelPagination.setAttribute('aria-label', isDraft ? 'Páginas de rascunhos' : 'Páginas de painéis salvos');
+    el.homePanelTabs.querySelectorAll('[data-panel-mode]').forEach((tab) => {
+      const selected = tab.dataset.panelMode === homePanelMode;
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+    });
+
     const cards = [];
-    if (!query) {
-      cards.push(`<button type="button" class="panel-card new-card" data-home="new"><span class="nc-plus" aria-hidden="true">+</span><strong>Painel em branco</strong><span>Comece pelo assistente, pelos menus ou por um modelo.</span></button>`);
-      if (state.panel.blocos.length) {
+    if (!isDraft) {
+      const list = homePanelsCache.filter((p) => !query || fold(`${p.nome} ${p.recorte?.municipio_nome || ''}`).includes(query));
+      for (const p of list) {
+        cards.push(`<article class="panel-card" style="--accent:${escapeHtml(accentOf(p.bases?.[0]))}">
+          <button type="button" class="pc-open" data-home-open="${escapeHtml(p.id)}" title="Abrir “${escapeHtml(p.nome)}”"><span class="pc-icon-head">${chartIconHtml()}</span>
+            <strong>${escapeHtml(p.nome)}</strong>
+            <span class="pc-meta">${escapeHtml(p.recorte?.municipio_nome || '')}${p.recorte ? ` · ${escapeHtml(periodText(p.recorte))}` : ''}</span>
+            <span class="pc-bases">${baseChips(p.bases)}</span>
+            <em>${p.blocos} ${p.blocos === 1 ? 'bloco' : 'blocos'}${p.paginas > 1 ? ` · ${p.paginas} páginas` : ''} · salvo ${escapeHtml(ago(p.atualizado_em))}</em>
+          </button>
+          ${panelMenuHtml('saved', p.id, p.nome)}
+        </article>`);
+      }
+      if (!list.length) cards.push(query
+        ? '<p class="muted home-empty">Nenhum painel salvo com esse nome.</p>'
+        : '<div class="home-hint home-hint-empty"><strong>Nenhum painel salvo ainda.</strong><span>Salve um painel para encontrá-lo aqui. Seus rascunhos ficam na aba ao lado.</span></div>');
+    } else if (hasDraft) {
+      const draftName = el.panelName.value || state.panel.nome || 'Rascunho';
+      const draftSearch = fold(`${draftName} ${state.panel.recorte?.municipio_nome || ''}`);
+      if (!query || draftSearch.includes(query)) {
         const saved = state.panel.id && homePanelsCache.find((p) => p.id === state.panel.id);
-        const bases = [...new Set(state.panel.blocos.filter((b) => !isText(b)).map((b) => b.especificacao.base))];
-        cards.push(`<article class="panel-card draft-card" style="--accent:${escapeHtml(accentOf(bases[0]))}">
-          <button type="button" class="pc-open" data-home="draft">${thumbHtml(draftLayout())}
+        const bases = [...new Set(state.panel.blocos.filter((b) => !isText(b)).map((b) => isFilter(b) ? b.base : b.especificacao?.base).filter(Boolean))];
+        cards.push(`<article class="panel-card" style="--accent:${escapeHtml(accentOf(bases[0]))}">
+          <button type="button" class="pc-open" data-home="draft" title="Continuar “${escapeHtml(draftName)}”"><span class="pc-icon-head">${chartIconHtml()}</span>
             <span class="pc-tag">${saved ? 'Em edição' : 'Rascunho não salvo'}</span>
-            <strong>${escapeHtml(el.panelName.value || state.panel.nome)}</strong>
+            <strong>${escapeHtml(draftName)}</strong>
             <span class="pc-meta">${escapeHtml(state.panel.recorte?.municipio_nome || '')}${state.panel.recorte ? ` · ${escapeHtml(periodText(state.panel.recorte))}` : ''}</span>
             <span class="pc-bases">${baseChips(bases)}</span>
             <em>${state.panel.blocos.length} ${state.panel.blocos.length === 1 ? 'bloco' : 'blocos'} · continuar de onde parou</em>
-          </button></article>`);
-      }
-    }
-    for (const p of list) {
-      cards.push(`<article class="panel-card" style="--accent:${escapeHtml(accentOf(p.bases?.[0]))}">
-        <button type="button" class="pc-open" data-home-open="${escapeHtml(p.id)}" title="Abrir “${escapeHtml(p.nome)}”">${thumbHtml(p.layout)}
-          <strong>${escapeHtml(p.nome)}</strong>
-          <span class="pc-meta">${escapeHtml(p.recorte?.municipio_nome || '')}${p.recorte ? ` · ${escapeHtml(periodText(p.recorte))}` : ''}</span>
-          <span class="pc-bases">${baseChips(p.bases)}</span>
-          <em>${p.blocos} ${p.blocos === 1 ? 'bloco' : 'blocos'}${p.paginas > 1 ? ` · ${p.paginas} páginas` : ''} · salvo ${escapeHtml(ago(p.atualizado_em))}</em>
-        </button>
-        <div class="pc-actions"><button type="button" data-home-dup="${escapeHtml(p.id)}" title="Duplicar painel">Duplicar</button><button type="button" class="danger" data-home-del="${escapeHtml(p.id)}" title="Excluir painel">Excluir</button></div>
-      </article>`);
-    }
-    if (query && !list.length) cards.push('<p class="muted home-empty">Nenhum painel com esse nome.</p>');
-    else if (!homePanelsCache.length) cards.push('<div class="home-hint"><strong>Nenhum painel salvo ainda.</strong><span>Monte um painel e clique em “Salvar painel”: ele aparece aqui para você abrir, duplicar ou excluir.</span></div>');
-    el.homePanels.innerHTML = cards.join('');
+          </button>
+          ${panelMenuHtml('draft', '', draftName)}
+        </article>`);
+      } else cards.push('<p class="muted home-empty">Nenhum rascunho com esse nome.</p>');
+    } else cards.push(query
+      ? '<p class="muted home-empty">Nenhum rascunho com esse nome.</p>'
+      : '<div class="home-hint home-hint-empty"><strong>Nenhum rascunho em andamento.</strong><span>Enquanto você monta um painel, seu trabalho aparece nesta aba automaticamente.</span></div>');
+
+    const pageCount = Math.max(1, Math.ceil(cards.length / HOME_PANELS_PER_PAGE));
+    homePanelPage = Math.min(homePanelPage, pageCount);
+    const first = (homePanelPage - 1) * HOME_PANELS_PER_PAGE;
+    el.homePanels.innerHTML = cards.slice(first, first + HOME_PANELS_PER_PAGE).join('');
+    el.homePanelPagination.hidden = pageCount <= 1;
+    el.homePanelPagination.innerHTML = pageCount <= 1 ? '' : `
+      <button type="button" class="tpl-page-step" data-home-page="previous" aria-label="Página anterior" ${homePanelPage === 1 ? 'disabled' : ''}>‹</button>
+      <span class="tpl-page-status" aria-live="polite">Página ${homePanelPage} de ${pageCount}</span>
+      <div class="tpl-page-numbers">${Array.from({ length: pageCount }, (_, i) => i + 1).map((page) => `<button type="button" data-home-page="${page}" aria-label="Página ${page}"${page === homePanelPage ? ' aria-current="page"' : ''}>${page}</button>`).join('')}</div>
+      <button type="button" class="tpl-page-step" data-home-page="next" aria-label="Próxima página" ${homePanelPage === pageCount ? 'disabled' : ''}>›</button>`;
   }
   function drawHomeTemplates() {
     const areas = [...new Set(state.bases.filter((b) => b.modelos?.length).map((b) => b.categoria || 'Outras'))];
     el.homeTplFilter.innerHTML = ['', ...areas].map((a) => `<button type="button" role="tab" aria-selected="${a === homeTplArea}" data-tpl-area="${escapeHtml(a)}">${escapeHtml(a || 'Todas')}</button>`).join('');
-    el.homeTemplates.innerHTML = state.bases.filter((b) => b.modelos?.length && (!homeTplArea || (b.categoria || 'Outras') === homeTplArea)).flatMap((b) => b.modelos.map((t) => `
-      <button type="button" class="template-card" data-home-template="${escapeHtml(b.id)}|${escapeHtml(t.id)}" style="--c:${escapeHtml(b.cor || BASE_COLOR)}">
+    const models = state.bases.filter((b) => b.modelos?.length && (!homeTplArea || (b.categoria || 'Outras') === homeTplArea)).flatMap((base) => base.modelos.map((template) => ({ base, template })));
+    const pageCount = Math.max(1, Math.ceil(models.length / HOME_TEMPLATES_PER_PAGE));
+    homeTplPage = Math.min(homeTplPage, pageCount);
+    const first = (homeTplPage - 1) * HOME_TEMPLATES_PER_PAGE;
+    el.homeTemplates.innerHTML = models.slice(first, first + HOME_TEMPLATES_PER_PAGE).map(({ base: b, template: t }) => `
+      <button type="button" class="template-card" data-category="${escapeHtml(b.categoria || '')}" data-home-template="${escapeHtml(b.id)}|${escapeHtml(t.id)}" style="--c:${escapeHtml(b.cor || BASE_COLOR)}">
         <span class="tpl-head">${chartIconHtml()}</span>
-        <strong>${escapeHtml(t.nome)}</strong><span>${escapeHtml(t.descricao)}</span>
-        <span class="tpl-foot"><small title="De onde vêm os dados">Fonte: ${escapeHtml(b.nome_curto || b.nome)}</small><em>${t.blocos} blocos</em></span></button>`)).join('');
+        <strong>${escapeHtml(t.nome)}</strong><span>${escapeHtml(templateSummary(t))}</span>
+        <span class="tpl-foot"><small title="De onde vêm os dados">Fonte: ${escapeHtml(b.nome_curto || b.nome)}</small></span></button>`).join('');
+    el.homeTplPagination.hidden = pageCount <= 1;
+    el.homeTplPagination.innerHTML = pageCount <= 1 ? '' : `
+      <button type="button" class="tpl-page-step" data-tpl-page="previous" aria-label="Página anterior" ${homeTplPage === 1 ? 'disabled' : ''}>‹</button>
+      <span class="tpl-page-status" aria-live="polite">Página ${homeTplPage} de ${pageCount}</span>
+      <div class="tpl-page-numbers">${Array.from({ length: pageCount }, (_, i) => i + 1).map((page) => `<button type="button" data-tpl-page="${page}" aria-label="Página ${page}"${page === homeTplPage ? ' aria-current="page"' : ''}>${page}</button>`).join('')}</div>
+      <button type="button" class="tpl-page-step" data-tpl-page="next" aria-label="Próxima página" ${homeTplPage === pageCount ? 'disabled' : ''}>›</button>`;
   }
   // Modelo pronto: antes de abrir, a pessoa escolhe o ano e os meses, só entre os que a base tem.
   const tpl = { base: null, id: null, year: null, available: [], published: null, selected: new Set(), request: 0 };
@@ -1691,11 +2660,13 @@
     drawHomePanels();
   }
   function route() {
-    const editor = location.hash === '#painel';
+    const editor = state.preview || location.hash === '#painel';
     el.home.hidden = editor; el.editor.hidden = !editor;
     document.body.classList.toggle('studio-at-home', !editor);
+    document.body.classList.toggle('preview-mode', state.preview);
+    $('previewBar').hidden = !state.preview;
     if (editor) {
-      setSetup(!state.panel.blocos.length);
+      setSetup(state.preview ? false : !state.panel.blocos.length);
       if (state.deferred) { state.deferred = false; el.blocks.innerHTML = ''; renderBlocks(); state.panel.blocos.forEach(enqueue); }
       else renderBlocks();
     } else { closeMenu(); renderHome(); }
@@ -1707,11 +2678,22 @@
   function startBlank() {
     state.deferred = false;
     state.page = null;
-    state.panel = { id: null, nome: 'Novo painel', recorte: state.panel.recorte, paginas: null, blocos: [] };
-    state.panelFilters = []; renderPanelFilters(); setRefining(null); closeInterpretation();
+    state.panel = { id: null, nome: 'Novo painel', recorte: state.panel.recorte, prancheta: { largura_px: DEFAULT_BOARD_WIDTH, altura_px: 0 }, paginas: null, blocos: [] };
+    state.panelFilters = []; syncFilterFocus(null); renderPanelFilters(); setRefining(null); closeInterpretation();
     el.panelName.value = state.panel.nome; el.blocks.innerHTML = ''; renderBlocks(); saveDraft();
   }
   async function homeAction(target) {
+    if (target.dataset.homePage !== undefined) {
+      if (target.dataset.homePage === 'previous') homePanelPage--;
+      else if (target.dataset.homePage === 'next') homePanelPage++;
+      else homePanelPage = Number(target.dataset.homePage) || 1;
+      drawHomePanels(); return;
+    }
+    if (target.dataset.panelMode !== undefined) {
+      homePanelMode = target.dataset.panelMode === 'drafts' ? 'drafts' : 'saved';
+      homePanelPage = 1; drawHomePanels(); return;
+    }
+    if (target.matches('[role="menuitem"]')) target.closest('.pc-menu')?.removeAttribute('open');
     if (target.dataset.home === 'new') {
       if (draftIsUnsaved() && !confirm('O rascunho atual ainda não foi salvo e será substituído por um painel em branco. Continuar?')) return;
       startBlank(); goEditor(); setTimeout(() => el.askInput.focus(), 60); return;
@@ -1727,11 +2709,30 @@
       if (draftIsUnsaved() && !confirm('O rascunho atual ainda não foi salvo e será substituído pelo modelo. Continuar?')) return;
       openTemplateRecorte(baseId, tplId); return;
     }
+    if (target.dataset.homeRename) { beginPanelRename('saved', target.dataset.homeRename); return; }
+    if (target.dataset.draftRename) { beginPanelRename('draft'); return; }
+    if (target.dataset.draftDup) {
+      try {
+        const nome = `${state.panel.nome || 'Rascunho'} (cópia)`.slice(0, 80);
+        const painel = { id: null, nome, recorte: state.panel.recorte, prancheta: state.panel.prancheta, filtros: fixedFilters(), paginas: state.panel.paginas, blocos: state.panel.blocos.map(stripBlock) };
+        await api('studio_panel_save', { painel });
+        toast('Cópia salva na aba Salvos.'); homePanelMode = 'saved'; homePanelPage = 1; await renderHome();
+      } catch (error) { toast(error.message); }
+      return;
+    }
+    if (target.dataset.draftDel) {
+      const message = state.panel.id
+        ? 'Excluir este rascunho local? O painel salvo continuará na aba Salvos.'
+        : 'Excluir este rascunho local?';
+      if (!confirm(message)) return;
+      startBlank(); homePanelMode = 'drafts'; homePanelPage = 1; drawHomePanels();
+      toast('Rascunho excluído.'); return;
+    }
     if (target.dataset.homeDup) {
       try {
         const { painel } = await api('studio_panel_get', { id: target.dataset.homeDup });
         await api('studio_panel_save', { painel: { ...painel, id: null, nome: `${painel.nome} (cópia)`.slice(0, 80) } });
-        toast('Cópia criada.'); renderHome();
+        toast('Cópia criada.'); await renderHome();
       } catch (error) { toast(error.message); }
       return;
     }
@@ -1741,17 +2742,31 @@
       try {
         await api('studio_panel_delete', { id: target.dataset.homeDel });
         if (state.panel.id === target.dataset.homeDel) state.panel.id = null;
-        toast('Painel excluído.'); renderHome();
+        toast('Painel excluído.'); await renderHome();
       } catch (error) { toast(error.message); }
       return;
     }
-    if (target.dataset.tplArea !== undefined) { homeTplArea = target.dataset.tplArea; drawHomeTemplates(); }
+    if (target.dataset.tplPage !== undefined) {
+      if (target.dataset.tplPage === 'previous') homeTplPage--;
+      else if (target.dataset.tplPage === 'next') homeTplPage++;
+      else homeTplPage = Number(target.dataset.tplPage) || 1;
+      drawHomeTemplates(); return;
+    }
+    if (target.dataset.tplArea !== undefined) { homeTplArea = target.dataset.tplArea; homeTplPage = 1; drawHomeTemplates(); }
   }
   async function loadPanelData(painel, id = null) {
-    state.panelFilters = (painel.filtros || []).map((f) => ({ ...f, fixo: true, origem: 'painel', base: f.base || state.base }));
-    renderPanelFilters();
     state.page = null;
-    state.panel = { id, nome: painel.nome || 'Painel importado', recorte: painel.recorte, paginas: painel.paginas, blocos: (painel.blocos || []).map((b) => (isText(b) ? { ...b } : { ...b, especificacao: { base: 'pni-residentes', transformacao: '', ...b.especificacao }, vista: 'grafico', proprio: !sameRecorte(b.especificacao.recorte, painel.recorte) })) };
+    state.panel = { id, nome: painel.nome || 'Painel importado', recorte: painel.recorte, prancheta: normalizedBoard(painel.prancheta), paginas: painel.paginas, blocos: (painel.blocos || []).map((b) => {
+      if (isText(b)) return { ...b };
+      if (isFilter(b)) return { ...b, selecionados: Array.isArray(b.selecionados) ? b.selecionados.map(String).slice(0, MAX_PANEL_FILTER_VALUES) : [], controle: ['buttons','checkbox','select','radio'].includes(b.controle) ? b.controle : 'checkbox', largura: validSpan(b.largura) ? b.largura : 4 };
+      return { ...b, especificacao: { base: 'pni-residentes', transformacao: '', ...b.especificacao }, vista: 'grafico', proprio: !sameRecorte(b.especificacao.recorte, painel.recorte) };
+    }) };
+    await Promise.all([...new Set(state.panel.blocos.filter(isFilter).map((b) => b.base).filter(Boolean))].map(ensureCatalog));
+    state.panelFilters = [
+      ...(painel.filtros || []).map((f) => ({ ...f, fixo: true, origem: 'painel', base: f.base || state.base })),
+      ...filterBlockEntries()
+    ];
+    syncFilterFocus(null); renderPanelFilters();
     el.panelName.value = state.panel.nome;
     if (painel.recorte) {
       if (el.uf.value !== painel.recorte.uf) { el.uf.value = painel.recorte.uf; await loadMunicipalities(painel.recorte.uf, painel.recorte.municipio); }
@@ -1769,7 +2784,7 @@
     } catch (error) { toast(error.message); }
   }
   function exportPanel() {
-    const data = { formato: 'tabulastudio-painel', versao: 2, exportado_em: new Date().toISOString(), nome: el.panelName.value.trim() || 'Painel', recorte: state.panel.recorte, paginas: state.panel.paginas, blocos: state.panel.blocos.map(stripBlock), filtros: fixedFilters() };
+    const data = { formato: 'tabulastudio-painel', versao: 2, exportado_em: new Date().toISOString(), nome: el.panelName.value.trim() || 'Painel', recorte: state.panel.recorte, prancheta: state.panel.prancheta, paginas: state.panel.paginas, blocos: state.panel.blocos.map(stripBlock), filtros: fixedFilters() };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const link = document.createElement('a'); link.href = URL.createObjectURL(blob);
     link.download = `${(data.nome).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'painel'}.tabulastudio.json`;
@@ -1788,18 +2803,31 @@
     } catch (error) { toast(error.message.startsWith('Unexpected') ? 'O arquivo não é um JSON válido.' : error.message); }
   }
   async function savePanel() {
+    if (state.preview) return;
     state.panel.nome = el.panelName.value.trim() || 'Painel sem nome';
     try {
-      const { painel } = await api('studio_panel_save', { painel: { id: state.panel.id, nome: state.panel.nome, recorte: state.panel.recorte, filtros: fixedFilters(), paginas: state.panel.paginas,
-        blocos: state.panel.blocos.map((b) => ({ ...(isText(b) ? { id: b.id, tipo: 'texto', titulo: b.titulo, texto: b.texto, largura: b.largura, pagina: b.pagina } : { id: b.id, especificacao: b.especificacao, titulo: b.titulo, pedido: b.pedido, largura: b.largura, pagina: b.pagina }), ...(validHeight(b.altura) ? { altura: b.altura } : {}) })) } });
+      const { painel } = await api('studio_panel_save', { painel: { id: state.panel.id, nome: state.panel.nome, recorte: state.panel.recorte, prancheta: state.panel.prancheta, filtros: fixedFilters(), paginas: state.panel.paginas, blocos: state.panel.blocos.map(stripBlock) } });
       state.panel.id = painel.id; saveDraft(); toast('Painel salvo na biblioteca local.');
     } catch (error) { toast(error.message); }
+  }
+  function openPreview() {
+    if (state.preview) return;
+    const name = el.panelName.value.trim() || 'Painel';
+    const filterBlockIds = new Set(state.panel.blocos.filter(isFilter).map((block) => block.id));
+    const preview = {
+      painel: { nome: name, recorte: state.panel.recorte, prancheta: state.panel.prancheta, paginas: state.panel.paginas, blocos: state.panel.blocos.map(stripBlock), filtros: fixedFilters() },
+      filtrosAtivos: state.panelFilters.filter((filter) => !filter.fixo && !filterBlockIds.has(filter.origem)).map(({ campo, valores, rotulo, rotuloCampo, origem, base, rotulos }) => ({ campo, valores, rotulo, rotuloCampo, origem, base, rotulos }))
+    };
+    const token = `${uid()}${uid()}`;
+    try { localStorage.setItem(PREVIEW_KEY + token, JSON.stringify(preview)); }
+    catch (_) { toast('Não foi possível abrir a visualização neste navegador.'); return; }
+    window.open(`studio.php?visualizar=${encodeURIComponent(token)}#painel`, '_blank', 'noopener');
   }
   function newPanel() {
     if (state.panel.blocos.length && !confirm('Começar um painel novo? O painel atual continua salvo se você já tiver clicado em Salvar.')) return;
     state.page = null;
-    state.panel = { id: null, nome: 'Novo painel', recorte: state.panel.recorte, paginas: null, blocos: [] };
-    state.panelFilters = []; renderPanelFilters(); setRefining(null); closeInterpretation();
+    state.panel = { id: null, nome: 'Novo painel', recorte: state.panel.recorte, prancheta: { largura_px: DEFAULT_BOARD_WIDTH, altura_px: 0 }, paginas: null, blocos: [] };
+    state.panelFilters = []; syncFilterFocus(null); renderPanelFilters(); setRefining(null); closeInterpretation();
     el.panelName.value = state.panel.nome; el.blocks.innerHTML = ''; renderBlocks(); saveDraft(); setSetup(true);
   }
   let specTarget = null;  // bloco sendo editado como texto (null = novo bloco)
@@ -1829,84 +2857,162 @@
     finally { button.disabled = false; }
   }
   function addTextBlock() {
+    closeVisualPicker();
     const block = { id: uid(), tipo: 'texto', titulo: 'Nova seção', texto: '', largura: 12, editando: true };
     state.panel.blocos.push(block); renderBlocks(); saveDraft();
     document.getElementById(`b-${block.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    requestAnimationFrame(() => document.querySelector(`#b-${block.id} .text-rich-editor`)?.focus());
   }
-  // Menu "Mais" do painel
+  // Menu contextual de páginas
   let panelMenuEl = null;
   function closePanelMenu() { panelMenuEl?.remove(); panelMenuEl = null; }
-  function openPanelMenu(button) {
-    closePanelMenu();
-    panelMenuEl = document.createElement('div'); panelMenuEl.className = 'block-menu';
-    panelMenuEl.innerHTML = `<button type="button" data-panel-act="print">Imprimir / salvar em PDF</button><button type="button" data-panel-act="export">Exportar arquivo do painel</button><button type="button" data-panel-act="import">Importar arquivo de painel…</button>`;
-    document.body.append(panelMenuEl);
-    const rect = button.getBoundingClientRect();
-    panelMenuEl.style.left = `${Math.max(12, Math.min(window.innerWidth - 260, rect.right - 240))}px`;
-    panelMenuEl.style.top = `${rect.bottom + window.scrollY + 4}px`;
-  }
 
-  // Redimensionar: a alça do canto mostra um contorno com o tamanho novo e aplica ao soltar.
+  // Redimensionar: as quatro bordas e os cantos ajustam o quadro em passos da grade.
   let resizing = null;
+  let boardResizing = null;
+  $('boardZoomOut').addEventListener('click', () => setBoardZoom(-BOARD_ZOOM_STEP));
+  $('boardZoomIn').addEventListener('click', () => setBoardZoom(BOARD_ZOOM_STEP));
+  $('boardZoomFit').addEventListener('click', fitBoardToViewport);
+  $('boardWidthInput').addEventListener('change', () => applyBoardSize($('boardWidthInput').value, $('boardHeightInput').value));
+  $('boardHeightInput').addEventListener('change', () => applyBoardSize($('boardWidthInput').value, $('boardHeightInput').value));
+  $('boardResizeGrip').addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    event.preventDefault(); $('boardResizeGrip').setPointerCapture(event.pointerId);
+    boardResizing = { x: event.clientX, y: event.clientY, width: boardWidth(), height: Number($('boardHeightInput').value) || MIN_BOARD_HEIGHT };
+  });
+  document.addEventListener('pointermove', (event) => {
+    if (!boardResizing) return;
+    const width = Math.max(requiredBoardWidth(), Math.min(MAX_BOARD_WIDTH, snap(boardResizing.width + (event.clientX - boardResizing.x) / boardScale)));
+    const height = Math.max(requiredBoardHeight(), Math.min(MAX_BOARD_HEIGHT, snap(boardResizing.height + (event.clientY - boardResizing.y) / boardScale)));
+    state.panel.prancheta = { largura_px: width, altura_px: height };
+    fitBoard();
+  });
+  document.addEventListener('pointerup', () => { if (boardResizing) { boardResizing = null; saveDraft(); } });
+  document.addEventListener('pointercancel', () => { if (boardResizing) { boardResizing = null; saveDraft(); } });
   el.blocks.addEventListener('pointerdown', (event) => {
     const handle = event.target.closest('.resize-handle'); if (!handle || event.button !== 0) return;
     const node = handle.closest('.block'); const block = state.panel.blocos.find((b) => b.id === node?.dataset.id); if (!block) return;
     event.preventDefault(); handle.setPointerCapture(event.pointerId);
-    const gap = parseFloat(getComputedStyle(el.blocks).columnGap) || 16;
-    const colW = (el.blocks.clientWidth - gap * 11) / 12;
-    const rect = node.getBoundingClientRect(); const body = node.querySelector('.block-body,.text-body');
+    const rect = node.getBoundingClientRect();
     const ghost = document.createElement('div'); ghost.className = 'resize-ghost'; ghost.innerHTML = '<span></span>';
     node.append(ghost); node.classList.add('is-resizing');
-    resizing = { block, node, handle, ghost, gap, colW, x: event.clientX, y: event.clientY, rectW: rect.width, rectH: rect.height, bodyH: body ? body.getBoundingClientRect().height : rect.height, span: block.largura, height: null, moved: false };
+    resizing = { block, node, handle, ghost, edge: handle.dataset.edge, x: event.clientX, y: event.clientY, left: block.x_px, top: block.y_px, width: block.largura_px, height: block.altura, moved: false };
     moveResize(event);
   });
   function moveResize(event) {
     const r = resizing; if (!r) return;
-    const dx = event.clientX - r.x; const dy = event.clientY - r.y;
-    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) r.moved = true;
-    r.newSpan = Math.max(3, Math.min(12, Math.round((r.rectW + dx + r.gap) / (r.colW + r.gap))));
-    r.height = Math.abs(dy) > 3 ? Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, Math.round(r.bodyH + dy))) : null;
-    const width = r.colW * r.newSpan + r.gap * (r.newSpan - 1);
-    r.ghost.style.width = `${width}px`; r.ghost.style.height = `${Math.max(80, r.rectH + dy)}px`;
-    r.ghost.firstChild.textContent = `${r.newSpan} de 12 colunas${r.height ? ` · ${r.height} px de altura` : ''}`;
+    const dx = snap((event.clientX - r.x) / boardScale); const dy = snap((event.clientY - r.y) / boardScale);
+    if (Math.abs(dx) >= GRID_SIZE || Math.abs(dy) >= GRID_SIZE) r.moved = true;
+    let left = r.left; let top = r.top; let width = r.width; let height = r.height;
+    if (r.edge.includes('e')) width = Math.max(MIN_WIDTH, Math.min(boardWidth() - r.left, snap(r.width + dx)));
+    if (r.edge.includes('w')) { left = Math.max(0, Math.min(r.left + r.width - MIN_WIDTH, snap(r.left + dx))); width = r.left + r.width - left; }
+    if (r.edge.includes('s')) height = Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, snap(r.height + dy)));
+    if (r.edge.includes('n')) { top = Math.max(0, Math.min(r.top + r.height - MIN_HEIGHT, snap(r.top + dy))); height = r.top + r.height - top; }
+    r.next = { left, top, width, height };
+    r.ghost.style.left = `${left - r.left}px`; r.ghost.style.top = `${top - r.top}px`;
+    r.ghost.style.width = `${width}px`; r.ghost.style.height = `${height}px`;
+    r.ghost.firstChild.textContent = `${width.toLocaleString('pt-BR')} × ${height.toLocaleString('pt-BR')} px`;
   }
   document.addEventListener('pointermove', (event) => { if (resizing) moveResize(event); });
   function endResize(apply) {
     const r = resizing; if (!r) return; resizing = null;
     r.ghost.remove(); r.node.classList.remove('is-resizing');
-    if (!apply || !r.moved) return;
-    const changed = r.newSpan !== r.block.largura || (r.height && r.height !== r.block.altura);
+    if (!apply || !r.moved || !r.next) return;
+    const { left, top, width, height } = r.next;
+    const changed = left !== r.block.x_px || top !== r.block.y_px || width !== r.block.largura_px || height !== r.block.altura;
     if (!changed) return;
-    r.block.largura = r.newSpan; if (r.height) r.block.altura = r.height;
+    r.block.x_px = left; r.block.y_px = top; r.block.largura_px = width; r.block.altura = height;
+    r.block.largura = Math.max(3, Math.min(12, Math.round(width / 100)));
     renderBlocks(); saveDraft();
   }
   document.addEventListener('pointerup', () => endResize(true));
   document.addEventListener('pointercancel', () => endResize(false));
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && resizing) endResize(false); });
-  el.blocks.addEventListener('dblclick', (event) => {
-    if (!event.target.closest('.resize-handle')) return;
-    const block = state.panel.blocos.find((b) => b.id === event.target.closest('.block')?.dataset.id);
-    if (block?.altura) { delete block.altura; renderBlocks(); saveDraft(); }
-  });
 
   // ---------------------------------------------------------------- eventos
+  $('visualPickerToggle').addEventListener('click', () => {
+    const popover = $('visualPickerPopover'); const open = popover.hidden;
+    popover.hidden = !open; $('visualPickerToggle').setAttribute('aria-expanded', String(open));
+    if (open) $('visualPickerGrid').querySelector('button')?.focus();
+  });
+  $('visualPickerGrid').addEventListener('click', (event) => {
+    const option = event.target.closest('[data-add-visual]');
+    if (option?.dataset.addVisual === 'filtro') addFilterBlock();
+    else if (option?.dataset.addVisual === 'texto') addTextBlock();
+    else if (option) addEmptyVisual(option.dataset.addVisual);
+  });
+  $('visualPickerPopover').addEventListener('click', (event) => {
+    if (event.target.closest('[data-visual-picker-close]')) { closeVisualPicker(); $('visualPickerToggle').focus(); }
+  });
+  $('filterBase').addEventListener('change', (event) => fillFilterDimensions(event.target.value));
+  $('filterDialog').addEventListener('click', (event) => {
+    const action = event.target.closest('[data-filter-dialog-action]')?.dataset.filterDialogAction;
+    if (!action) return;
+    if (action === 'cancel') { $('filterDialog').close(); return; }
+    const block = state.panel.blocos.find((item) => item.id === $('filterDialog').dataset.block);
+    const base = $('filterBase').value; const dimension = $('filterDimension').value;
+    if (!block || !dimension) return;
+    block.base = base; block.campo = dimension; block.controle = $('filterControl').value;
+    block.titulo = state.catalogs[base]?.dimensoes?.find((item) => item.id === dimension)?.rotulo || dimension;
+    block.selecionados = [];
+    state.panelFilters = state.panelFilters.filter((filter) => filter.origem !== block.id);
+    syncFilterFocus(); $('filterDialog').close(); renderPanelFilters(); renderBlocks(); refreshAfterFilters(); saveDraft();
+  });
+  el.blocks.addEventListener('click', (event) => {
+    const option = event.target.closest('[data-filter-choice]');
+    if (!option) return;
+    const block = state.panel.blocos.find((item) => item.id === option.closest('.block')?.dataset.id);
+    if (!block || !isFilter(block)) return;
+    const values = filterBlockSelection(block); const code = String(option.dataset.filterChoice);
+    setFilterBlockSelection(block, values.includes(code) ? values.filter((value) => value !== code) : [...values, code]);
+  });
+  el.blocks.addEventListener('change', (event) => {
+    const node = event.target.closest('.block');
+    const block = state.panel.blocos.find((item) => item.id === node?.dataset.id);
+    if (!block || !isFilter(block)) return;
+    if (event.target.matches('[data-filter-select]')) {
+      setFilterBlockSelection(block, event.target.value ? [event.target.value] : []); return;
+    }
+    if (event.target.matches('[data-filter-value]')) {
+      const values = [...node.querySelectorAll('[data-filter-value]:checked')].map((input) => input.value);
+      setFilterBlockSelection(block, values);
+    }
+  });
+  el.blocks.addEventListener('input', (event) => {
+    const search = event.target.closest('.filter-search'); if (!search) return;
+    const query = search.value.trim().toLocaleLowerCase('pt-BR');
+    search.closest('.filter-control-wrap')?.querySelectorAll('[data-filter-text]').forEach((option) => { option.hidden = query && !option.dataset.filterText.includes(query); });
+  });
   el.askForm.addEventListener('submit', (event) => { event.preventDefault(); const text = el.askInput.value.trim(); if (text) interpret(text); });
-  el.manualButton.addEventListener('click', () => openEditor(null, state.pending?.especificacao || null));
+  el.askInput.addEventListener('input', () => { if (el.askButton.getAttribute('aria-busy') !== 'true') el.askButton.disabled = !el.askInput.value.trim(); });
+  el.manualButton.addEventListener('click', () => {
+    $('composerOptions').open = false;
+    const target = state.refining ? state.panel.blocos.find((block) => block.id === state.refining) : null;
+    openEditor(target?.id || null, state.pending?.especificacao || target?.especificacao || null);
+  });
   document.addEventListener('click', (event) => {
+    if (!event.target.closest('#composerOptions')) $('composerOptions').open = false;
+    if (!event.target.closest('#visualPicker')) closeVisualPicker();
+    const richAction = event.target.closest('[data-rich-action]');
+    if (richAction) { event.preventDefault(); applyRichAction(richAction); return; }
     // Clique numa categoria de gráfico/legenda/tabela: filtro cruzado.
     const category = event.target.closest('.block [data-code]');
     if (category && category.dataset.dim) {
       const node = category.closest('.block'); const block = state.panel.blocos.find((b) => b.id === node.dataset.id);
-      if (block) openCategoryMenu(event, block, category.dataset.dim, category.dataset.code, category.dataset.label);
+      if (block) {
+        closeCategoryMenu(); closeMenu();
+        toggleCategoryFilter(block, category.dataset.dim, category.dataset.code, category.dataset.label);
+      }
       return;
     }
     if (target0(event)?.dataset.cat) { handleCategoryAction(target0(event)); return; }
     if (!event.target.closest('.cat-menu')) closeCategoryMenu();
     const target = event.target.closest('button');
+    if (state.preview && (target?.dataset.panelAct || target?.dataset.pageAct || target?.dataset.home)) return;
     if (!event.target.closest('.block-menu') && !target?.dataset.act?.startsWith('menu')) closeMenu();
     if (!event.target.closest('.slicer') && !target?.dataset.pfAdd) closeSlicer();
     // O menu ⋯ da página abre no mesmo clique que chega aqui: não pode ser fechado por ele.
-    if (!target?.dataset.panelAct && !target?.dataset.pageAct && target?.id !== 'panelMore' && !event.target.closest('[data-page-menu]')) closePanelMenu();
+    if (!target?.dataset.panelAct && !target?.dataset.pageAct && !event.target.closest('[data-page-menu]')) closePanelMenu();
     if (!target) return;
     if (target.dataset.panelAct) {
       const act = target.dataset.panelAct; closePanelMenu();
@@ -1915,48 +3021,85 @@
       if (act === 'import') $('importFile').click();
       return;
     }
-    if (target.dataset.pfAdd) { if (slicerEl) closeSlicer(); else openSlicer(target); return; }
+    if (target.dataset.pfMenuClose !== undefined) { closeSlicer(); el.panelFiltersMenu.open = false; el.panelFilterToggle.focus(); return; }
+    if (target.dataset.pfAdd) { openSlicer(); return; }
     if (target.dataset.slicer) { if (target.dataset.slicer === 'apply') applySlicer(); else closeSlicer(); return; }
-    if (target.dataset.suggest) { el.askInput.value = target.dataset.suggest; interpret(target.dataset.suggest); return; }
+    if (target.dataset.suggest) { $('composerOptions').open = false; el.askInput.value = target.dataset.suggest; interpret(target.dataset.suggest); return; }
     if (target.dataset.template) { useTemplate(target.dataset.template); return; }
     if (target.dataset.openPanel) { openPanel(target.dataset.openPanel); return; }
     if (target.dataset.delPanel) { if (confirm('Excluir este painel salvo? Esta ação não pode ser desfeita.')) api('studio_panel_delete', { id: target.dataset.delPanel }).then(showPanelsDialog).catch((e) => toast(e.message)); return; }
     if (target.dataset.pfRemove !== undefined) {
-      const removed = state.panelFilters.splice(Number(target.dataset.pfRemove), 1)[0]; renderPanelFilters();
+      const removed = state.panelFilters.splice(Number(target.dataset.pfRemove), 1)[0];
+      const owner = state.panel.blocos.find((block) => block.id === removed?.origem);
+      if (owner && isFilter(owner)) owner.selecionados = [];
+      renderPanelFilters();
+      syncFilterFocus();
       refreshAfterFilters(removed?.origem);
-      if (removed?.fixo) saveDraft();
+      if (removed?.fixo || owner && isFilter(owner)) saveDraft();
+      return;
+    }
+    if (target.dataset.pfSourceClear) {
+      const sourceId = target.dataset.pfSourceClear;
+      state.panelFilters = state.panelFilters.filter((filter) => filter.fixo || filter.origem !== sourceId);
+      const source = state.panel.blocos.find((block) => block.id === sourceId);
+      if (source && isFilter(source)) source.selecionados = [];
+      syncFilterFocus(); renderPanelFilters(); refreshAfterFilters(sourceId);
+      saveDraft();
       return;
     }
     if (target.dataset.pfClear) { clearPanelFilters(); return; }
     const act = target.dataset.act; if (!act) return;
+    if (state.preview) return;
     if (act === 'close-interp') { closeInterpretation(); return; }
     if (act === 'create') { acceptPending(); return; }
     if (act === 'adjust') { const spec = state.pending?.especificacao; const blockId = state.pending?.refining || null; closeInterpretation(); openEditor(blockId, spec); return; }
-    if (act === 'manual') { closeInterpretation(); openEditor(); return; }
+    if (act === 'manual') { const target = state.refining ? state.panel.blocos.find((b) => b.id === state.refining) : null; const spec = state.pending?.especificacao || target?.especificacao || null; closeInterpretation(); openEditor(target?.id || null, spec); return; }
     if (act === 'stop-refine') { setRefining(null); return; }
     const owner = target.closest('.block-menu')?.dataset.block || target.closest('.block')?.dataset.id;
     const block = state.panel.blocos.find((b) => b.id === owner); if (!block) return;
     const node = document.getElementById(`b-${block.id}`);
     if (act === 'menu') { if (menuEl?.dataset.block === block.id) closeMenu(); else openMenu(target, block); return; }
+    const sizeValues = act === 'apply-size' ? {
+      width: menuEl?.querySelector('[name="block-width"]')?.value,
+      height: menuEl?.querySelector('[name="block-height"]')?.value
+    } : null;
     closeMenu();
-    if (act === 'remove') { state.panel.blocos = state.panel.blocos.filter((b) => b !== block); state.panelFilters = state.panelFilters.filter((f) => f.origem !== block.id); renderPanelFilters(); if (state.refining === block.id) setRefining(null); renderBlocks(); saveDraft(); }
+    if (act === 'appearance') { openAppearance(block); return; }
+    if (act === 'remove') { state.panel.blocos = state.panel.blocos.filter((b) => b !== block); state.panelFilters = state.panelFilters.filter((f) => f.origem !== block.id); syncFilterFocus(); renderPanelFilters(); if (state.refining === block.id) setRefining(null); renderBlocks(); refreshAfterFilters(); saveDraft(); }
     else if (act === 'width') { block.largura = Number(target.dataset.width); renderBlocks(); saveDraft(); }
+    else if (act === 'apply-size') {
+      const width = snap(Number(sizeValues?.width));
+      const height = snap(Number(sizeValues?.height));
+      if (!validWidthPx(width) || width > boardWidth() || !validHeight(height)) { toast(`Use largura de 240 a ${boardWidth().toLocaleString('pt-BR')} px e altura de 120 a 1.000 px.`); return; }
+      block.largura_px = width; block.altura = validHeight(height);
+      block.x_px = Math.min(block.x_px, boardWidth() - width);
+      block.largura = Math.max(3, Math.min(12, Math.round(width / 100)));
+      renderBlocks(); saveDraft();
+    }
     else if (act === 'move-page') { const page = state.panel.paginas.find((p) => p.id === target.dataset.page); block.pagina = target.dataset.page; renderBlocks(); saveDraft(); toast(`Bloco movido para “${page?.nome || 'outra página'}”.`); }
     else if (act === 'toggle-view') { block.vista = block.vista === 'tabela' ? 'grafico' : 'tabela'; renderBlocks(); saveDraft(); }
     else if (act === 'edit') openEditor(block.id);
+    else if (act === 'filter-config') openFilterConfig(block);
+    else if (act === 'define-visual') { closeInterpretation(); setRefining(block.id); window.scrollTo({ top: el.askForm.getBoundingClientRect().top + window.scrollY - 90, behavior: 'smooth' }); }
     else if (act === 'refine') { setRefining(block.id); window.scrollTo({ top: el.askForm.getBoundingClientRect().top + window.scrollY - 90, behavior: 'smooth' }); }
     else if (act === 'spec') showSpec(block);
     else if (act === 'csv') downloadCsv(block);
-    else if (act === 'duplicate') { const copy = isText(block) ? { ...stripBlock(block), id: uid() } : { ...stripBlock(block), id: uid(), especificacao: JSON.parse(JSON.stringify(block.especificacao)), resultado: block.resultado }; state.panel.blocos.splice(state.panel.blocos.indexOf(block) + 1, 0, copy); renderBlocks(); saveDraft(); }
+    else if (act === 'duplicate') { const copy = isText(block) || isFilter(block) ? { ...stripBlock(block), id: uid() } : { ...stripBlock(block), id: uid(), especificacao: JSON.parse(JSON.stringify(block.especificacao)), resultado: block.resultado }; state.panel.blocos.splice(state.panel.blocos.indexOf(block) + 1, 0, copy); if (isFilter(copy) && copy.selecionados.length) state.panelFilters.push(...filterBlockEntries([copy])); renderPanelFilters(); renderBlocks(); saveDraft(); }
     else if (act === 'text-edit') { block.editando = true; drawBlock(node, block); }
     else if (act === 'text-cancel') { block.editando = false; drawBlock(node, block); }
-    else if (act === 'text-save') { block.titulo = node.querySelector('.text-title').value.trim(); block.texto = node.querySelector('.text-input').value; block.editando = false; drawBlock(node, block); saveDraft(); }
+    else if (act === 'text-save') {
+      const editor = node.querySelector('.text-rich-editor'); const plain = (editor.innerText || '').replace(/\u00a0/g, ' ').slice(0, 4000);
+      if ((editor.innerText || '').length > 4000) toast('O texto foi limitado a 4.000 caracteres.');
+      block.titulo = node.querySelector('.text-title').value.trim(); block.texto = plain; block.texto_html = sanitizeRichHtml(editor.innerHTML);
+      block.editando = false; drawBlock(node, block); saveDraft();
+    }
     else if (act === 'retry' && node) enqueue(block);
     else if (act === 'drill-up') drillUp(block);
   });
   function clearPanelFilters() {
     if (!state.panelFilters.some((f) => !f.fixo)) return;
-    state.panelFilters = state.panelFilters.filter((f) => f.fixo); renderPanelFilters(); refreshAfterFilters();
+    for (const block of state.panel.blocos.filter(isFilter)) block.selecionados = [];
+    state.panelFilters = state.panelFilters.filter((f) => f.fixo); syncFilterFocus(null); renderPanelFilters(); refreshAfterFilters(); saveDraft();
   }
   el.editorForm.addEventListener('submit', (event) => { if (event.submitter?.value === 'apply') { event.preventDefault(); applyEditor(); } });
   el.editorForm.addEventListener('input', (event) => {
@@ -1964,31 +3107,107 @@
     const query = event.target.value.trim().toLowerCase();
     el.editorForm.querySelectorAll(`.opts[data-name="${event.target.dataset.for}"] .opt`).forEach((opt) => { opt.hidden = query && !opt.dataset.text.includes(query); });
   });
+  el.editorForm.addEventListener('change', (event) => {
+    const list = event.target.closest('.opts[data-name]');
+    if (!list) return;
+    const count = list.querySelectorAll('input:checked').length;
+    const badge = el.editorBody.querySelector(`[data-filter-count="${CSS.escape(list.dataset.name)}"]`);
+    if (badge) badge.textContent = count ? `${count} selecionado${count === 1 ? '' : 's'}` : `${list.querySelectorAll('.opt').length} opções`;
+  });
   $('openTemplates').addEventListener('click', showTemplatesDialog);
   $('openPanels').addEventListener('click', goHome);
-  $('homeNew').addEventListener('click', () => homeAction({ dataset: { home: 'new' } }));
-  $('homeImport').addEventListener('click', () => $('importFile').click());
   el.home.addEventListener('click', (event) => {
-    const target = event.target.closest('[data-home],[data-home-open],[data-home-template],[data-home-dup],[data-home-del],[data-tpl-area]');
+    const target = event.target.closest('[data-home],[data-home-open],[data-home-template],[data-home-dup],[data-home-del],[data-home-rename],[data-draft-rename],[data-draft-dup],[data-draft-del],[data-panel-mode],[data-home-page],[data-tpl-area],[data-tpl-page]');
     if (target) homeAction(target);
   });
-  el.homeSearch.addEventListener('input', drawHomePanels);
+  el.homeSearch.addEventListener('input', () => { homePanelPage = 1; drawHomePanels(); });
+  el.homePanelTabs.addEventListener('keydown', (event) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const tabs = [...el.homePanelTabs.querySelectorAll('[role="tab"]')];
+    const current = tabs.indexOf(document.activeElement);
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (current + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+    tabs[next].focus(); tabs[next].click();
+  });
+  el.renameInput.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault(); el.renameForm.querySelector('[value="save"]').click();
+  });
+  el.renameDialog.addEventListener('close', () => { renameTarget = null; });
+  el.renameForm.addEventListener('submit', async (event) => {
+    const action = event.submitter?.value;
+    if (action === 'cancel') { event.preventDefault(); el.renameDialog.close(); return; }
+    event.preventDefault();
+    if (action !== 'save' || !renameTarget) return;
+    const nome = el.renameInput.value.trim();
+    if (!nome) { el.renameError.textContent = 'Digite um nome para o painel.'; el.renameInput.focus(); return; }
+    const saveButton = el.renameForm.querySelector('[value="save"]');
+    saveButton.disabled = true; el.renameError.textContent = '';
+    try {
+      if (renameTarget.type === 'draft') {
+        state.panel.nome = nome; el.panelName.value = nome; saveDraft();
+        el.renameDialog.close(); drawHomePanels(); toast('Rascunho renomeado.');
+      } else {
+        const { painel } = await api('studio_panel_get', { id: renameTarget.id });
+        await api('studio_panel_save', { painel: { ...painel, nome } });
+        if (state.panel.id === renameTarget.id && state.panel.blocos.length) {
+          state.panel.nome = nome; el.panelName.value = nome; saveDraft();
+        }
+        el.renameDialog.close(); toast('Painel renomeado.'); await renderHome();
+      }
+    } catch (error) { el.renameError.textContent = error.message; }
+    finally { saveButton.disabled = false; }
+  });
   el.basePicker.addEventListener('click', openBaseDialog);
   el.baseSearch.addEventListener('input', renderBaseList);
   el.baseSearch.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); el.baseList.querySelector('[data-pick-base]')?.click(); } });
   el.baseList.addEventListener('click', (event) => { const card = event.target.closest('[data-pick-base]'); if (card) pickBase(card.dataset.pickBase); });
   window.addEventListener('hashchange', route);
-  el.setupAdd.addEventListener('click', () => {
-    if (!el.setupPanel.hidden && !state.refining) { setSetup(false); return; }
-    setSetup(true); el.askInput.focus();
+  const composerOptions = $('composerOptions');
+  composerOptions.addEventListener('click', (event) => {
+    if (event.target.closest('button')) composerOptions.open = false;
+  });
+  document.addEventListener('click', (event) => {
+    if (!composerOptions.contains(event.target)) composerOptions.open = false;
+  });
+  document.addEventListener('click', (event) => {
+    if (!event.composedPath().includes(el.panelFiltersMenu)) { closeSlicer(); el.panelFiltersMenu.open = false; }
+  });
+  composerOptions.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      event.preventDefault(); event.stopPropagation();
+      composerOptions.open = false;
+      composerOptions.querySelector('summary').focus();
+    }
+  });
+  const sidebarToggle = $('sidebarToggle');
+  const sidebarContent = $('sidebarContent');
+  function setSidebarCollapsed(collapsed) {
+    $('editorLayout').classList.toggle('sidebar-collapsed', collapsed);
+    document.body.classList.toggle('studio-sidebar-collapsed', collapsed);
+    sidebarContent.hidden = collapsed;
+    sidebarToggle.setAttribute('aria-expanded', String(!collapsed));
+    sidebarToggle.title = collapsed ? 'Abrir dados e filtros' : 'Recolher dados e filtros';
+    sidebarToggle.setAttribute('aria-label', sidebarToggle.title);
+    try { localStorage.setItem('tabulastudio-sidebar-collapsed', String(collapsed)); } catch (_) {}
+    window.dispatchEvent(new Event('resize'));
+  }
+  let sidebarCollapsed = false;
+  try { sidebarCollapsed = localStorage.getItem('tabulastudio-sidebar-collapsed') === 'true'; } catch (_) {}
+  setSidebarCollapsed(sidebarCollapsed);
+  sidebarToggle.addEventListener('click', () => {
+    setSidebarCollapsed(sidebarToggle.getAttribute('aria-expanded') === 'true');
+  });
+  document.querySelector('.editor-navigation').addEventListener('click', (event) => {
+    if (event.target.closest('button, a')) event.currentTarget.removeAttribute('open');
   });
   $('composerClose').addEventListener('click', () => { if (state.refining) setRefining(null); closeInterpretation(); setSetup(false); });
   el.askInput.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !el.askInput.value && !state.pending && !state.refining) { event.stopPropagation(); setSetup(false); el.setupAdd.focus(); }
+    if (event.key === 'Escape' && !el.askInput.value && !state.pending && !state.refining) { event.stopPropagation(); setSetup(false); $('composerOptions').querySelector('summary').focus(); }
   });
   el.pageTabs.addEventListener('click', (event) => {
-    const add = event.target.closest('[data-page-add]'); if (add) { addPage(); return; }
-    const more = event.target.closest('[data-page-menu]'); if (more) { if (panelMenuEl) closePanelMenu(); else openPageMenu(more, more.dataset.pageMenu); return; }
+    const add = event.target.closest('[data-page-add]'); if (add) { if (!state.preview) addPage(); return; }
+    const more = event.target.closest('[data-page-menu]'); if (more) { if (!state.preview) { if (panelMenuEl) closePanelMenu(); else openPageMenu(more, more.dataset.pageMenu); } return; }
     const tab = event.target.closest('[data-page]'); if (tab) switchPage(tab.dataset.page);
   });
   // Arrastar um bloco até a aba de outra página move o bloco para lá.
@@ -2006,15 +3225,15 @@
     block.pagina = tab.dataset.pageTab; renderBlocks(); saveDraft();
     toast(`Bloco movido para “${state.panel.paginas.find((p) => p.id === block.pagina)?.nome}”.`);
   });
-  el.pageTabs.addEventListener('dblclick', (event) => { const tab = event.target.closest('[data-page]'); if (tab && tab.dataset.page === state.page) renamePage(tab.dataset.page); });
+  el.pageTabs.addEventListener('dblclick', (event) => { if (state.preview) return; const tab = event.target.closest('[data-page]'); if (tab && tab.dataset.page === state.page) renamePage(tab.dataset.page); });
   document.addEventListener('click', (event) => {
-    const item = event.target.closest('[data-page-act]'); if (!item) return;
+    const item = event.target.closest('[data-page-act]'); if (!item || state.preview) return;
     const id = item.dataset.id; const act = item.dataset.pageAct; closePanelMenu();
     if (act === 'rename') renamePage(id); else if (act === 'duplicate') duplicatePage(id); else if (act === 'left') movePage(id, -1); else if (act === 'right') movePage(id, 1); else if (act === 'delete') deletePage(id);
   });
   $('savePanel').addEventListener('click', savePanel);
+  $('previewPanel').addEventListener('click', openPreview);
   $('newPanel').addEventListener('click', newPanel);
-  $('panelMore').addEventListener('click', (event) => { if (panelMenuEl) closePanelMenu(); else openPanelMenu(event.currentTarget); });
   $('undoPanel').addEventListener('click', undo);
   $('redoPanel').addEventListener('click', redo);
   $('addTextBlock').addEventListener('click', addTextBlock);
@@ -2063,6 +3282,7 @@
   });
   document.addEventListener('keydown', (event) => {
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName);
+    if (state.preview && event.key !== 'Escape') return;
     if (event.key === '/' && !typing && !event.ctrlKey && !event.metaKey && !document.querySelector('dialog[open]')) {
       event.preventDefault();
       if (el.editor.hidden) el.homeSearch.focus(); else { setSetup(true); el.askInput.focus(); el.askInput.select(); }
@@ -2074,13 +3294,16 @@
       if (key === 'y' || (key === 'z' && event.shiftKey)) { event.preventDefault(); redo(); return; }
     }
     if (event.key !== 'Escape') return;
+    if (!$('visualPickerPopover').hidden) { closeVisualPicker(); $('visualPickerToggle').focus(); return; }
+    if (el.panelFiltersMenu.open) { closeSlicer(); el.panelFiltersMenu.open = false; el.panelFilterToggle.focus(); return; }
+    if ($('composerOptions').open) { $('composerOptions').open = false; $('composerOptions').querySelector('summary').focus(); return; }
     closeSlicer(); closePanelMenu(); closeCategoryMenu();
     if (!el.monthPop.hidden) el.monthPop.hidden = true;
     if (!el.comparePop.hidden) el.comparePop.hidden = true;
     if (menuEl) closeMenu();
     else if (!document.querySelector('dialog[open]')) clearPanelFilters();
   });
-  window.addEventListener('resize', () => { closeMenu(); closeSlicer(); closePanelMenu(); });
+  window.addEventListener('resize', () => { closeMenu(); closeSlicer(); closePanelMenu(); el.panelFiltersMenu.open = false; });
   const tip = document.createElement('div'); tip.className = 'chart-tip'; tip.hidden = true; document.body.append(tip);
   el.blocks.addEventListener('mouseover', (event) => {
     const target = event.target.closest('.block-body [data-tip], .block-body svg :is(rect,circle,path,text)');
@@ -2089,7 +3312,7 @@
     if (title) { target.dataset.tip = title.textContent; title.remove(); }
     if (!target.dataset.tip) return;
     const [head, ...rest] = target.dataset.tip.split(' · ');
-    tip.innerHTML = `<b>${escapeHtml(head)}</b>${rest.length ? `<span>${escapeHtml(rest.join(' · '))}</span>` : ''}${target.dataset.code !== undefined && target.dataset.dim ? '<small>clique para filtrar o painel ou detalhar</small>' : ''}`;
+    tip.innerHTML = `<b>${escapeHtml(head)}</b>${rest.length ? `<span>${escapeHtml(rest.join(' · '))}</span>` : ''}${target.dataset.code !== undefined && target.dataset.dim ? '<small>clique para filtrar os demais gráficos</small>' : ''}`;
     tip.hidden = false;
   });
   el.blocks.addEventListener('mousemove', (event) => {
@@ -2106,18 +3329,56 @@
     await initRecorte();
     await refreshCatalog();
     state.panel.recorte = readRecorte();
-    let draft = null;
-    try { draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch (_) {}
-    if (draft?.blocos?.length) {
-      state.panel = { id: draft.id || null, nome: draft.nome || 'Novo painel', recorte: state.panel.recorte, paginas: draft.paginas, blocos: draft.blocos.map((b) => (isText(b) ? { ...b } : { ...b, especificacao: { base: 'pni-residentes', transformacao: '', ...b.especificacao }, resultado: null, erro: null })) };
-      state.panelFilters = (draft.filtros || []).map((f) => ({ ...f, fixo: true, origem: 'painel' }));
-      renderPanelFilters();
+    let previewRecord = null;
+    if (PREVIEW_PARAM && /^[a-f0-9]{24}$/.test(PREVIEW_PARAM)) {
+      try { previewRecord = JSON.parse(localStorage.getItem(PREVIEW_KEY + PREVIEW_PARAM) || 'null'); } catch (_) {}
+    }
+    if (previewRecord?.painel && Array.isArray(previewRecord.painel.blocos)) {
+      const painel = previewRecord.painel;
+      state.preview = true;
+      state.panel = { id: null, nome: painel.nome || 'Visualização do painel', recorte: painel.recorte || state.panel.recorte, prancheta: normalizedBoard(painel.prancheta), paginas: painel.paginas, blocos: painel.blocos.map((b) => {
+        if (isText(b)) return { ...b };
+        if (isFilter(b)) return { ...b, selecionados: Array.isArray(b.selecionados) ? b.selecionados.map(String).slice(0, MAX_PANEL_FILTER_VALUES) : [], controle: ['buttons','checkbox','select','radio'].includes(b.controle) ? b.controle : 'checkbox', largura: validSpan(b.largura) ? b.largura : 4 };
+        return { ...b, especificacao: { base: 'pni-residentes', transformacao: '', ...b.especificacao }, resultado: null, erro: null };
+      }) };
+      await Promise.all([...new Set(state.panel.blocos.filter(isFilter).map((b) => b.base).filter(Boolean))].map(ensureCatalog));
+      state.panelFilters = [
+        ...(painel.filtros || []).map((f) => ({ ...f, fixo: true, origem: 'painel', base: f.base || state.base })),
+        ...(previewRecord.filtrosAtivos || []).map((f) => ({ ...f, fixo: false })),
+        ...filterBlockEntries()
+      ];
       el.panelName.value = state.panel.nome;
-      for (const block of state.panel.blocos) {
-        if (isText(block) || block.proprio) continue;
-        keepOwnCompare(block, state.panel.recorte);
-      }
+      $('previewTitle').textContent = state.panel.nome;
+      document.title = `${state.panel.nome} · TabulaStudio`;
+      syncFilterFocus(); renderPanelFilters();
       state.deferred = true;
+    } else if (PREVIEW_PARAM) {
+      state.preview = true;
+      state.panel = { id: null, nome: 'Visualização indisponível', recorte: state.panel.recorte, prancheta: normalizedBoard(), paginas: [{ id: 'p1', nome: 'Página 1' }], blocos: [] };
+      $('previewTitle').textContent = 'Visualização indisponível';
+      document.title = 'Visualização · TabulaStudio';
+      syncFilterFocus(null); renderPanelFilters();
+      toast('Não foi possível carregar a visualização deste painel.');
+    } else {
+      let draft = null;
+      try { draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch (_) {}
+      if (draft?.blocos?.length) {
+        state.panel = { id: draft.id || null, nome: draft.nome || 'Novo painel', recorte: draft.recorte || state.panel.recorte, prancheta: normalizedBoard(draft.prancheta), paginas: draft.paginas, blocos: draft.blocos.map((b) => {
+          if (isText(b) || isFilter(b)) return { ...b };
+          return { ...b, especificacao: { base: 'pni-residentes', transformacao: '', ...b.especificacao }, resultado: null, erro: null };
+        }) };
+        await Promise.all([...new Set(state.panel.blocos.filter(isFilter).map((b) => b.base).filter(Boolean))].map(ensureCatalog));
+        state.panelFilters = [
+          ...(draft.filtros || []).map((f) => ({ ...f, fixo: true, origem: 'painel', base: f.base || state.base })),
+          ...filterBlockEntries()
+        ];
+        syncFilterFocus(null); renderPanelFilters(); el.panelName.value = state.panel.nome;
+        for (const block of state.panel.blocos) {
+          if (isText(block) || isFilter(block) || block.proprio) continue;
+          keepOwnCompare(block, state.panel.recorte);
+        }
+        state.deferred = true;
+      }
     }
     history.last = snapshot(); updateUndoButtons();
     route();

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f4f7f8"><meta name="csrf-token" content="<?= htmlspecialchars(tabwin2_csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
   <title>Minhas Tabulações · TabulaSUS</title>
-  <link rel="stylesheet" href="assets/app.css?v=22"><link rel="stylesheet" href="assets/brand.css?v=1"><link rel="stylesheet" href="assets/tabular-refine.css?v=18"><link rel="stylesheet" href="assets/presets.css?v=3"><link rel="stylesheet" href="assets/compact-headings.css?v=1">
-  <link rel="stylesheet" href="assets/rating.css?v=1"><script src="assets/sidebar.js?v=3" defer></script><script src="assets/rating.js?v=1" defer></script>
+  <link rel="stylesheet" href="assets/app.css?v=24"><link rel="stylesheet" href="assets/brand.css?v=1"><link rel="stylesheet" href="assets/tabular-refine.css?v=18"><link rel="stylesheet" href="assets/presets.css?v=3"><link rel="stylesheet" href="assets/compact-headings.css?v=1">
+  <link rel="stylesheet" href="assets/rating.css?v=1"><script src="assets/sidebar.js?v=4" defer></script><script src="assets/rating.js?v=1" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -20,7 +20,7 @@
         <a class="nav-item" data-nav="tabular" href="tabular.php"><span class="nav-icon">▤</span>Tabular dados</a>
         <a class="nav-item" data-nav="sigtap" href="sigtap.php"><span class="nav-icon">▦</span>Explorar SIGTAP</a>
         <a class="nav-item active" data-nav="saved" href="minhas-tabulacoes.php" aria-current="page" id="savedTabulationsNav" hidden><span class="nav-icon">▧</span>Minhas Tabulações</a>
-        <?php if (is_file(__DIR__ . '/studio.php')): ?><a class="nav-item" data-nav="studio" href="studio.php"><span class="nav-icon">◫</span>TabulaStudio</a><?php endif; ?>
+        <?php if (is_file(__DIR__ . '/studio.php')): ?><a class="nav-item studio-launch" data-nav="studio" href="studio.php" target="_blank" rel="noopener" title="Abrir o TabulaStudio em uma nova aba"><span class="nav-icon" aria-hidden="true">◫</span><span class="studio-launch-copy"><strong>TabulaStudio</strong><small>Painéis e análises</small></span><span class="studio-launch-arrow" aria-hidden="true">↗</span></a><?php endif; ?>
       </nav>
       <div class="sidebar-foot"><span class="source-dot"></span><div><strong>Combinações salvas</strong><small>Neste computador</small></div><span class="sidebar-version">v<?= htmlspecialchars(tabwin2_app_version(), ENT_QUOTES, 'UTF-8') ?></span></div>
     </aside>
