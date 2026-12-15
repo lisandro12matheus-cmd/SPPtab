@@ -2484,6 +2484,13 @@ def _sinasc_resident_births(year: int, progress=None):
         cache_write(target,result,max_bytes=5_000_000,keep=8)
         return result
 
+def _alias_cnes_management(raw: Any) -> Any:
+    # A tela envia o filtro de gestão do CNES pelo nome do filtro ("cnesManagement"); o motor usa "cnesManagementCode".
+    if isinstance(raw,dict) and "cnesManagement" in raw and "cnesManagementCode" not in raw:
+        raw={**raw,"cnesManagementCode":raw.get("cnesManagement")}
+        raw.pop("cnesManagement",None)
+    return raw
+
 def _sim_infant_selected_filters(payload: dict[str,Any]) -> dict[str,set[str]]:
     allowed={
         "cnesManagementCode":{"MUNICIPAL","ESTADUAL","DUPLA","NAO_INFORMADA"},
@@ -2495,7 +2502,7 @@ def _sim_infant_selected_filters(payload: dict[str,Any]) -> dict[str,set[str]]:
         "deathPlace":{"1","2","3","4","5","6","unknown"},"medicalCare":{"1","2","unknown"},
         "occurrenceMunicipality":set(),
     }
-    raw=payload.get("simInfantFilters") or {}
+    raw=_alias_cnes_management(payload.get("simInfantFilters") or {})
     if not isinstance(raw,dict) or len(raw)>len(allowed): raise ValueError("Os filtros de mortalidade infantil são inválidos.")
     selected={}
     for key,values in raw.items():
@@ -2579,7 +2586,7 @@ def _sim_mortality_selected_filters(payload: dict[str,Any]) -> dict[str,set[str]
         "maritalStatus":{"1","2","3","4","5","unknown"},"deathPlace":{"1","2","3","4","5","6","unknown"},
         "medicalAssistance":{"1","2","unknown"},"necropsy":{"1","2","unknown"},"certifier":{"1","2","3","4","5","unknown"},
         "cnesManagementCode":{"MUNICIPAL","ESTADUAL","DUPLA","NAO_INFORMADA"}}
-    raw=payload.get("simFilters") or {}
+    raw=_alias_cnes_management(payload.get("simFilters") or {})
     if not isinstance(raw,dict) or len(raw)>len(allowed): raise ValueError("Os filtros do SIM são inválidos.")
     selected={}
     for key,values in raw.items():
