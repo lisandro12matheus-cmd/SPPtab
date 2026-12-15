@@ -29,6 +29,8 @@ internal static class LauncherProgram
     [STAThread]
     private static int Main(string[] args)
     {
+        // Usado pelo atualizador para saber se o Windows deixa este iniciador abrir (não faz nada).
+        if (args.Length > 0 && string.Equals(args[0], "--probe", StringComparison.OrdinalIgnoreCase)) return 0;
         bool selfTest = Array.Exists(args, a => string.Equals(a, "--self-test", StringComparison.OrdinalIgnoreCase));
         try
         {
@@ -161,6 +163,21 @@ internal static class LauncherProgram
         }
     }
 
+    // O Controle Inteligente de Aplicativos (ou uma política de Controle de Aplicativo) do Windows pode
+    // bloquear um SPPtab.exe novo, sem assinatura e ainda sem reputação, mesmo permitindo o atual.
+    private static bool LauncherCanRun(string executable, string workingDirectory)
+    {
+        try
+        {
+            using (Process probe = Process.Start(new ProcessStartInfo(executable, "--probe") { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = workingDirectory }))
+            {
+                if (probe != null && !probe.WaitForExit(20000)) { try { probe.Kill(); } catch { } }
+            }
+            return true;
+        }
+        catch (Win32Exception) { return false; }
+    }
+
     private static int ApplyUpdate(string[] args)
     {
         string log = Path.Combine(Path.GetTempPath(), "SPPtab-update.log");
@@ -243,6 +260,9 @@ internal static class LauncherProgram
             foreach (string required in new string[] { "SPPtab.exe", "VERSION.txt", "runtime\\php\\php.exe", "runtime\\python\\python.exe", "app\\index.php" })
                 if (!File.Exists(Path.Combine(payloadRoot, required))) throw new InvalidOperationException("O pacote está incompleto: " + required);
 
+            // Se o Windows bloquear o iniciador novo, mantém o atual (já permitido) e atualiza o restante.
+            bool keepLauncher = !LauncherCanRun(Path.Combine(payloadRoot, "SPPtab.exe"), payloadRoot);
+
             string[] directoryNames = new string[] { "app", "runtime" };
             foreach (string name in directoryNames)
             {
@@ -262,13 +282,14 @@ internal static class LauncherProgram
                 string current = Path.Combine(destinationRoot, name);
                 string fresh = Path.Combine(payloadRoot, name);
                 if (!File.Exists(fresh)) continue;
+                if (keepLauncher && name == "SPPtab.exe") continue;
                 string saved = Path.Combine(backup, name);
                 if (File.Exists(current)) { File.Move(current, saved); backedUpFiles.Add(name); }
                 File.Move(fresh, current);
                 installedFiles.Add(name);
             }
 
-            File.WriteAllText(log, "Atualização concluída para v" + File.ReadAllText(Path.Combine(destinationRoot, "VERSION.txt")).Trim() + " com TabulaStudio", Encoding.UTF8);
+            File.WriteAllText(log, "Atualização concluída para v" + File.ReadAllText(Path.Combine(destinationRoot, "VERSION.txt")).Trim() + " com TabulaStudio" + (keepLauncher ? " (o Windows bloqueou o iniciador novo; o iniciador atual foi mantido)" : ""), Encoding.UTF8);
             Process.Start(new ProcessStartInfo(Path.Combine(destinationRoot, "SPPtab.exe"))
             {
                 UseShellExecute = true,
