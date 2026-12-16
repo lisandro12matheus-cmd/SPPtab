@@ -22,7 +22,9 @@ import shutil
 import time
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, timedelta
+from functools import lru_cache
+from itertools import product
 from pathlib import Path
 from typing import Any
 
@@ -450,7 +452,7 @@ SOURCES = {"pni": PniSource(), "sinasc": SinascSource()}
 # SINAN · arboviroses (dengue, chikungunya e zika), por município de residência
 # ---------------------------------------------------------------------------
 
-SINAN_FORMAT = 1
+SINAN_FORMAT = 2
 SINAN_AGRAVOS = (("dengue", "sinan-dengue"), ("chikungunya", "sinan-chikungunya"), ("zika", "sinan-zika"))
 
 
@@ -500,6 +502,28 @@ def _sinan_class(agravo: str, classification: str) -> str:
     return {"1": "zika", "2": "descartado", "8": "inconclusivo"}.get(classification, "investigacao")
 
 
+@lru_cache(maxsize=64)
+def _sinan_first_week(year: int) -> date:
+    # A SE começa no domingo; a SE 01 é a semana que contém 4 de janeiro.
+    jan4 = date(year, 1, 4)
+    return jan4 - timedelta(days=(jan4.weekday() + 1) % 7)
+
+
+def _sinan_arbo_week(onset: date, raw: str) -> tuple[int, str]:
+    code = tb._sinan_code(raw)
+    if code.isascii() and code.isdecimal() and len(code) == 6:
+        epi_year, week = int(code[:4]), int(code[4:])
+        if abs(epi_year - onset.year) <= 1 and 1 <= week <= 53:
+            return epi_year, str(week)
+    # Sem uma semana válida na fonte, preserve a categoria "Sem semana".
+    year = onset.year
+    if onset.month == 1 and onset < _sinan_first_week(year):
+        year -= 1
+    elif onset.month == 12 and onset >= _sinan_first_week(year + 1):
+        year += 1
+    return year, "0"
+
+
 class SinanArboSource(SinascSource):
     """Cubo do SINAN (arboviroses) por UF e ano, montado a partir dos CSV anuais oficiais."""
 
@@ -511,7 +535,9 @@ class SinanArboSource(SinascSource):
 
     def _build(self, year: int, progress=None) -> tuple[Path, str]:
         ready = self._ready_folder(year)
-        lifetime = self.lifetime_current if year == time.localtime().tm_year else 30 * 86400
+        # O ano anterior ainda recebe notificações do arquivo do ano corrente.
+        current_year = date.today().year
+        lifetime = self.lifetime_current if year >= current_year - 1 else 30 * 86400
         if ready and time.time() - (ready / "pronto.json").stat().st_mtime < lifetime:
             info = json.loads((ready / "pronto.json").read_text(encoding="utf-8"))
             return ready, info.get("atualizado", "")
@@ -523,16 +549,26 @@ class SinanArboSource(SinascSource):
             folder = STUDIO_CACHE / "sinan" / f"{year}-{int(time.time())}-f{SINAN_FORMAT}"
             folder.mkdir(parents=True, exist_ok=True)
             by_uf: dict[str, dict[str, dict[tuple, int]]] = {}
-            dates, read, skipped = [], 0, 0
-            for agravo, report_id in SINAN_AGRAVOS:
-                if progress: progress(f"Baixando o arquivo anual do SINAN · {agravo} {year} (só na primeira vez do dia)")
+            dates, gaps, read, skipped = [], [], 0, 0
+            # Os arquivos são particionados por ano de notificação. O seguinte
+            # pode completar o ano de início dos sintomas. Se a SE 01 começa
+            # em dezembro, o anterior também pode conter casos do ano epidemiológico.
+            file_years = [year]
+            if _sinan_first_week(year).year < year:
+                file_years.insert(0, year - 1)
+            if year < current_year:
+                file_years.append(year + 1)
+            for file_year, (agravo, report_id) in product(file_years, SINAN_AGRAVOS):
+                file_year_text = str(file_year)
+                if progress: progress(f"Baixando o arquivo anual do SINAN · {agravo} {file_year}")
                 try:
-                    archive, updated_at = tb._sinan_dengue_archive(year, report_id, (lambda _p, stage: progress(stage)) if progress else None)
+                    archive, updated_at = tb._sinan_dengue_archive(file_year, report_id, (lambda _p, stage: progress(stage)) if progress else None)
                 except ValueError as exc:
-                    if "ainda não está disponível" in str(exc):
+                    if "ainda não está disponível" in str(exc) or file_year != year:
+                        gaps.append(f"{agravo} {file_year}")
                         continue
                     raise
-                dates.append(f"{agravo} {updated_at}")
+                dates.append(f"{agravo} {file_year}: {updated_at}")
                 try:
                     with zipfile.ZipFile(archive) as bundle:
                         member = next(e for e in bundle.infolist() if not e.is_dir() and e.filename.lower().endswith(".csv"))
@@ -553,20 +589,21 @@ class SinanArboSource(SinascSource):
                                 if len(row) <= width:
                                     continue
                                 (ano, notif, res, onset, week, age, sex, preg, race, classi, crit, evol, hosp, auto) = (row[i] if i >= 0 else "" for i in idx)
-                                if ano.strip() != str(year):
+                                if ano.strip() != file_year_text:
                                     continue
                                 born = tb._public_health_date(onset)
                                 res = re.sub(r"\D", "", tb._sinan_code(res))[:6]
-                                if born is None or born.year != year or len(res) != 6 or res == "000000":
+                                if born is None or len(res) != 6 or res == "000000":
                                     skipped += 1
                                     continue
                                 uf = UF_BY_CODE.get(res[:2])
                                 if not uf:
                                     continue
-                                raw_week = re.sub(r"\D", "", week)
-                                semana = str(int(raw_week[-2:])) if len(raw_week) >= 2 and 1 <= int(raw_week[-2:]) <= 53 else "0"
+                                epi_year, semana = _sinan_arbo_week(born, week)
+                                if born.year != year and epi_year != year:
+                                    continue
                                 classi, crit, evol = tb._sinan_code(classi), tb._sinan_code(crit), tb._sinan_code(evol)
-                                key = (born.month, semana, agravo, _sinan_class(agravo, classi), _sinan_situation(agravo, classi, crit),
+                                key = (born.year, epi_year, born.month, semana, agravo, _sinan_class(agravo, classi), _sinan_situation(agravo, classi, crit),
                                        evol if evol in {"1", "2", "3", "4"} else "9", _code(sex.strip().upper().replace("M", "1").replace("F", "2"), "1 2"),
                                        _sinan_age(age), _code(race, "1 2 3 4 5"),
                                        "1" if tb._sinan_code(preg) in {"1", "2", "3", "4"} else ("0" if tb._sinan_code(preg) in {"5", "6"} else "9"),
@@ -587,8 +624,11 @@ class SinanArboSource(SinascSource):
                     output.write(json.dumps(payload, ensure_ascii=True, separators=(",", ":")))  # dumps usa o codificador em C
                 temporary.replace(folder / f"{uf}.json.gz")
             updated = "; ".join(dates)
-            (folder / "pronto.json").write_text(json.dumps({"lidos": read, "sem_residencia_ou_data": skipped, "atualizado": updated, "montado_em": time.time()}), encoding="utf-8")
-        for old in (STUDIO_CACHE / "sinan").glob(f"{year}-*"):
+            marker = folder / "pronto.tmp"
+            marker.write_text(json.dumps({"lidos": read, "sem_residencia_ou_data": skipped, "atualizado": updated,
+                                          "arquivos_indisponiveis": gaps, "montado_em": time.time()}), encoding="utf-8")
+            marker.replace(folder / "pronto.json")
+        for old in (STUDIO_CACHE / "sinan").glob(f"{year}-*-f{SINAN_FORMAT}"):
             if old != folder and old.is_dir():
                 shutil.rmtree(old, ignore_errors=True)
         return folder, updated
@@ -599,12 +639,37 @@ class SinanArboSource(SinascSource):
         folder, updated_at = self._build(recorte["ano"], progress)
         with gzip.open(folder / f"{recorte['uf']}.json.gz", "rt", encoding="utf-8") as stream:
             cube = json.load(stream)["municipios"]
+        weekly = (
+            "semana" in (spec.get("linhas") or []) + (spec.get("colunas") or [])
+            or any(f.get("campo") == "semana" for f in spec.get("filtros") or [])
+        )
+        year = recorte["ano"]
         wanted = set(recorte["meses"])
-        facts = [tuple([int(row[0]), *[str(v) for v in row[1:-1]], code, int(row[-1])]) for code in municipalities for row in cube.get(code, []) if int(row[0]) in wanted]
-        present = sorted({fact[0] for fact in facts})
+        facts, present = [], set()
+        for code in municipalities:
+            for civil_year, epi_year, month, *row in cube.get(code, []):
+                if (epi_year if weekly else civil_year) != year:
+                    continue
+                # O recorte semanal inclui a semana de borda inteira em jan/dez.
+                # A dimensão mês na tabela continua mostrando o mês real dos sintomas.
+                cut_month = 1 if civil_year < year else 12 if civil_year > year else month
+                if cut_month in wanted:
+                    facts.append((month, *map(str, row[:-1]), code, int(row[-1])))
+                    present.add(month)
+        if weekly:
+            notes.append(
+                f"Recorte por ano epidemiológico ({year}). As semanas de borda entram em janeiro/dezembro "
+                "no recorte; o agrupamento por mês mostra o mês real de início dos sintomas."
+            )
         if updated_at:
             notes.append(f"Arquivos anuais do SINAN atualizados em: {updated_at}.")
-        return {"facts": facts, "dictionaries": {}, "published": present or list(recorte["meses"]), "missing": [], "incomplete": set()}
+        coverage = json.loads((folder / "pronto.json").read_text(encoding="utf-8"))
+        gaps = coverage.get("arquivos_indisponiveis") or []
+        if gaps:
+            notes.append("Arquivos do SINAN não consultados: " + ", ".join(gaps) + ". Os totais podem mudar quando esses arquivos estiverem disponíveis.")
+        if year == date.today().year:
+            notes.append("O arquivo do ano seguinte ainda não foi consultado; notificações tardias podem alterar os totais.")
+        return {"facts": facts, "dictionaries": {}, "published": sorted(present) or list(recorte["meses"]), "missing": [], "incomplete": set()}
 
 
 SOURCES["sinan_arbo"] = SinanArboSource()
