@@ -1,16 +1,19 @@
 <?php declare(strict_types=1); require_once __DIR__ . '/security.php'; tabwin2_page_security(); ?><!doctype html>
 <html lang="pt-BR">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f4f7f8"><meta name="csrf-token" content="<?= htmlspecialchars(tabwin2_csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#1b3654"><meta name="csrf-token" content="<?= htmlspecialchars(tabwin2_csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
   <title>TabulaStudio · TabulaSUS</title>
-  <link rel="stylesheet" href="assets/app.css?v=24"><link rel="stylesheet" href="assets/brand.css?v=1"><link rel="stylesheet" href="assets/compact-headings.css?v=1"><link rel="stylesheet" href="assets/studio.css?v=93">
-  <script src="assets/studio.js?v=86" defer></script>
+  <link rel="stylesheet" href="assets/app.css?v=26"><link rel="stylesheet" href="assets/brand.css?v=1"><link rel="stylesheet" href="assets/compact-headings.css?v=1"><link rel="stylesheet" href="assets/studio.css?v=102">
+  <script src="assets/studio.js?v=89" defer></script>
 </head>
 <body>
   <div class="app-shell studio-shell">
     <main class="main-content studio-main" id="studioMain">
       <header class="topbar studio-topbar">
-        <div class="studio-lockup"><img class="studio-logo" src="assets/tabulastudio-logo.png" alt="TabulaStudio"></div>
+        <div class="studio-lockup">
+          <img class="studio-logo studio-logo-default" src="assets/tabulastudio-logo.png" alt="TabulaStudio">
+          <img class="studio-logo studio-logo-dark" src="assets/tabulastudio-logo-dark.png?v=1" alt="" aria-hidden="true">
+        </div>
         <a class="studio-return" href="index.php"><span aria-hidden="true">←</span> Voltar ao TabulaSUS</a>
       </header>
 
@@ -42,7 +45,11 @@
       <div class="studio-preview-bar" id="previewBar" hidden>
         <div class="preview-brand"><span class="preview-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><strong>TabulaStudio</strong><small id="previewTitle">Visualização do painel</small></div></div>
         <div class="preview-active-filters" id="previewFilters" aria-live="polite"></div>
-        <a class="s-btn ghost preview-back" href="studio.php#painel">Voltar ao editor</a>
+        <div class="preview-actions" role="toolbar" aria-label="Ações da visualização">
+          <button class="s-btn ghost preview-action" id="previewCsv" type="button" title="Exportar os dados dos gráficos desta página para CSV"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.8v9.1m0 0 3.3-3.3M10 11.9 6.7 8.6M3.5 12.7v3.1c0 .8.6 1.4 1.4 1.4h10.2c.8 0 1.4-.6 1.4-1.4v-3.1"/></svg><span>Exportar CSV</span></button>
+          <button class="s-btn ghost preview-action" id="previewFullscreen" type="button" title="Abrir a visualização em tela cheia" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3.5H3.5V7M13 3.5h3.5V7M3.5 13v3.5H7M16.5 13v3.5H13"/></svg><span>Tela cheia</span></button>
+          <a class="s-btn ghost preview-back" href="studio.php#painel"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10H4m0 0 5-5m-5 5 5 5"/></svg><span>Voltar ao editor</span></a>
+        </div>
       </div>
       <section class="studio-head">
         <div class="studio-title">
@@ -71,6 +78,7 @@
               <div class="ctx-strip">
                 <details class="sidebar-group" open><summary>Base de dados</summary><div class="sidebar-fields">          <button class="ctx-base" id="basePicker" type="button" aria-haspopup="dialog"><span class="base-dot" aria-hidden="true"></span><span class="ctx-base-text"><small id="bpCat"></small><strong id="bpName">Carregando…</strong></span><i class="ctx-caret" aria-hidden="true"></i></button>
           <select id="baseSelect" aria-hidden="true" tabindex="-1" hidden></select>
+          <div class="sidebar-base-guide" id="sidebarBaseGuide"><strong>Primeiro, escolha a base</strong><span>Confira a fonte deste painel antes de criar os gráficos.</span><button type="button" id="sidebarChooseBase">Escolher base de dados</button></div>
 </div></details>
                 <details class="sidebar-group" open><summary>Local</summary><div class="sidebar-fields">          <label class="ctx-seg"><span>UF</span><select id="recUf"></select></label>
           <label class="ctx-seg wide"><span>Município</span><select id="recMun"><option>Carregando…</option></select></label>
@@ -168,13 +176,7 @@
           <div class="pp-text"><strong id="ppTitle">Calculando o painel</strong><span id="ppStage"></span></div>
           <div class="pp-track"><span id="ppFill"></span></div>
         </div>
-        <div class="canvas-empty" id="canvasEmpty">
-          <div class="empty-art" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-          <h2 id="emptyTitle">Painel vazio</h2>
-          <p>Escreva um pedido acima ou escolha um modelo para começar.</p>
-          <div class="template-cards" id="emptyTemplates"></div>
-        </div>
-        <div class="canvas-board" id="canvasBoard" hidden>
+        <div class="canvas-board" id="canvasBoard">
           <div class="board-ruler board-ruler-x" id="boardRulerX" aria-hidden="true"><span>0 px</span><span>300 px</span><span>600 px</span><span>900 px</span><span>1.200 px</span></div>
           <div class="board-viewport" id="boardViewport">
             <div class="board-surface-frame" id="boardSurfaceFrame"><div class="board-surface" id="boardSurface"><div class="blocks" id="blocks"></div><button type="button" class="board-resize-grip" id="boardResizeGrip" aria-label="Redimensionar a prancheta" title="Arraste para alterar largura e altura da prancheta"><span></span></button></div></div>

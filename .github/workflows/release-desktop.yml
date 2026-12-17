@@ -27,7 +27,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $notes = @"
-          Esta versão instala o TabulaSUS e o TabulaStudio juntos. O TabulaStudio agora faz parte do pacote desktop e recebe atualizações no mesmo fluxo.
+          Esta versão instala o TabulaSUS e o TabulaStudio juntos. A janela desktop foi redesenhada para apresentar os dois espaços de trabalho e o estado das atualizações com mais clareza.
 
           Os painéis, bases baixadas e demais dados locais continuam preservados durante a atualização.
           "@

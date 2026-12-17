@@ -6,7 +6,7 @@
   const toggle = sidebar?.querySelector('.sidebar-toggle');
   if (!shell || !sidebar || !toggle) return;
 
-  const storageKey = 'spptab-sidebar-collapsed-v1';
+  const storageKey = 'spptab-sidebar-collapsed-v2';
   const mobileQuery = window.matchMedia('(max-width: 760px)');
   const backdrop = document.createElement('button');
   backdrop.className = 'sidebar-backdrop';
@@ -16,6 +16,7 @@
   shell.append(backdrop);
 
   let mobileExpanded = false;
+  let panelViewActive = false;
   const navLinks = sidebar.querySelectorAll('nav .nav-item');
   const iconShapes = {
     home: [['path', { d:'m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z' }], ['path', { d:'M9 21v-7h6v7' }]],
@@ -71,12 +72,21 @@
   }
 
   function collapseForPanel() {
+    panelViewActive = true;
     if (mobileQuery.matches) {
       if (mobileExpanded) setMobileExpanded(false);
       return;
     }
     shell.classList.add('sidebar-collapsed');
-    try { localStorage.setItem(storageKey, '1'); } catch (_) {}
+    syncToggle();
+  }
+
+  function restoreSidebarPreference() {
+    panelViewActive = false;
+    if (mobileQuery.matches) return;
+    let collapsed = false;
+    try { collapsed = localStorage.getItem(storageKey) === '1'; } catch (_) {}
+    shell.classList.toggle('sidebar-collapsed', collapsed);
     syncToggle();
   }
 
@@ -99,11 +109,8 @@
   });
 
   backdrop.addEventListener('click', () => setMobileExpanded(false));
-  sidebar.querySelector('nav')?.addEventListener('click', (event) => {
-    const link = event.target.closest('a.nav-item');
-    if (link && link.target !== '_blank' && !event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) collapseForPanel();
-  });
   document.addEventListener('tabulasus:panel-open', collapseForPanel);
+  document.addEventListener('tabulasus:panel-close', restoreSidebarPreference);
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && mobileExpanded) setMobileExpanded(false);
   });
@@ -120,6 +127,7 @@
 
   window.addEventListener('storage', (event) => {
     if (event.key !== storageKey || mobileQuery.matches) return;
+    if (panelViewActive) return;
     shell.classList.toggle('sidebar-collapsed', event.newValue === '1');
     syncToggle();
   });

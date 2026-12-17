@@ -240,6 +240,46 @@ def all_bases() -> list[Base]:
     return [get_base(path.stem) for path in sorted(BASES_DIR.glob("*.json"))]
 
 
+def _alternative_base(sentence: str, selected: Base) -> dict[str, str] | None:
+    """Sugere outra fonte somente quando o pedido contém termos técnicos dela."""
+    request = f" {normalize(sentence)} "
+    candidates: list[tuple[int, Base]] = []
+    generic = {"casos", "obitos", "notificacoes", "estabelecimentos", "municipios", "por mes", "por ano"}
+    bases = all_bases()
+    term_owners: dict[str, set[str]] = {}
+    for candidate in bases:
+        for dim in candidate.dims.values():
+            for term in dim.get("termos") or []:
+                for phrase in term.get("frases") or []:
+                    key = normalize(phrase)
+                    if len(key) >= 6 and key not in generic:
+                        term_owners.setdefault(key, set()).add(candidate.id)
+    for other in bases:
+        if other.id == selected.id:
+            continue
+        score = 0
+        for shortcut in other.data.get("atalhos") or []:
+            if any(f" {normalize(phrase)} " in request for phrase in shortcut.get("frases") or [] if len(normalize(phrase)) >= 8):
+                score += 8
+        for measure in other.measures.values():
+            phrases = [normalize(phrase) for phrase in [*(measure.get("frases") or []), measure["rotulo"]]]
+            if any(f" {phrase} " in request for phrase in phrases if phrase not in generic and len(phrase) >= 7):
+                score += 5
+        for dim in other.dims.values():
+            phrases = [normalize(phrase) for phrase in dim.get("frases_agrupar") or []]
+            if any(f" {phrase} " in request for phrase in phrases if phrase not in generic and len(phrase) >= 11):
+                score += 2
+        for phrase, owners in term_owners.items():
+            if other.id in owners and len(owners) == 1 and f" {phrase} " in request:
+                score += 6
+        if score >= 5:
+            candidates.append((score, other))
+    if not candidates:
+        return None
+    _score, best = max(candidates, key=lambda item: (item[0], item[1].id))
+    return {"id": best.id, "nome": best.name, "nome_curto": best.data["nome_curto"]}
+
+
 def _municipalities(uf: str) -> list[dict[str, str]]:
     from datasus import list_municipalities
     result = list_municipalities(uf)
@@ -356,14 +396,14 @@ VISUAL_PHRASES = (
     (("barras 100", "empilhadas 100", "100% empilhadas"), "barras_100"),
     (("barras empilhadas", "empilhadas", "empilhado", "empilhada"), "barras_empilhadas"),
     (("barras e linha", "barra e linha", "combinado", "grafico combinado"), "combinado"),
-    (("grafico de linha", "em linha", "linha do tempo", "grafico de linhas"), "linha"),
-    (("barras horizontais", "barra horizontal"), "barras_horizontais"),
-    (("grafico de barras", "em barras", "barras", "colunas"), "barras"),
-    (("pizza", "rosca", "donut", "torta"), "rosca"),
-    (("grafico de area", "em area"), "area"),
+    (("grafico de linha", "em linha", "linha do tempo", "grafico de linhas", "curva de evolucao"), "linha"),
+    (("barras horizontais", "barra horizontal", "ranking em barras"), "barras_horizontais"),
+    (("grafico de barras", "grafico de colunas", "barras verticais", "em barras", "barras", "colunas"), "barras"),
+    (("grafico de setores", "grafico circular", "grafico de pizza", "pizza", "rosca", "donut", "torta"), "rosca"),
+    (("grafico de area", "area preenchida", "em area"), "area"),
     (("mapa", "no mapa", "em mapa", "mapa por municipio"), "mapa"),
-    (("tabela", "em tabela", "lista"), "tabela"),
-    (("numero", "indicador", "total geral", "so o total", "card"), "indicador"),
+    (("tabela detalhada", "quadro de dados", "tabela", "em tabela", "lista"), "tabela"),
+    (("cartao de indicador", "numero grande", "kpi", "numero", "indicador", "total geral", "so o total", "card"), "indicador"),
 )
 
 
@@ -497,7 +537,9 @@ def interpret(payload: dict[str, Any]) -> dict[str, Any]:
         return False
 
     # 2. Medidas (frases mais longas primeiro, entre todas as medidas)
-    measure_phrases = sorted(((phrase, m) for m, info in base.measures.items() for phrase in info.get("frases") or []), key=lambda item: -len(item[0]))
+    measure_phrases = sorted(((phrase, m) for m, info in base.measures.items()
+                              for phrase in [*(info.get("frases") or []), *([info["rotulo"]] if len(normalize(info["rotulo"]).split()) >= 2 else [])]),
+                             key=lambda item: -len(item[0]))
     seen_measures: dict[str, int] = {}
     for phrase, measure in measure_phrases:
         if measure in seen_measures:
@@ -827,6 +869,10 @@ def interpret(payload: dict[str, Any]) -> dict[str, Any]:
             spec["linhas"] = [conversion["para"] if d == conversion["de"] else d for d in spec["linhas"]]
             spec["colunas"] = [conversion["para"] if d == conversion["de"] else d for d in spec["colunas"]]
 
+    if spec["transformacao"] == "acumulado" and base.data["carregador"].startswith("cnes_"):
+        return {"ok": False, "entendido": False, "error": "O CNES é uma fotografia do cadastro em cada competência. Somar meses repetiria os mesmos registros. Peça a evolução por mês ou selecione uma competência.",
+                "reconhecido": recognized, "nao_entendido": text.leftovers(), "especificacao": None,
+                "sugestoes": base.data.get("sugestoes") or []}
     if not spec["visual"]["tipo"]:
         spec["visual"]["tipo"] = default_visual(spec, base)
     if spec["visual"]["tipo"] in {"barras", "barras_horizontais", "rosca"} and not spec["visual"]["ordenar"] and spec["linhas"] and spec["linhas"][0] != "mes" \
@@ -837,16 +883,33 @@ def interpret(payload: dict[str, Any]) -> dict[str, Any]:
         assumptions.append("Muitas categorias: mostrei as 15 maiores (a tabela do bloco pode mostrar todas).")
 
     leftovers = text.leftovers({normalize(w) for w in base.data.get("palavras_neutras") or []})
+    alternative = None if refine else _alternative_base(sentence, base)
+    has_base_signal = any(item["tipo"] in {"medida", "linhas", "filtro"} for item in recognized)
+    if alternative and not has_base_signal:
+        return {"ok": False, "entendido": False, "error": "O pedido parece usar medidas de outra fonte. Confira a base antes de criar o gráfico.",
+                "reconhecido": recognized, "nao_entendido": leftovers, "especificacao": None,
+                "sugestoes": base.data.get("sugestoes") or [], "base_alternativa": alternative}
     try:
         normalized, notes = validate(spec)
     except ValueError as exc:
         return {"ok": False, "entendido": False, "error": str(exc), "reconhecido": recognized, "nao_entendido": leftovers, "especificacao": spec}
     if not recognized:
         return {"ok": False, "entendido": False, "error": "Não reconheci nenhum termo desta base.", "reconhecido": [], "nao_entendido": leftovers,
-                "especificacao": None, "sugestoes": base.data.get("sugestoes") or []}
+                "especificacao": None, "sugestoes": base.data.get("sugestoes") or [], "base_alternativa": alternative}
     assumptions.extend(notes)
+    if base.data["carregador"].startswith("cnes_") and "mes" in normalized["linhas"] + normalized["colunas"]:
+        assumptions.append("No CNES, cada competência é uma fotografia do cadastro; os meses mostram evolução e não devem ser somados.")
+    elif "arquivo anual" in normalize(base.data.get("fonte", "")) and "mes" in normalized["linhas"] + normalized["colunas"]:
+        assumptions.append(f"O arquivo da fonte é anual; o mês do gráfico representa {_lower(base.dims['mes']['rotulo'])}.")
+    knowledge = {
+        "fonte": base.data["fonte"],
+        "local": base.data.get("rotulo_municipio") or base.dims["municipio"]["rotulo"],
+        "tempo": base.dims.get("mes", {}).get("rotulo", "Período do arquivo"),
+        "notas": [str(note).replace("{ano}", str(normalized["recorte"]["ano"])) for note in (base.data.get("notas") or [])[:3]],
+    }
     return {"ok": True, "entendido": True, "especificacao": normalized, "reconhecido": recognized, "suposicoes": assumptions,
-            "nao_entendido": leftovers, "cartao": describe(normalized, dictionaries), "dsl": to_dsl(normalized, dictionaries), "titulo": title(normalized, dictionaries)}
+            "nao_entendido": leftovers, "cartao": describe(normalized, dictionaries), "dsl": to_dsl(normalized, dictionaries), "titulo": title(normalized, dictionaries),
+            "explicacao_visual": _visual_explanation(normalized), "conhecimento": knowledge}
 
 
 def default_visual(spec: dict[str, Any], base: Base) -> str:
@@ -854,6 +917,9 @@ def default_visual(spec: dict[str, Any], base: Base) -> str:
     if not rows:
         return "indicador"
     if rows[0] == "mes" or base.dims[rows[0]].get("temporal"):
+        measures = spec.get("medidas") or []
+        if len(measures) == 2 and not cols and len({base.measures[item].get("unidade", "") for item in measures}) == 2:
+            return "combinado"
         return "linha"
     if rows == ["municipio"] and not cols and (spec.get("recorte") or {}).get("comparar") == "uf":
         return "mapa"
@@ -867,6 +933,23 @@ def default_visual(spec: dict[str, Any], base: Base) -> str:
     if codes and len(codes) <= 8:
         return "barras"
     return "barras_horizontais"
+
+
+def _visual_explanation(spec: dict[str, Any]) -> str:
+    descriptions = {
+        "indicador": "Resume a medida em um número sem comparação por categoria.",
+        "linha": "Liga os pontos na ordem da dimensão para mostrar evolução.",
+        "area": "Mostra a evolução preenchida; funciona melhor com uma sequência temporal.",
+        "barras": "Compara os valores entre categorias no eixo horizontal.",
+        "barras_horizontais": "Compara categorias com nomes longos ou muitos itens.",
+        "barras_empilhadas": "Mostra o total de cada categoria dividido pelas séries.",
+        "barras_100": "Normaliza cada barra em 100% para comparar a composição, não o volume absoluto.",
+        "rosca": "Mostra a participação das categorias em um total; categorias demais dificultam a leitura.",
+        "combinado": "Usa barras para a primeira medida e linha para a segunda; permite comparar unidades diferentes.",
+        "mapa": "Distribui a medida pelos municípios da UF.",
+        "tabela": "Mantém o detalhe numérico por linha e série.",
+    }
+    return descriptions.get(spec["visual"]["tipo"], "")
 
 
 # ---------------------------------------------------------------------------

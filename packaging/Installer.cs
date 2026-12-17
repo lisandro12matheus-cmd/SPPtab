@@ -36,17 +36,42 @@ internal sealed class InstallerForm : Form
         MaximizeBox = false;
         MinimizeBox = true;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(510, 272);
+        ClientSize = new Size(640, 420);
         Font = new Font("Segoe UI", 9F);
+        BackColor = Color.FromArgb(243, 247, 252);
 
-        Label title = new Label { Left = 28, Top = 22, Width = 450, Height = 32, Text = "TabulaSUS para Windows", Font = new Font("Segoe UI Semibold", 16F) };
-        detail = new Label { Left = 30, Top = 68, Width = 448, Height = 66, Text = "TabulaSUS e TabulaStudio estão integrados neste executável. Vamos preparar os dois automaticamente para esta conta do Windows." };
-        progress = new ProgressBar { Left = 30, Top = 153, Width = 448, Height = 20, Style = ProgressBarStyle.Continuous };
-        status = new Label { Left = 30, Top = 182, Width = 448, Height = 22, Text = "Preparando o aplicativo…" };
-        closeButton = new Button { Left = 360, Top = 216, Width = 118, Height = 34, Text = "Fechar", Visible = false };
+        Panel header = new Panel { Left = 0, Top = 0, Width = 640, Height = 113, BackColor = Color.FromArgb(27, 54, 84) };
+        int[,] mark = { { 0, 0 }, { 1, 0 }, { 2, 0 }, { 1, 1 }, { 1, 2 } };
+        Color[] blues = { Color.FromArgb(91, 157, 237), Color.FromArgb(124, 184, 248), Color.FromArgb(61, 136, 228), Color.FromArgb(169, 205, 248), Color.FromArgb(78, 150, 238) };
+        for (int i = 0; i < mark.GetLength(0); i++)
+            header.Controls.Add(new Panel { Left = 29 + mark[i, 0] * 10, Top = 27 + mark[i, 1] * 10, Width = 8, Height = 8, BackColor = blues[i] });
+        header.Controls.Add(new Label { Left = 76, Top = 23, Width = 480, Height = 32, Text = "TabulaSUS para Windows", ForeColor = Color.White, Font = new Font("Segoe UI Semibold", 18F) });
+        header.Controls.Add(new Label { Left = 29, Top = 78, Width = 560, Height = 20, Text = "Um aplicativo para explorar dados e criar painéis", ForeColor = Color.FromArgb(192, 216, 240), Font = new Font("Segoe UI", 10F) });
+        Controls.Add(header);
+        Controls.Add(ProductCard(24, "TabulaSUS", "Relatórios oficiais e tabulação de bases do SUS.", false));
+        Controls.Add(ProductCard(328, "TabulaStudio", "Painéis com gráficos, tabelas e filtros editáveis.", true));
+
+        detail = new Label { Left = 28, Top = 265, Width = 584, Height = 46, Text = "Preparando TabulaSUS e TabulaStudio para esta conta do Windows.", ForeColor = Color.FromArgb(71, 94, 119), Font = new Font("Segoe UI", 10F) };
+        progress = new ProgressBar { Left = 28, Top = 320, Width = 584, Height = 18, Style = ProgressBarStyle.Continuous };
+        status = new Label { Left = 28, Top = 347, Width = 584, Height = 24, Text = "Preparando o aplicativo…", ForeColor = Color.FromArgb(27, 54, 84), Font = new Font("Segoe UI", 9F, FontStyle.Bold) };
+        closeButton = new Button { Left = 482, Top = 378, Width = 130, Height = 34, Text = "Fechar", Visible = false, FlatStyle = FlatStyle.Flat, BackColor = Color.White, ForeColor = Color.FromArgb(48, 76, 102) };
+        closeButton.FlatAppearance.BorderColor = Color.FromArgb(209, 223, 237);
         closeButton.Click += delegate { Close(); };
-        Controls.Add(title); Controls.Add(detail); Controls.Add(progress); Controls.Add(status); Controls.Add(closeButton);
+        Controls.Add(detail); Controls.Add(progress); Controls.Add(status); Controls.Add(closeButton);
         Shown += delegate { BeginInstall(); };
+    }
+
+    private static Panel ProductCard(int left, string title, string description, bool studio)
+    {
+        Panel card = new Panel { Left = left, Top = 133, Width = 288, Height = 115, BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle };
+        card.Controls.Add(new Panel { Left = 0, Top = 0, Width = 288, Height = 3, BackColor = studio ? Color.FromArgb(81, 151, 232) : Color.FromArgb(45, 112, 218) });
+        int[,] squares = studio ? new int[,] { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } }
+                                : new int[,] { { 0, 0 }, { 1, 0 }, { 2, 0 }, { 1, 1 }, { 1, 2 } };
+        for (int i = 0; i < squares.GetLength(0); i++)
+            card.Controls.Add(new Panel { Left = 16 + squares[i, 0] * 9, Top = 15 + squares[i, 1] * 9, Width = 7, Height = 7, BackColor = Color.FromArgb(62 + i * 13, 132 + i * 9, 224 + i * 5) });
+        card.Controls.Add(new Label { Left = 54, Top = 16, Width = 216, Height = 24, Text = title, ForeColor = Color.FromArgb(27, 54, 84), Font = new Font("Segoe UI", 11F, FontStyle.Bold) });
+        card.Controls.Add(new Label { Left = 16, Top = 50, Width = 254, Height = 53, Text = description, ForeColor = Color.FromArgb(83, 105, 129), Font = new Font("Segoe UI", 9F) });
+        return card;
     }
 
     private void BeginInstall()

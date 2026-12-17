@@ -604,54 +604,42 @@ internal static class LauncherProgram
             StartPosition = FormStartPosition.CenterScreen;
             AutoScaleMode = AutoScaleMode.Font;
             Font = new Font("Segoe UI", 9F);
-            ClientSize = new Size(500, 392);
-            BackColor = Color.FromArgb(245, 248, 252);
+            ClientSize = new Size(680, 548);
+            BackColor = Color.FromArgb(243, 247, 252);
 
-            Panel header = new Panel { Left = 0, Top = 0, Width = 500, Height = 101, BackColor = Color.White };
-            PictureBox logo = new PictureBox { Left = 20, Top = 0, Width = 340, Height = 100, SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.White };
-            try
-            {
-                using (Image wordmark = Image.FromFile(Path.Combine(AppPath, "assets", "tabulasus-logo.png")))
-                    logo.Image = (Image)wordmark.Clone();
-            }
-            catch
-            {
-                logo.Left = 23; logo.Top = 20; logo.Width = 60; logo.Height = 60;
-                try
-                {
-                    using (Icon largeIcon = new Icon(Path.Combine(AppPath, "assets", "spptab-icon.ico"), new Size(64, 64)))
-                        logo.Image = largeIcon.ToBitmap();
-                }
-                catch { logo.Image = appIcon.ToBitmap(); }
-            }
-            Label version = new Label { Left = 374, Top = 36, Width = 102, Height = 23, Text = "v" + CurrentVersion, TextAlign = ContentAlignment.MiddleRight, ForeColor = Color.FromArgb(77, 108, 137), Font = new Font("Segoe UI", 9F) };
-            header.Controls.Add(logo);
-            header.Controls.Add(version);
+            Panel header = new Panel { Left = 0, Top = 0, Width = 680, Height = 134, BackColor = Color.FromArgb(27, 54, 84) };
+            AddBrandMark(header, 28, 26, false);
+            header.Controls.Add(new Label { Left = 75, Top = 20, Width = 340, Height = 34, Text = "TabulaSUS", ForeColor = Color.White, Font = new Font("Segoe UI Semibold", 20F) });
+            header.Controls.Add(new Label { Left = 77, Top = 59, Width = 480, Height = 18, Text = "SAÚDE EM DADOS  ·  APLICATIVO PARA WINDOWS", ForeColor = Color.FromArgb(171, 198, 227), Font = new Font("Segoe UI", 8F, FontStyle.Bold) });
+            header.Controls.Add(new Label { Left = 28, Top = 100, Width = 530, Height = 24, Text = "Dados oficiais e painéis no mesmo espaço de trabalho", ForeColor = Color.FromArgb(228, 239, 251), Font = new Font("Segoe UI", 10F) });
+            header.Controls.Add(new Label { Left = 555, Top = 30, Width = 97, Height = 25, Text = "v" + CurrentVersion, TextAlign = ContentAlignment.MiddleCenter, BackColor = Color.FromArgb(42, 77, 115), ForeColor = Color.FromArgb(226, 239, 254), Font = new Font("Segoe UI", 9F, FontStyle.Bold) });
             Controls.Add(header);
-            Controls.Add(new Panel { Left = 0, Top = 100, Width = 500, Height = 1, BackColor = Color.FromArgb(222, 232, 243) });
 
-            statusDot = new Panel { Left = 25, Top = 131, Width = 8, Height = 8, BackColor = Color.FromArgb(51, 128, 229) };
-            status = new Label { Left = 43, Top = 119, Width = 430, Height = 28, Text = "Preparando o TabulaSUS…", ForeColor = Color.FromArgb(17, 48, 71), Font = new Font("Segoe UI", 11F, FontStyle.Bold) };
-            statusDetail = new Label { Left = 25, Top = 149, Width = 450, Height = 33, Text = "Iniciando seu espaço de trabalho neste computador.", ForeColor = Color.FromArgb(99, 120, 138) };
-            Panel updatePanel = new Panel { Left = 24, Top = 190, Width = 452, Height = 62, BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle };
-            updateStatus = new Label { Left = 13, Top = 10, Width = 314, Height = 42, Text = "Verificando se há uma versão mais recente…", ForeColor = Color.FromArgb(76, 102, 127) };
-            update = new Button { Left = 346, Top = 12, Width = 91, Height = 36, Text = "Atualizar", Visible = false, Enabled = false, FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(45, 112, 218), ForeColor = Color.White, Font = new Font("Segoe UI", 9F, FontStyle.Bold) };
+            Controls.Add(CreateProductCard(24, "TabulaSUS", "DADOS E RELATÓRIOS", "Pesquise relatórios oficiais, filtre indicadores e tabule bases do SUS.", false));
+            Controls.Add(CreateProductCard(348, "TabulaStudio", "PAINÉIS E VISUAIS", "Monte painéis interativos com gráficos, tabelas e filtros personalizados.", true));
+
+            Panel updatePanel = new Panel { Left = 24, Top = 320, Width = 632, Height = 90, BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle };
+            updatePanel.Controls.Add(new Panel { Left = 0, Top = 0, Width = 4, Height = 90, BackColor = Color.FromArgb(52, 120, 211) });
+            updatePanel.Controls.Add(new Label { Left = 18, Top = 10, Width = 460, Height = 20, Text = "Atualizações", ForeColor = Color.FromArgb(27, 54, 84), Font = new Font("Segoe UI", 10F, FontStyle.Bold) });
+            updateStatus = new Label { Left = 18, Top = 34, Width = 470, Height = 46, Text = "Verificando se há uma versão mais recente para os dois espaços…", ForeColor = Color.FromArgb(76, 102, 127) };
+            update = new Button { Left = 512, Top = 26, Width = 103, Height = 38, Text = "Atualizar", Visible = false, Enabled = false, FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(45, 112, 218), ForeColor = Color.White, Font = new Font("Segoe UI", 9F, FontStyle.Bold) };
             update.FlatAppearance.BorderSize = 0;
             updatePanel.Controls.Add(updateStatus);
             updatePanel.Controls.Add(update);
-            Panel studioPanel = new Panel { Left = 24, Top = 262, Width = 452, Height = 62, BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle };
-            Label studioStatus = new Label { Left = 13, Top = 8, Width = 425, Height = 46, Text = "TabulaStudio incluído nesta instalação e atualizado junto com o TabulaSUS.", ForeColor = Color.FromArgb(76, 102, 127) };
-            studioPanel.Controls.Add(studioStatus);
-            Controls.Add(studioPanel);
-            open = new Button { Left = 24, Top = 339, Width = 289, Height = 42, Text = "Abrir TabulaSUS", Enabled = false, FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(45, 112, 218), ForeColor = Color.White, Font = new Font("Segoe UI", 10F, FontStyle.Bold) };
+            Controls.Add(updatePanel);
+
+            statusDot = new Panel { Left = 27, Top = 438, Width = 9, Height = 9, BackColor = Color.FromArgb(51, 128, 229) };
+            status = new Label { Left = 45, Top = 425, Width = 610, Height = 26, Text = "Preparando o aplicativo…", ForeColor = Color.FromArgb(27, 54, 84), Font = new Font("Segoe UI", 11F, FontStyle.Bold) };
+            statusDetail = new Label { Left = 45, Top = 452, Width = 610, Height = 22, Text = "Iniciando seu espaço de trabalho neste computador.", ForeColor = Color.FromArgb(99, 120, 138) };
+            open = new Button { Left = 24, Top = 486, Width = 432, Height = 44, Text = "Abrir espaço de trabalho", Enabled = false, FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(45, 112, 218), ForeColor = Color.White, Font = new Font("Segoe UI", 10F, FontStyle.Bold) };
             open.FlatAppearance.BorderSize = 0;
-            close = new Button { Left = 326, Top = 339, Width = 150, Height = 42, Text = "Encerrar", FlatStyle = FlatStyle.Flat, BackColor = Color.White, ForeColor = Color.FromArgb(48, 76, 102) };
+            close = new Button { Left = 468, Top = 486, Width = 188, Height = 44, Text = "Encerrar", FlatStyle = FlatStyle.Flat, BackColor = Color.White, ForeColor = Color.FromArgb(48, 76, 102) };
             close.FlatAppearance.BorderColor = Color.FromArgb(209, 223, 237);
             open.Click += delegate { try { OpenApp(); } catch (Exception ex) { MessageBox.Show(ex.Message); } };
             AcceptButton = open;
             close.Click += delegate { allowExit = true; Close(); };
             update.Click += delegate { BeginUpdateDownload(); };
-            Controls.Add(statusDot); Controls.Add(status); Controls.Add(statusDetail); Controls.Add(updatePanel); Controls.Add(open); Controls.Add(close);
+            Controls.Add(statusDot); Controls.Add(status); Controls.Add(statusDetail); Controls.Add(open); Controls.Add(close);
 
             ContextMenuStrip trayMenu = new ContextMenuStrip();
             trayMenu.Items.Add("Abrir TabulaSUS no navegador", null, delegate { if (!open.Enabled) { RestoreLauncher(); return; } try { OpenApp(); } catch (Exception ex) { MessageBox.Show(ex.Message); } });
@@ -690,6 +678,29 @@ internal static class LauncherProgram
                 trayIcon.Dispose();
                 StopServer();
             };
+        }
+
+        private static void AddBrandMark(Control parent, int left, int top, bool studio)
+        {
+            int[,] squares = studio ? new int[,] { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } }
+                                    : new int[,] { { 0, 0 }, { 1, 0 }, { 2, 0 }, { 1, 1 }, { 1, 2 } };
+            Color[] blues = { Color.FromArgb(91, 157, 237), Color.FromArgb(124, 184, 248), Color.FromArgb(61, 136, 228), Color.FromArgb(169, 205, 248), Color.FromArgb(78, 150, 238) };
+            for (int i = 0; i < squares.GetLength(0); i++)
+                parent.Controls.Add(new Panel { Left = left + squares[i, 0] * 10, Top = top + squares[i, 1] * 10, Width = 8, Height = 8, BackColor = blues[i] });
+        }
+
+        private static Panel CreateProductCard(int left, string name, string eyebrow, string description, bool studio)
+        {
+            Panel card = new Panel { Left = left, Top = 155, Width = 308, Height = 150, BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle };
+            card.Controls.Add(new Panel { Left = 0, Top = 0, Width = 308, Height = 3, BackColor = studio ? Color.FromArgb(81, 151, 232) : Color.FromArgb(45, 112, 218) });
+            Panel icon = new Panel { Left = 16, Top = 18, Width = 38, Height = 38, BackColor = Color.FromArgb(233, 242, 253) };
+            AddBrandMark(icon, studio ? 10 : 5, 5, studio);
+            card.Controls.Add(icon);
+            card.Controls.Add(new Label { Left = 64, Top = 18, Width = 225, Height = 20, Text = name, ForeColor = Color.FromArgb(27, 54, 84), Font = new Font("Segoe UI", 11F, FontStyle.Bold) });
+            card.Controls.Add(new Label { Left = 65, Top = 41, Width = 225, Height = 14, Text = eyebrow, ForeColor = Color.FromArgb(72, 123, 183), Font = new Font("Segoe UI", 7F, FontStyle.Bold) });
+            card.Controls.Add(new Panel { Left = 16, Top = 70, Width = 274, Height = 1, BackColor = Color.FromArgb(226, 234, 244) });
+            card.Controls.Add(new Label { Left = 16, Top = 81, Width = 274, Height = 56, Text = description, ForeColor = Color.FromArgb(83, 105, 129), Font = new Font("Segoe UI", 9F) });
+            return card;
         }
 
         private void RestoreLauncher()
@@ -772,7 +783,7 @@ internal static class LauncherProgram
                             availableVersion = version;
                             status.Text = "Atualização disponível";
                             statusDetail.Text = "Instale a nova versão ou abra a versão atual.";
-                            updateStatus.Text = "Nova versão v" + version + " disponível. TabulaSUS e TabulaStudio serão atualizados juntos; seus dados locais serão preservados.";
+                            updateStatus.Text = "Nova versão v" + version + " para TabulaSUS e TabulaStudio. Seus dados locais serão preservados.";
                             updateStatus.ForeColor = Color.FromArgb(34, 91, 176);
                             update.Visible = true;
                             update.Enabled = true;
@@ -783,9 +794,9 @@ internal static class LauncherProgram
                             availableTag = null;
                             availableVersion = null;
                             status.Text = "TabulaSUS pronto para abrir";
-                            statusDetail.Text = "O navegador abrirá quando você clicar em Abrir TabulaSUS.";
+                            statusDetail.Text = "O navegador abrirá quando você clicar em Abrir espaço de trabalho.";
                             update.Visible = false;
-                            updateStatus.Text = "Versão atualizada. Você já pode abrir o TabulaSUS.";
+                            updateStatus.Text = "TabulaSUS e TabulaStudio estão atualizados e prontos para uso.";
                             updateStatus.ForeColor = Color.DimGray;
                             open.Enabled = true;
                         }

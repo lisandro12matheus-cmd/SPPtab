@@ -37,7 +37,7 @@
   const el = {
     panelName: $('panelName'), uf: $('recUf'), mun: $('recMun'), ano: $('recAno'), monthToggle: $('monthToggle'), monthPop: $('monthPop'),
     recorteNote: $('recorteNote'), compareToggle: $('compareToggle'), comparePop: $('comparePop'), askForm: $('askForm'), askInput: $('askInput'), askButton: $('askButton'), manualButton: $('manualButton'),
-    suggestions: $('suggestions'), interp: $('interp'), blocks: $('blocks'), canvasEmpty: $('canvasEmpty'), emptyTemplates: $('emptyTemplates'),
+    suggestions: $('suggestions'), interp: $('interp'), blocks: $('blocks'),
     panelFilters: $('panelFilters'), panelFiltersMenu: $('panelFiltersMenu'), panelFilterToggle: $('panelFilterToggle'), panelFilterCount: $('panelFilterCount'), panelMeta: $('panelMeta'), baseSelect: $('baseSelect'), baseHint: $('baseHint'),
     editorDialog: $('editorDialog'), editorForm: $('editorForm'), editorBody: $('editorBody'), editorError: $('editorError'), editorTitle: $('editorTitle'),
     listDialog: $('listDialog'), listTitle: $('listTitle'), listSubtitle: $('listSubtitle'), listBody: $('listBody'),
@@ -54,6 +54,7 @@
     catalogs: {},       // catálogos já lidos, por base
     bases: [],
     base: 'pni-residentes',
+    baseConfirmed: false,
     compare: [],        // municípios para comparar (ou 'uf')
     compareIncludeMain: true,  // o município do painel entra na comparação?
     municipalities: [],
@@ -425,7 +426,7 @@
       document.documentElement.style.setProperty('--base-color', state.catalog.base.cor || BASE_COLOR);
       renderSuggestions(state.catalog.sugestoes);
       if (!state.refining) el.askInput.placeholder = `Ex.: ${state.catalog.sugestoes?.[0] || 'cobertura da tríplice viral por mês'}`;
-      renderTemplates(); renderVisualPicker();
+      renderVisualPicker();
     } catch (error) {
       el.recorteNote.textContent = `Não foi possível ler a base: ${error.message}`;
     }
@@ -490,6 +491,8 @@
   }
   async function pickBase(baseId) {
     if (el.baseDialog.open) el.baseDialog.close();
+    state.baseConfirmed = true;
+    $('sidebarBaseGuide').hidden = true;
     if (baseId === state.base) return;
     el.baseSelect.value = baseId;
     await changeBase(baseId);
@@ -562,7 +565,7 @@
       el.interp.innerHTML = `<div class="interp-main"><div class="interp-head"><strong>${configuringVisual ? 'Não consegui configurar este visual' : 'Não consegui montar este bloco'}</strong><button type="button" class="x" data-act="close-interp" aria-label="Fechar">×</button></div>
         <p class="interp-error">${escapeHtml(data.error || 'Pedido não reconhecido.')}</p>
         ${chips ? `<div class="rec-list">${chips}</div>` : ''}${leftovers}
-        <p class="hint">O modo básico entende frases com termos da base: vacinas (tríplice viral, penta, influenza…), doses, idades (idosos, menores de 1 ano, 9 a 14 anos), sexo, meses e municípios. Experimente:</p>
+        ${data.base_alternativa ? `<p class="hint">O pedido combina melhor com ${escapeHtml(data.base_alternativa.nome)}.</p><button type="button" class="s-btn ghost" data-switch-base="${escapeHtml(data.base_alternativa.id)}">Usar ${escapeHtml(data.base_alternativa.nome_curto)} e analisar novamente</button>` : '<p class="hint">Confira a base escolhida. Cada fonte oferece medidas, dimensões e períodos próprios. Experimente:</p>'}
         <div class="suggestions">${(data.sugestoes || state.catalog?.sugestoes || []).map((t) => `<button type="button" class="chip" data-suggest="${escapeHtml(t)}">${escapeHtml(t)}</button>`).join('')}</div>
         <div class="interp-actions"><button type="button" class="s-btn ghost" data-act="manual">Montar com cliques</button></div></div>`;
       return;
@@ -570,11 +573,18 @@
     el.interp.className = 'interp';
     const card = (data.cartao || []).map((line) => `<div class="card-line"><span>${escapeHtml(line.rotulo)}</span><b>${escapeHtml(line.valor)}</b></div>`).join('');
     const assumptions = (data.suposicoes || []).map((s) => `<li>${escapeHtml(s)}</li>`).join('');
+    const source = data.conhecimento || {};
+    const knowledge = `<details class="studio-knowledge"><summary>Como o visual e a fonte funcionam</summary>
+      <p><strong>Visual:</strong> ${escapeHtml(data.explicacao_visual || '')}</p>
+      <p><strong>Arquivo:</strong> ${escapeHtml(source.fonte || '')}</p>
+      <p><strong>Local:</strong> ${escapeHtml(source.local || '')} · <strong>Tempo:</strong> ${escapeHtml(source.tempo || '')}</p>
+      ${(source.notas || []).map((note) => `<p>${escapeHtml(note)}</p>`).join('')}</details>`;
     el.interp.innerHTML = `<div class="interp-main">
       <div class="interp-head"><strong>${configuringVisual ? 'Visual configurado' : refiningBlock ? 'Ajuste entendido' : 'Entendi assim'}</strong><span class="interp-title">${escapeHtml(data.titulo || '')}</span><button type="button" class="x" data-act="close-interp" aria-label="Fechar">×</button></div>
       <div class="rec-list" aria-label="Termos reconhecidos">${chips}</div>${leftovers}
       <div class="interp-grid"><div class="card-lines">${card}</div>
         <div class="interp-side">${assumptions ? `<div class="assume"><strong>Suposições que fiz</strong><ul>${assumptions}</ul></div>` : ''}
+          ${knowledge}
           <details class="dsl-box"><summary>Ver na linguagem simplificada</summary><pre>${escapeHtml(data.dsl || '')}</pre></details></div></div>
       <div class="interp-actions"><button type="button" class="s-btn primary" data-act="create">${configuringVisual ? 'Criar visual' : refiningBlock ? 'Aplicar ao bloco' : 'Criar bloco'}</button><button type="button" class="s-btn ghost" data-act="adjust">Ajustar nos menus</button><button type="button" class="s-btn ghost" data-act="close-interp">Descartar</button></div>
     </div>`;
@@ -937,14 +947,16 @@
       $('boardWidthInput').value = width;
       $('boardHeightInput').value = height;
       if (viewport.clientWidth) {
-        const fitScale = Math.min(Math.max(0.1, (viewport.clientWidth - 2) / Math.max(width, 1)), 1);
-        boardScale = boardZoomMode === 'fit' ? fitScale : manualBoardScale;
+        const availableWidth = Math.max(1, viewport.clientWidth - (state.preview ? 32 : 2));
+        const widthScale = Math.max(0.1, availableWidth / Math.max(width, 1));
+        const fitScale = state.preview ? widthScale : Math.min(widthScale, 1);
+        boardScale = state.preview || boardZoomMode === 'fit' ? fitScale : manualBoardScale;
       }
       $('boardZoomLevel').textContent = `${Math.round(boardScale * 100)}%`;
       $('boardZoomOut').disabled = boardScale <= MIN_BOARD_SCALE;
       $('boardZoomIn').disabled = boardScale >= MAX_BOARD_SCALE;
       $('boardZoomFit').setAttribute('aria-pressed', String(boardZoomMode === 'fit'));
-      if (!viewport.clientWidth || !el.blocks.children.length) return;
+      if (!viewport.clientWidth) return;
       const surface = $('boardSurface');
       const frame = $('boardSurfaceFrame');
       frame.style.width = `${width * boardScale}px`;
@@ -954,8 +966,6 @@
       surface.style.transform = `scale(${boardScale})`;
       el.blocks.style.width = `${width}px`;
       el.blocks.style.height = `${height}px`;
-      $('boardResizeGrip').style.left = `${width - 36}px`;
-      $('boardResizeGrip').style.top = `${height - 36}px`;
       const ruler = $('boardRulerX');
       ruler.innerHTML = Array.from({ length: 5 }, (_, index) => `<span>${Math.round(width * index / 4).toLocaleString('pt-BR')} px</span>`).join('');
       ruler.style.width = `${width * boardScale}px`;
@@ -980,11 +990,8 @@
   function renderBlocks() {
     ensurePages();
     const visible = state.panel.blocos.filter(onPage);
-    el.canvasEmpty.hidden = visible.length > 0;
-    $('canvasBoard').hidden = visible.length === 0;
-    el.canvasEmpty.classList.toggle('page-empty', state.panel.blocos.length > 0);
-    const emptyTitle = document.getElementById('emptyTitle');
-    if (emptyTitle) emptyTitle.textContent = state.panel.blocos.length ? `“${state.panel.paginas.find((p) => p.id === state.page)?.nome || 'Página'}” ainda está vazia` : 'Painel vazio';
+    $('canvasBoard').hidden = false;
+    $('sidebarBaseGuide').hidden = state.baseConfirmed || state.panel.blocos.length > 0 || state.preview;
     layoutMissingBlocks(visible);
     const existing = new Map(Array.from(el.blocks.children).map((node) => [node.dataset.id, node]));
     const order = [];
@@ -1420,6 +1427,7 @@
   function closeMenu() { menuEl?.remove(); menuEl = null; }
   function openMenu(button, block) {
     closeMenu();
+    if (state.preview && (isText(block) || isFilter(block))) return;
     menuEl = document.createElement('div');
     menuEl.className = 'block-menu'; menuEl.setAttribute('role', 'menu'); menuEl.dataset.block = block.id;
     const sizes = '<div class="menu-size-fields"><label>Largura (px) <input type="number" name="block-width" min="240" max="' + boardWidth() + '" step="12" value="' + block.largura_px + '"><small>encaixe de 12 px</small></label><label>Altura (px) <input type="number" name="block-height" min="120" max="1000" step="12" value="' + block.altura + '"><small>encaixe de 12 px</small></label></div><button type="button" data-act="apply-size">Aplicar medidas</button>';
@@ -1433,6 +1441,10 @@
       placeMenu(button); return;
     }
     const spec = block.especificacao; const canTable = spec.visual.tipo !== 'tabela';
+    if (state.preview) {
+      menuEl.innerHTML = `${canTable ? `<button type="button" data-act="toggle-view">${block.vista === 'tabela' ? 'Ver gráfico' : 'Ver tabela'}</button>` : ''}<button type="button" data-act="csv" ${block.resultado ? '' : 'disabled'}>Baixar CSV deste visual</button>`;
+      placeMenu(button); return;
+    }
     menuEl.innerHTML = `
       ${canTable ? `<button type="button" data-act="toggle-view">${block.vista === 'tabela' ? 'Ver gráfico' : 'Ver tabela'}</button>` : ''}
       <button type="button" data-act="${isBlankVisual(block) ? 'define-visual' : 'refine'}">${isBlankVisual(block) ? 'Descrever este visual…' : 'Ajustar com uma frase…'}</button>
@@ -2198,6 +2210,33 @@
     setTimeout(() => URL.revokeObjectURL(link.href), 2000);
   }
 
+  function downloadPageCsv() {
+    const blocks = state.panel.blocos.filter((block) => onPage(block) && block.resultado && !isText(block) && !isFilter(block));
+    if (!blocks.length) { toast('Ainda não há dados calculados nesta página para exportar.'); return; }
+    const quote = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+    const number = (value, decimals) => value === null || value === undefined ? '' : Number(value).toFixed(decimals).replace('.', ',');
+    const lines = [];
+    for (const block of blocks) {
+      const result = block.resultado; const map = cellMap(result); const dims = result.dimensoes; const measures = result.medidas;
+      const cols = dims.colunas ? result.colunas : [''];
+      if (lines.length) lines.push('');
+      lines.push(quote(block.titulo || 'Visual'));
+      const header = [dims.rotulo_linhas || 'Resultado', ...cols.flatMap((column) => measures.map((measure) => dims.colunas ? `${result.rotulos.colunas[column]} · ${measure.label}` : measure.label))];
+      lines.push(header.map(quote).join(';'));
+      for (const row of dims.linhas ? result.linhas : ['']) {
+        lines.push([quote(dims.linhas ? result.rotulos.linhas[row] : 'Total'), ...cols.flatMap((column) => measures.map((measure) => number((map.get(`${row}|${column}`) || {})[measure.id], measure.decimals)))].join(';'));
+      }
+      const recorte = result.especificacao?.recorte || {};
+      lines.push(quote(`Fonte: ${block.titulo || 'Visual'} · ${recorte.municipio_nome || ''} · ${periodText(recorte)}`));
+    }
+    const pageName = state.panel.paginas?.find((page) => page.id === state.page)?.nome || 'pagina';
+    const filename = `${state.panel.nome}-${pageName}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 70).toLowerCase() || 'painel';
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = `${filename}.csv`;
+    document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+    toast(`CSV da página “${pageName}” exportado.`);
+  }
+
   // ---------------------------------------------------------------- editor (montar com cliques)
   function blankSpec() {
     const catalog = state.catalog;
@@ -2336,7 +2375,6 @@
   function templateCards() {
     return (state.catalog?.modelos || []).map((t) => `<button type="button" class="template-card" data-template="${escapeHtml(t.id)}" style="--c:${escapeHtml(state.catalog?.base?.cor || BASE_COLOR)}"><span class="tpl-head">${chartIconHtml()}</span><strong>${escapeHtml(t.nome)}</strong><span>${escapeHtml(templateSummary(t))}</span></button>`).join('');
   }
-  function renderTemplates() { el.emptyTemplates.innerHTML = templateCards(); }
   function useTemplate(id) {
     const template = (state.catalog?.modelos || []).find((t) => t.id === id); if (!template) return;
     if (!state.panel.blocos.length) { state.panel.nome = template.nome; el.panelName.value = template.nome; }
@@ -2678,6 +2716,7 @@
   function startBlank() {
     state.deferred = false;
     state.page = null;
+    state.baseConfirmed = false;
     state.panel = { id: null, nome: 'Novo painel', recorte: state.panel.recorte, prancheta: { largura_px: DEFAULT_BOARD_WIDTH, altura_px: 0 }, paginas: null, blocos: [] };
     state.panelFilters = []; syncFilterFocus(null); renderPanelFilters(); setRefining(null); closeInterpretation();
     el.panelName.value = state.panel.nome; el.blocks.innerHTML = ''; renderBlocks(); saveDraft();
@@ -2826,6 +2865,7 @@
   function newPanel() {
     if (state.panel.blocos.length && !confirm('Começar um painel novo? O painel atual continua salvo se você já tiver clicado em Salvar.')) return;
     state.page = null;
+    state.baseConfirmed = false;
     state.panel = { id: null, nome: 'Novo painel', recorte: state.panel.recorte, prancheta: { largura_px: DEFAULT_BOARD_WIDTH, altura_px: 0 }, paginas: null, blocos: [] };
     state.panelFilters = []; syncFilterFocus(null); renderPanelFilters(); setRefining(null); closeInterpretation();
     el.panelName.value = state.panel.nome; el.blocks.innerHTML = ''; renderBlocks(); saveDraft(); setSetup(true);
@@ -3025,6 +3065,7 @@
     if (target.dataset.pfAdd) { openSlicer(); return; }
     if (target.dataset.slicer) { if (target.dataset.slicer === 'apply') applySlicer(); else closeSlicer(); return; }
     if (target.dataset.suggest) { $('composerOptions').open = false; el.askInput.value = target.dataset.suggest; interpret(target.dataset.suggest); return; }
+    if (target.dataset.switchBase) { changeBase(target.dataset.switchBase).then(() => interpret(el.askInput.value.trim())); return; }
     if (target.dataset.template) { useTemplate(target.dataset.template); return; }
     if (target.dataset.openPanel) { openPanel(target.dataset.openPanel); return; }
     if (target.dataset.delPanel) { if (confirm('Excluir este painel salvo? Esta ação não pode ser desfeita.')) api('studio_panel_delete', { id: target.dataset.delPanel }).then(showPanelsDialog).catch((e) => toast(e.message)); return; }
@@ -3049,7 +3090,15 @@
     }
     if (target.dataset.pfClear) { clearPanelFilters(); return; }
     const act = target.dataset.act; if (!act) return;
-    if (state.preview) return;
+    if (state.preview) {
+      const owner = target.closest('.block-menu')?.dataset.block || target.closest('.block')?.dataset.id;
+      const block = state.panel.blocos.find((item) => item.id === owner);
+      if (!block) return;
+      if (act === 'menu') openMenu(target, block);
+      else if (act === 'toggle-view') { block.vista = block.vista === 'tabela' ? 'grafico' : 'tabela'; renderBlocks(); }
+      else if (act === 'csv') downloadCsv(block);
+      return;
+    }
     if (act === 'close-interp') { closeInterpretation(); return; }
     if (act === 'create') { acceptPending(); return; }
     if (act === 'adjust') { const spec = state.pending?.especificacao; const blockId = state.pending?.refining || null; closeInterpretation(); openEditor(blockId, spec); return; }
@@ -3159,6 +3208,7 @@
     finally { saveButton.disabled = false; }
   });
   el.basePicker.addEventListener('click', openBaseDialog);
+  $('sidebarChooseBase').addEventListener('click', openBaseDialog);
   el.baseSearch.addEventListener('input', renderBaseList);
   el.baseSearch.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); el.baseList.querySelector('[data-pick-base]')?.click(); } });
   el.baseList.addEventListener('click', (event) => { const card = event.target.closest('[data-pick-base]'); if (card) pickBase(card.dataset.pickBase); });
@@ -3233,6 +3283,21 @@
   });
   $('savePanel').addEventListener('click', savePanel);
   $('previewPanel').addEventListener('click', openPreview);
+  $('previewCsv').addEventListener('click', downloadPageCsv);
+  const previewFullscreenButton = $('previewFullscreen');
+  function updateFullscreenButton() {
+    const active = document.fullscreenElement === $('studioEditor');
+    previewFullscreenButton.setAttribute('aria-pressed', String(active));
+    previewFullscreenButton.title = active ? 'Sair da tela cheia' : 'Abrir a visualização em tela cheia';
+    previewFullscreenButton.querySelector('span').textContent = active ? 'Sair da tela cheia' : 'Tela cheia';
+  }
+  previewFullscreenButton.addEventListener('click', async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await $('studioEditor').requestFullscreen();
+    } catch (_) { toast('A tela cheia não está disponível neste navegador.'); }
+  });
+  document.addEventListener('fullscreenchange', updateFullscreenButton);
   $('newPanel').addEventListener('click', newPanel);
   $('undoPanel').addEventListener('click', undo);
   $('redoPanel').addEventListener('click', redo);

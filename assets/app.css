@@ -194,6 +194,81 @@
 @media(max-width:760px){.app-shell:not(.sidebar-mobile-expanded)>.sidebar .sidebar-toggle-icon{transform:translateY(-1px) rotate(180deg)}.app-shell.sidebar-mobile-expanded>.sidebar .sidebar-toggle-icon{transform:translateY(-1px)}}
 .location-step-screen .map-credit{background:rgba(17,32,52,.78);border-color:rgba(184,207,238,.2);color:#c4d3e8}
 .location-step-screen .map-caption{border-color:rgba(196,214,239,.16);color:#b1c2da}
+
+/* Cabeçalho e navegação do TabulaSUS alinhados ao painel do TabulaStudio. */
+.app-shell>.sidebar{
+  --side-bg:#1b3654;--side-head:#18324f;--side-row:#244565;--side-line:#304b68;--side-accent:#67aaf4;
+  width:242px;flex:0 0 242px;padding:0 16px 18px;overflow-x:hidden;
+  background:linear-gradient(180deg,#1b3654 0%,#1a3552 52%,#182f4a 100%);border-right:1px solid #29415d;color:#e7f0fb
+}
+.app-shell>.sidebar .brand{
+  min-height:62px;height:62px;flex:none;gap:10px;margin:0 -16px 0;padding:0 52px 0 18px;
+  border-bottom:1px solid #304a67;color:#f4f8ff
+}
+.app-shell>.sidebar .brand>span:last-child{min-width:0}
+.app-shell>.sidebar .brand strong{color:#f4f8ff;font-size:16px;letter-spacing:-.45px}
+.app-shell>.sidebar .brand small{margin-top:3px;color:#9fb5d0;font-size:9px;letter-spacing:.7px}
+.app-shell>.sidebar .brand-mark{
+  width:28px;height:30px;grid-template-columns:repeat(3,7px);grid-template-rows:repeat(3,7px);
+  gap:2px;border-radius:0;background:transparent;filter:drop-shadow(0 1px 2px rgba(4,17,34,.18))
+}
+.app-shell>.sidebar .brand-mark span{width:7px;height:7px;border-radius:1.5px;background:#edf5ff;opacity:.94}
+.app-shell>.sidebar .brand-mark span:nth-child(2){opacity:.86}
+.app-shell>.sidebar .brand-mark span:nth-child(3){opacity:.76}
+.app-shell>.sidebar .brand-mark span:nth-child(4){opacity:.86}
+.app-shell>.sidebar .brand-mark span:nth-child(5){opacity:.72}
+.app-shell>.sidebar .sidebar-toggle{
+  top:74px;right:10px;width:30px;height:30px;border-color:transparent;border-radius:8px;
+  background:transparent;color:#b8cee7
+}
+.app-shell>.sidebar .sidebar-toggle:hover{border-color:#456483;background:#315575;color:#fff}
+.app-shell>.sidebar .nav-label{
+  display:flex;min-height:54px;align-items:center;gap:12px;margin:0 -16px 14px;padding:0 18px 0 20px;
+  border-bottom:1px solid #365674;background:linear-gradient(100deg,#284b6b,#244565);
+  color:#edf5ff;font-size:12px;font-weight:700;letter-spacing:.05px;text-transform:none
+}
+.app-shell>.sidebar .nav-label svg{display:block;width:18px;height:18px;flex:none;fill:none;stroke:#a9c4e2;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.app-shell>.sidebar nav{gap:7px}
+.app-shell>.sidebar nav .nav-item{
+  min-height:44px;gap:12px;padding:0 12px;border:1px solid transparent;border-radius:10px;
+  color:#c8d8eb;font-size:12px;font-weight:600;transition:background .16s,border-color .16s,color .16s,transform .16s
+}
+.app-shell>.sidebar nav .nav-item:not([hidden]):not(:last-child)::after{right:10px;bottom:-4px;left:42px;background:rgba(145,176,211,.12)}
+.app-shell>.sidebar nav .nav-item:hover:not(.active):not(.studio-launch){background:#234363;color:#f6f9ff}
+.app-shell>.sidebar nav .nav-item.active{
+  border-color:#42688e;background:linear-gradient(105deg,#2b5277,#284b6c);color:#fff;
+  box-shadow:inset 3px 0 0 var(--side-accent)
+}
+.app-shell>.sidebar .nav-icon{width:18px;height:18px;flex:0 0 18px;color:#b9d0eb}
+.app-shell>.sidebar .nav-icon svg{display:block;width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.app-shell>.sidebar .nav-item.active .nav-icon{color:#f1f7ff}
+.app-shell>.sidebar .sidebar-foot{margin-top:auto;border-top-color:#304a67;color:#a8bfd9}
+.app-shell>.sidebar .sidebar-foot strong{color:#eaf2fc}
+.app-shell>.sidebar .sidebar-foot small,.app-shell>.sidebar .sidebar-version{color:#a5bbd5}
+.app-shell>.sidebar .source-dot{background:#69c5a1;box-shadow:0 0 0 3px rgba(105,197,161,.14)}
+@media(min-width:761px){
+  .app-shell.sidebar-collapsed>.sidebar{width:72px;flex:0 0 72px;padding:0 9px 18px}
+  .app-shell.sidebar-collapsed>.sidebar .brand{height:62px;min-height:62px;margin:0 -9px 0;padding:0;justify-content:center;border-bottom:1px solid #304a67}
+  .app-shell.sidebar-collapsed>.sidebar .brand-mark{width:28px;height:30px}
+  .app-shell.sidebar-collapsed>.sidebar .sidebar-toggle{position:absolute;top:74px;right:21px;margin:0}
+  .app-shell.sidebar-collapsed>.sidebar .nav-label{display:none}
+  .app-shell.sidebar-collapsed>.sidebar nav{padding-top:48px}
+  .app-shell.sidebar-collapsed>.sidebar nav .nav-item{min-height:44px}
+  .app-shell.sidebar-collapsed>.sidebar nav .nav-item:not([hidden]):not(:last-child)::after{display:none}
+}
+@media(max-width:760px){
+  .app-shell:not(.sidebar-mobile-expanded)>.sidebar{width:62px;flex:0 0 62px;padding:0 9px 18px}
+  .app-shell>.sidebar .brand{margin:0 -16px;padding:0 48px 0 16px}
+  .app-shell.sidebar-mobile-expanded>.sidebar .sidebar-toggle{position:absolute;top:74px;right:10px;margin:0}
+  .app-shell.sidebar-mobile-expanded>.sidebar .nav-label{margin:0 -17px 14px;padding-left:20px}
+  .app-shell.sidebar-mobile-expanded>.sidebar nav{gap:7px}
+  .app-shell.sidebar-mobile-expanded>.sidebar nav .nav-item:not([hidden]):not(:last-child)::after{left:42px}
+  .app-shell.sidebar-mobile-expanded>.sidebar .sidebar-foot{border-top-color:#304a67}
+  .app-shell:not(.sidebar-mobile-expanded)>.sidebar{padding-top:0}
+  .app-shell:not(.sidebar-mobile-expanded)>.sidebar .brand{height:58px;min-height:58px;margin:0 -9px 0;padding:0;justify-content:center;border-bottom:1px solid #304a67}
+  .app-shell:not(.sidebar-mobile-expanded)>.sidebar .sidebar-toggle{margin:10px auto 0}
+  .app-shell:not(.sidebar-mobile-expanded)>.sidebar nav{padding-top:48px}
+}
 .location-step-screen .map-key{color:#d4dfef}
 .location-step-screen .map-placeholder{color:#bdcbe0}
 

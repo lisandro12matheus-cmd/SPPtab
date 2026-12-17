@@ -129,7 +129,7 @@ TabulaSUS — versão portátil para Windows 64 bits
 
 Extraia a pasta TabulaSUS para um local que você possa acessar, como Downloads ou Área de Trabalho. Depois, abra SPPtab.exe. Não precisa instalar PHP, Python nem servidor.
 
-Uma janela com a marca TabulaSUS verifica atualizações antes de liberar a abertura. Clique em “Abrir TabulaSUS” para abrir o navegador padrão. O botão X recolhe a janela para a bandeja, mantendo o serviço local funcionando. Para desligar, use “Encerrar” na janela ou “Encerrar TabulaSUS” no menu do ícone perto do relógio.
+Uma janela com a marca TabulaSUS apresenta os dois espaços de trabalho e verifica atualizações antes de liberar a abertura. Clique em “Abrir espaço de trabalho” para abrir o navegador padrão. O botão X recolhe a janela para a bandeja, mantendo o serviço local funcionando. Para desligar, use “Encerrar” na janela ou “Encerrar TabulaSUS” no menu do ícone perto do relógio.
 
 O TabulaStudio vem incluído e é atualizado junto com o TabulaSUS. Em uma pasta nova, os arquivos baixados, convertidos e os painéis salvos ficam em data, ao lado de SPPtab.exe. Se você já usava outra versão, o app reaproveita a biblioteca existente. Se a pasta escolhida não permitir gravação, usa uma pasta local da sua conta. Para levar a biblioteca para outro computador, copie a pasta de dados indicada na etapa de conversão.
 

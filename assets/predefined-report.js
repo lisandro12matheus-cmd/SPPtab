@@ -743,6 +743,8 @@
     activeReport = next;
     filterDefinitions = activeReport.filters;
     if (changed) {
+      competencyRequest += 1;
+      filterRequest += 1;
       activeFilterTypes = [];
       filterCategories = Object.fromEntries(Object.keys(filterDefinitions).map((type) => [type, []]));
       reportControlsReady = false;
@@ -925,6 +927,7 @@
   function setPageView(view, updateUrl = false) {
     const showReport = view === 'report';
     if (showReport) document.dispatchEvent(new Event('tabulasus:panel-open'));
+    else document.dispatchEvent(new Event('tabulasus:panel-close'));
     catalogPanel.hidden = showReport;
     workspacePanel.hidden = !showReport;
     $('predefinedMain').classList.toggle('is-report-view', showReport);
@@ -974,7 +977,6 @@
   }
 
   async function openReportSetup(preferred = selectedFilters()) {
-    document.dispatchEvent(new Event('tabulasus:panel-open'));
     if (!setupDialog.open) setupDialog.showModal();
     $('setupDefaultStatus').textContent = '';
     $('saveSetupDefault').disabled = true;
@@ -1081,7 +1083,7 @@
     resultPanel.hidden = true;
     empty.hidden = false;
     $('reportEmpty').querySelector('strong').textContent = 'Não foi possível gerar o relatório';
-    $('reportEmptyMessage').textContent = `${activeReport.remoteSource ? `Confira a conexão com a fonte oficial do ${activeReport.systemCode} e tente novamente.` : 'Confira a conexão com o DATASUS e tente novamente.'} ${activeReport.emptyMessage}`;
+    $('reportEmptyMessage').textContent = message;
     showNotice(message, 'error');
   }
 
@@ -1231,7 +1233,7 @@
       const wanted = (Array.isArray(preferred) ? preferred : [preferred]).map(Number).filter((month) => allMonths.includes(month));
       const defaultMonth = year === now.getFullYear() ? Math.max(1, now.getMonth() - (activeReport.system === 'sinasc' ? 2 : 1)) : 12;
       setMonthOptions(allMonths, wanted.length ? wanted : [defaultMonth]);
-      setAvailability(`Período disponível no ${activeReport.systemCode} · o arquivo anual oficial será consultado.`, 'good');
+      setAvailability(`Período disponível no ${activeReport.systemCode} · o arquivo anual oficial será consultado ao gerar o relatório.`, 'good');
       return;
     }
     const cachedMonths = localMonths(year, uf);
@@ -2895,7 +2897,10 @@
       setAvailability(activeReport.remoteSource ? `${formatCompetencies(requestedMonths, year)} · consulta concluída com dados públicos do ${activeReport.systemCode}.` : `${formatCompetencies(requestedMonths, year)} · resultado pronto neste computador.`, 'good');
     } catch (error) {
       const completed = monthlyResults.length;
-      showReportFailure(new Error(`${error.message} ${completed} de ${requestedMonths.length} competências concluídas. Ao tentar novamente, os meses concluídos serão reaproveitados.`));
+      const failedMonth = requestedMonths[completed] || requestedMonths.at(-1);
+      const cause = String(error?.message || 'A fonte não retornou o motivo da falha.');
+      const failure = `Falha em ${monthNames[failedMonth - 1]} de ${year}: ${cause} ${completed} de ${requestedMonths.length} competências concluídas. Ao tentar novamente, os meses concluídos serão reaproveitados.`;
+      showReportFailure(new Error(failure));
     } finally {
       reportRunning = false;
       $('editReportCriteria').disabled = false;
@@ -3109,7 +3114,6 @@
       const reportId = reportCard.dataset.report;
       const activation = activateReport(reportId);
       if (!activation) return;
-      document.dispatchEvent(new Event('tabulasus:panel-open'));
       if (!setupDialog.open) setupDialog.showModal();
       $('setupDefaultStatus').textContent = 'Preparando filtros do relatório…';
       $('saveSetupDefault').disabled = true;
@@ -3167,10 +3171,11 @@
   });
   ufSelect.addEventListener('change', async () => {
     const preferred = selectedFilters();
+    const preferredMonths = selectedMonths();
     updateScopeDescription();
     // A new state must not inherit the previous state's municipality, but keeps the chosen months.
     preferred.municipalityCode = '';
-    await Promise.all([refreshCompetencies(Number(yearSelect.value), selectedMonths(), selectedUf()), loadOptionalFilters(selectedUf(), preferred)]);
+    await Promise.all([refreshCompetencies(Number(yearSelect.value), preferredMonths, selectedUf()), loadOptionalFilters(selectedUf(), preferred)]);
     updateScopeDescription();
   });
   municipalitySelect.addEventListener('change', () => {
