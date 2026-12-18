@@ -27,7 +27,7 @@
     "autoctone"
   ],
   "notas": [
-    "Fonte: notificações do SINAN, arquivos anuais do Ministério da Saúde ({ano}), por município de residência e mês/semana de início dos sintomas. O ano corrente é preliminar e muda a cada atualização.",
+    "Fonte: notificações do SINAN, arquivos por ano de notificação do Ministério da Saúde, por município de residência. Consultas sem semana usam o ano civil do início dos sintomas; consultas por semana usam o ano epidemiológico. O ano corrente é preliminar.",
     "Confirmado segue as regras do relatório pronto: dengue (classificação dengue, com sinais de alarme ou grave, por critério laboratorial ou clínico-epidemiológico), chikungunya (classificação 13) e zika (classificação 1). Prováveis = notificações menos descartadas.",
     "O relatório pronto do SINAN conta pelo município que notificou; aqui o município é o de residência, como nos indicadores de incidência. Use “Local de notificação” para separar os casos notificados em outro município."
   ],
